@@ -105,14 +105,14 @@ end
 -- RECALCULAR LIMITES E DERIVADOS
 -- =========================================================================
 function Entidade:recalcularDerivados(recuperarTudo)
-    local pod = self.podanza or 4
+   local pod = self.podanza or 4
     local haz = self.hazanza or 2
     local arm = self.armanza or 3
-    local lvl = self.nivel or 1
 
-    local novoMaxHp = 15 + (arm * 3) + (lvl * 2)
-    local novoMaxMana = self.podeMagia and (10 + (pod * 2) + math.floor(lvl * 1.5)) or 0
-    local novoMaxFeats = 3 + math.floor(haz / 3) + math.floor(lvl / 5)
+    -- Fórmulas atreladas puramente à tríade de atributos (sem influência do nível)
+    local novoMaxHp    = 15 + (arm * 3)
+    local novoMaxMana  = self.podeMagia and (10 + (pod * 3)) or 0
+    local novoMaxFeats = 3 + math.floor(haz / 2)
 
     if recuperarTudo then
         self.hp = novoMaxHp
@@ -333,8 +333,8 @@ function Entidade:atacar(alvo)
         dadosAtk = math.max(1, dadosAtk - 1)
     end
 
-    local rolAtk, strAtk = self:rolarDados(dadosAtk)
-    local rolDef, strDef = alvo:rolarDados(1)
+   local rolAtk, strAtk = (self.rolarDados and self:rolarDados(dadosAtk)) or { math.random(1, 6), "(1d6)" }
+local rolDef, strDef = (alvo.rolarDados and alvo:rolarDados(1)) or { math.random(1, 6), "(1d6)" }
 
     local defTotal = alvo.armanza or 1
     if alvo.armadura then

@@ -1,5 +1,5 @@
 -- =========================================================================
--- MAIN.LUA — Orquestrador Principal do Jogo (Sistema Bosano)
+-- MAIN.LUA — Orquestrador Principal do Jogo (The Bosana Tales)
 -- =========================================================================
 local Sprites    = require("sprites")
 local Entidade   = require("entidade")
@@ -33,9 +33,19 @@ local andarAtual       = 1
 local heroi            = nil
 local logCombate       = {}
 local inventarioAberto = false
-local fichaAberta      = false -- Painel de Atributos e Distribuição
+local fichaAberta      = false
 
--- Temporizador para avisos de ação na tela
+-- Mapeamento dos cenários por Ato (6 andares por bioma)
+local BIOMAS_ATOS = {
+    [1] = { chao = "chao_pedra",    parede = "parede_pedra" },
+    [2] = { chao = "chao_lodo",     parede = "parede_lodo" },
+    [3] = { chao = "chao_lava",     parede = "parede_lava" },
+    [4] = { chao = "chao_cripta",   parede = "parede_cripta" },
+    [5] = { chao = "chao_hightech", parede = "parede_hightech" },
+    [6] = { chao = "chao_abismo",   parede = "parede_abismo" },
+}
+
+-- Temporizador para avisos de ação no ecrã
 local mensagemAcao  = nil
 local timerMensagem = 0
 
@@ -67,7 +77,7 @@ local function adicionarLog(msg)
 end
 
 -- =========================================================================
--- TRANSIÇÃO DE COMBATE (COM SUPORTE A BANDOS DE 1 A 4 INIMIGOS)
+-- TRANSIÇÃO DE COMBATE (INSTANCIAÇÃO DE ENTIDADE)
 -- =========================================================================
 local function iniciarCombate(inimigoPrincipal)
     estadoJogo = "batalha"
@@ -76,14 +86,14 @@ local function iniciarCombate(inimigoPrincipal)
     local sufixos = { "A", "B", "C", "D" }
 
     local function criarInstancia(molde, letra)
-        local clone = {}
-        for k, v in pairs(molde) do clone[k] = v end
-        clone.hp = clone.maxHp or clone.hp or 10
-        clone.vivo = true
+        local dados = {}
+        for k, v in pairs(molde) do dados[k] = v end
+        dados.hp = dados.maxHp or dados.hp or 10
+        dados.vivo = true
         if letra then
-            clone.nome = (molde.nome or "Monstro") .. " " .. letra
+            dados.nome = (molde.nome or "Monstro") .. " " .. letra
         end
-        return clone
+        return Entidade:new(dados)
     end
 
     if inimigoPrincipal.ehBoss then
@@ -174,15 +184,12 @@ local function iniciarAventura(ficha)
     local spawnX = ficha.x or (dadosAndarAtual and dadosAndarAtual.spawnX) or 2
     local spawnY = ficha.y or (dadosAndarAtual and dadosAndarAtual.spawnY) or 2
 
-    local classeNome = ficha.classe or "Bárbaro"
-    local ehConjurador = (classeNome == "Mago") or (ficha.podeMagia == true) or (ficha.magico == true)
-    if classeNome == "Barbaro" or classeNome == "Bárbaro" or classeNome == "Guerreiro" then
-        ehConjurador = false
-    end
+    local classeNome = ficha.classe or "Guerreiro"
+    local ehConjurador = (classeNome == "Mago") or (ficha.podeMagia == true) or (ficha.magico == true) or (ficha.vantagens and ficha.vantagens.mago)
 
     local dadosHeroi = {
         nome           = ficha.nome or "Herói da Forja",
-        sprite         = "heroi",
+        sprite         = ficha.sprite or "guerreiro_caucasiano",
         classe         = classeNome,
         podeMagia      = ehConjurador,
         x              = spawnX,
@@ -254,7 +261,7 @@ local function carregarAventura()
             return
         end
     end
-    adicionarLog("Nenhum arquivo de save foi encontrado.")
+    adicionarLog("Nenhum ficheiro de save foi encontrado.")
 end
 
 function onIniciar(ficha)
@@ -441,7 +448,7 @@ end
 function love.load()
     math.randomseed(os.time())
     love.filesystem.setIdentity("forja_rpg_isometrico")
-    love.window.setTitle("Forja de Código — RPG em Turnos do Sistema Bosano")
+    love.window.setTitle("The Bosana Tales — RPG em Turnos do Sistema Bosano")
     love.window.setMode(1280, 720, { resizable = true, vsync = 1 })
     sprites = Sprites.carregar()
     Menu.abrir()
@@ -577,6 +584,7 @@ function love.keypressed(key)
     end
 
     if estadoJogo == "menu" then
+        if Menu and Menu.keypressed and Menu.keypressed(key) then return end
         if key == "f9" and Save and Save.existe and Save.existe() then carregarAventura() end
         return
     end
@@ -615,6 +623,8 @@ function love.keypressed(key)
             Menu.abrir()
         elseif key == "i" then
             inventarioAberto = not inventarioAberto
+
+        -- Movimentação no grid
         elseif key == "w" or key == "up" then
             acaoJogador(heroi.x, heroi.y - 1)
         elseif key == "s" or key == "down" then
@@ -632,32 +642,45 @@ function love.mousepressed(mx, my, button)
     local w, h = love.graphics.getDimensions()
 
     -- Botão C / Ficha no HUD superior
-    if estadoJogo == "jogo" and mx >= 320 and mx <= 430 and my >= 118 and my <= 145 then
+    if estadoJogo == "jogo" and mx >= 270 and mx <= 380 and my >= 118 and my <= 145 then
         fichaAberta = not fichaAberta
         return
     end
 
-    -- Cliques no painel de atributos
+    -- Cliques no painel modal de atributos
     if fichaAberta and estadoJogo == "jogo" and heroi then
         local pw, ph = 460, 360
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
 
-        -- Botões [+]
+        -- Botões [+] de Atributos (alinhamento exato com o love.draw)
         if (heroi.pontosAtributo or 0) > 0 then
-            if mx >= px + 360 and mx <= px + 400 and my >= py + 115 and my <= py + 145 then
-                heroi:alocarAtributo("podanza")
+            local btnX = px + pw - 72
+            local btnW = 38
+            local btnH = 24
+
+            -- Botão Podanza
+            if mx >= btnX and mx <= btnX + btnW and my >= py + 120 + 4 and my <= py + 120 + 4 + btnH then
+                if heroi:alocarAtributo("podanza") then
+                    adicionarLog("+1 em Podanza! Ataque e Mana aumentados.")
+                end
                 return
-            elseif mx >= px + 360 and mx <= px + 400 and my >= py + 155 and my <= py + 185 then
-                heroi:alocarAtributo("hazanza")
+            -- Botão Hazanza
+            elseif mx >= btnX and mx <= btnX + btnW and my >= py + 160 + 4 and my <= py + 160 + 4 + btnH then
+                if heroi:alocarAtributo("hazanza") then
+                    adicionarLog("+1 em Hazanza! Velocidade e Feats aumentados.")
+                end
                 return
-            elseif mx >= px + 360 and mx <= px + 400 and my >= py + 195 and my <= py + 225 then
-                heroi:alocarAtributo("armanza")
+            -- Botão Armanza
+            elseif mx >= btnX and mx <= btnX + btnW and my >= py + 200 + 4 and my <= py + 200 + 4 + btnH then
+                if heroi:alocarAtributo("armanza") then
+                    adicionarLog("+1 em Armanza! Defesa e HP aumentados.")
+                end
                 return
             end
         end
 
-        -- Fechar Ficha
-        if mx >= px + pw - 90 and mx <= px + pw - 20 and my >= py + ph - 45 and my <= py + ph - 15 then
+        -- Fechar Ficha [C]
+        if mx >= px + pw - 100 and mx <= px + pw - 24 and my >= py + ph - 42 and my <= py + ph - 16 then
             fichaAberta = false
             return
         end
@@ -793,6 +816,12 @@ function love.draw()
     local andar = obterAndar()
     local mapa = andar and andar.mapa
 
+    -- Seleção do bioma correspondente (1 a 6)
+    local atoAtual = math.min(6, math.max(1, math.floor((andarAtual - 1) / 6) + 1))
+    local bioma = BIOMAS_ATOS[atoAtual] or BIOMAS_ATOS[1]
+    local spriteChaoAtivo = sprites[bioma.chao] or sprites.pedra or sprites.grama
+    local spriteParedeAtiva = sprites[bioma.parede] or sprites.parede
+
     if mapa and mapa[1] then
         local alt = #mapa
         local larg = #mapa[1]
@@ -803,27 +832,19 @@ function love.draw()
                 if tile then
                     local px, py = Camera.gridToScreen(gx, gy)
 
-                    -- 1. Chão com Fallback
-                    local imgChao = (tile == 2 and sprites.pedra) or (tile == 4 and sprites.escada) or sprites.grama
+                    -- 1. Chão Dinâmico do Bioma
+                    local imgChao = (tile == 2 and spriteChaoAtivo) or (tile == 4 and sprites.escada) or spriteChaoAtivo
                     if imgChao then
                         love.graphics.setColor(1, 1, 1, 1)
                         love.graphics.draw(imgChao, px - Camera.TILE_W / 2, py, 0, Camera.SCALE, Camera.SCALE)
                     else
                         local hw = Camera.TILE_W / 2
                         local hh = Camera.TILE_H / 2
-                        if tile == 2 then
-                            love.graphics.setColor(0.35, 0.38, 0.42, 1)
-                        elseif tile == 4 then
-                            love.graphics.setColor(0.2, 0.7, 0.9, 1)
-                        else
-                            love.graphics.setColor(0.25, 0.55, 0.25, 1)
-                        end
+                        love.graphics.setColor(0.35, 0.38, 0.42, 1)
                         love.graphics.polygon("fill", px, py, px + hw, py + hh, px, py + Camera.TILE_H, px - hw, py + hh)
-                        love.graphics.setColor(0.15, 0.25, 0.15, 0.8)
-                        love.graphics.polygon("line", px, py, px + hw, py + hh, px, py + Camera.TILE_H, px - hw, py + hh)
                     end
 
-                    -- Efeito da escada
+                    -- Efeito luminoso da escada
                     if tile == 4 then
                         local t = love.timer.getTime()
                         local alfa = 0.65 + 0.35 * math.sin(t * 4)
@@ -833,11 +854,11 @@ function love.draw()
                         love.graphics.setColor(1, 1, 1, 1)
                     end
 
-                    -- 2. Parede 3D com Fallback
+                    -- 2. Parede 3D Dinâmica do Bioma
                     if tile == 3 then
-                        if sprites.parede then
+                        if spriteParedeAtiva then
                             love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(sprites.parede, px - Camera.TILE_W / 2, py - Camera.TILE_H, 0, Camera.SCALE, Camera.SCALE)
+                            love.graphics.draw(spriteParedeAtiva, px - Camera.TILE_W / 2, py - Camera.TILE_H, 0, Camera.SCALE, Camera.SCALE)
                         else
                             local hw = Camera.TILE_W / 2
                             local hh = Camera.TILE_H / 2
@@ -890,11 +911,12 @@ function love.draw()
                         end
                     end
 
-                    -- 6. Herói
+                    -- 6. Herói com o sprite correspondente
                     if heroi and gx == heroi.x and gy == heroi.y and heroi.vivo then
-                        if sprites.heroi then
+                        local imgHeroi = sprites[heroi.sprite] or sprites.guerreiro_caucasiano or sprites.heroi
+                        if imgHeroi then
                             love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(sprites.heroi, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE)
+                            love.graphics.draw(imgHeroi, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE)
                         else
                             love.graphics.setColor(0.2, 0.9, 0.2, 1)
                             love.graphics.circle("fill", px, py, 14)
@@ -908,12 +930,11 @@ function love.draw()
     if Efeitos and Efeitos.draw then Efeitos.draw(Camera.gridToScreen) end
     love.graphics.pop()
 
-    -- HUD superior
     if HUD and HUD.draw then
         HUD.draw(heroi, andar, andares, andarAtual, logCombate, inventarioAberto)
     end
 
-    -- Botão da Ficha [C] no HUD
+    -- Botão C / Ficha no HUD
     if estadoJogo == "jogo" and heroi then
         local temPontos = (heroi.pontosAtributo or 0) > 0
         love.graphics.setColor(temPontos and {0.9, 0.7, 0.1, 0.95} or {0.18, 0.22, 0.28, 0.9})
@@ -924,7 +945,6 @@ function love.draw()
         love.graphics.printf(temPontos and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha", 270, 124, 110, "center")
     end
 
-    -- Notificação de ação
     if mensagemAcao then
         love.graphics.setColor(0.05, 0.08, 0.12, 0.92)
         love.graphics.rectangle("fill", w / 2 - 180, h - 80, 360, 38, 6, 6)
@@ -934,7 +954,6 @@ function love.draw()
         love.graphics.printf(mensagemAcao, w / 2 - 170, h - 68, 340, "center")
     end
 
-    -- BANNER DE LEVEL UP
     if _G.AvisoLevelUp and _G.AvisoLevelUp.timer > 0 then
         local bw, bh = 560, 92
         local bx = math.floor((w - bw) * 0.5)
@@ -953,7 +972,7 @@ function love.draw()
         love.graphics.printf(_G.AvisoLevelUp.subtitulo, bx + 12, by + 42, bw - 24, "center")
     end
 
-    -- PAINEL MODAL DA FICHA / ATRIBUTOS [C]
+    -- PAINEL MODAL DA FICHA / DISTRIBUIÇÃO DE PONTOS
     if fichaAberta and heroi then
         local pw, ph = 460, 360
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
@@ -978,7 +997,6 @@ function love.draw()
         love.graphics.setColor(pts > 0 and {0.3, 1, 0.4, 1} or {0.6, 0.6, 0.6, 1})
         love.graphics.printf(string.format("Pontos Disponíveis: %d", pts), px + 24, py + 94, pw - 48, "left")
 
-        -- Linhas de Atributos com botões [+]
         local atributos = {
             { nome = "Podanza", val = heroi.podanza, key = "podanza", desc = "Ataque físico e Dano/MP Mágico", y = py + 120, tecla = "[1]" },
             { nome = "Hazanza", val = heroi.hazanza, key = "hazanza", desc = "Velocidade, Evasão e Feats", y = py + 160, tecla = "[2]" },
@@ -1007,14 +1025,12 @@ function love.draw()
         love.graphics.printf(string.format("Derivados: HP %d/%d  |  Mana: %d/%d  |  Feats: %d/%d", 
             heroi.hp, heroi.maxHp, heroi.mana or 0, heroi.maxMana or 0, heroi.feats or 0, heroi.maxFeats or 3), px + 24, py + 250, pw - 48, "center")
 
-        -- Botão Fechar
         love.graphics.setColor(0.25, 0.30, 0.38, 1)
         love.graphics.rectangle("fill", px + pw - 100, py + ph - 42, 76, 26, 4, 4)
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.printf("Fechar [C]", px + pw - 100, py + ph - 36, 76, "center")
     end
 
-    -- Botão de Ajuda
     love.graphics.setColor(0.18, 0.42, 0.75, 0.95)
     love.graphics.rectangle("fill", w - 120, 14, 100, 30, 4, 4)
     love.graphics.setColor(0.4, 0.8, 1, 1)
