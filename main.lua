@@ -1,5 +1,5 @@
 -- =========================================================================
--- MAIN.LUA — Orquestrador Principal do Jogo (The Bosana Tales)
+-- MAIN.LUA — Orquestrador Principal Blindado (The Bosana Tales 24x24)
 -- =========================================================================
 local Sprites    = require("sprites")
 local Entidade   = require("entidade")
@@ -7,152 +7,161 @@ local Andares    = require("andares")
 local Menu       = require("menu")
 local Efeitos    = require("efeitos")
 local Save       = require("save")
-local Traits     = require("traits")
 local Bestiario  = require("bestiario")
 local Itens      = require("itens")
 local Inventario = require("inventario")
 local Loja       = require("loja")
-
--- Subsistemas desacoplados
 local Camera     = require("camera")
 local Batalha    = require("batalha")
 local HUD        = require("hud")
 local Dialogos   = require("dialogos")
+local DadosIntro = (pcall(require, "dados.intro") and require("dados.intro")) or nil
+local Ajuda      = require("ajuda")
+local UI         = require("ui_wizardry")
 
--- Módulo de Ajuda (carregamento seguro)
-local statusAjuda, Ajuda = pcall(require, "ajuda")
-if not statusAjuda then Ajuda = nil end
-
--- =========================================================================
--- ESTADO GLOBAL DO JOGO
--- =========================================================================
 local estadoJogo       = "menu"
 local sprites          = {}
 local andares          = {}
-local andarAtual       = 1
+local andarAtual       = 0 -- Começa na Vila de Peasantbulil!
 local heroi            = nil
 local logCombate       = {}
 local inventarioAberto = false
-local fichaAberta      = false
+local itemArrastando   = nil
+local introFonte       = nil
+local introBgImg       = nil
 
--- Mapeamento dos cenários por Ato (6 andares por bioma)
-local BIOMAS_ATOS = {
-    [1] = { chao = "chao_pedra",    parede = "parede_pedra" },
-    [2] = { chao = "chao_lodo",     parede = "parede_lodo" },
-    [3] = { chao = "chao_lava",     parede = "parede_lava" },
-    [4] = { chao = "chao_cripta",   parede = "parede_cripta" },
-    [5] = { chao = "chao_hightech", parede = "parede_hightech" },
-    [6] = { chao = "chao_abismo",   parede = "parede_abismo" },
-}
-
--- Temporizador para avisos de ação no ecrã
-local mensagemAcao  = nil
-local timerMensagem = 0
-
--- Banner Global de Level Up
-_G.AvisoLevelUp = nil
-
-local function dialogoAtivo()
-    return Dialogos and Dialogos.ativo and Dialogos.ativo()
-end
-
-local function lojaAtiva()
-    return Loja and Loja.estaAtiva and Loja.estaAtiva()
-end
-
-local function ajudaAtiva()
-    return Ajuda and Ajuda.estaAtivo and Ajuda.estaAtivo()
-end
-
-local function obterAndar()
-    return andares and andares[andarAtual]
+local function calcularPowerLevelBoss(ini, andarNum)
+    local pod = (ini and ini.getPodanza and ini:getPodanza()) or (ini and ini.podanza) or 5
+    local haz = (ini and ini.getHazanza and ini:getHazanza()) or (ini and ini.hazanza) or 3
+    local arm = (ini and ini.getArmanza and ini:getArmanza()) or (ini and ini.armanza) or 3
+    local hpFactor = math.floor(((ini and ini.maxHp) or 100) / 35)
+    return (pod * 3) + (haz * 2) + (arm * 2) + hpFactor + ((andarNum or 1) * 2)
 end
 
 local function adicionarLog(msg)
     if not msg then return end
     table.insert(logCombate, msg)
-    if #logCombate > 6 then
-        table.remove(logCombate, 1)
+    while #logCombate > 6 do table.remove(logCombate, 1) end
+end
+
+local function droparItemNoChao(andarObj, gx, gy, itemObj)
+    if not andarObj or not itemObj then return end
+    andarObj.itensChao = andarObj.itensChao or {}
+    table.insert(andarObj.itensChao, {
+        x = gx, y = gy, item = itemObj
+    })
+end
+
+local function pegarItensNoChao(andarObj, gx, gy)
+    if not andarObj or not andarObj.itensChao or #andarObj.itensChao == 0 then return end
+    for i = #andarObj.itensChao, 1, -1 do
+        local drop = andarObj.itensChao[i]
+        if drop.x == gx and drop.y == gy then
+            local ok, msg = Inventario.adicionar(heroi, drop.item, drop.item.qtd or 1)
+            if ok then
+                table.remove(andarObj.itensChao, i)
+                adicionarLog("Pegou do chão: " .. (drop.item.nome or "Item"))
+                Efeitos.texto(gx, gy, "+" .. (drop.item.nome or "Item"), { 0.45, 1.0, 0.55 })
+            else
+                adicionarLog(msg or "Mochila cheia!")
+            end
+        end
     end
 end
 
+local fichaAberta      = false
+local mensagemAcao     = nil
+local timerMensagem    = 0
+
+_G.AvisoLevelUp = nil
+
+local BIOMAS_SPRITES = {
+    vila     = { chao = "chao_vila",     estrada = "estrada_vila", parede = "parede_vila" },
+    floresta = { chao = "chao_pedra",    estrada = "pedra",        parede = "parede_pedra" },
+    lodo     = { chao = "chao_lodo",     estrada = "estrada_lodo", parede = "parede_lodo" },
+    lava     = { chao = "chao_lava",     estrada = "chao_lava",    parede = "parede_lava" },
+    cripta   = { chao = "chao_cripta",   estrada = "chao_cripta",  parede = "parede_cripta" },
+    hightech = { chao = "chao_hightech", estrada = "chao_hightech",parede = "parede_hightech" },
+    abismo   = { chao = "chao_abismo",   estrada = "chao_abismo",  parede = "parede_abismo" },
+}
+
+local function dialogoAtivo() return Dialogos.ativo() end
+local function lojaAtiva() return Loja.estaAtiva() end
+local function ajudaAtiva() return Ajuda.estaAtivo() end
+local function obterAndar() return andares[andarAtual] end
+
+
+
+local function mostrarAviso(msg, dur)
+    mensagemAcao = msg
+    timerMensagem = dur or 2.8
+end
+
 -- =========================================================================
--- TRANSIÇÃO DE COMBATE (INSTANCIAÇÃO DE ENTIDADE)
+-- INÍCIO DE COMBATE
 -- =========================================================================
 local function iniciarCombate(inimigoPrincipal)
     estadoJogo = "batalha"
-
+    local andar = obterAndar()
     local tropa = {}
     local sufixos = { "A", "B", "C", "D" }
 
-    local function criarInstancia(molde, letra)
-        local dados = {}
-        for k, v in pairs(molde) do dados[k] = v end
-        dados.hp = dados.maxHp or dados.hp or 10
-        dados.vivo = true
-        if letra then
-            dados.nome = (molde.nome or "Monstro") .. " " .. letra
-        end
-        return Entidade:new(dados)
-    end
-
     if inimigoPrincipal.ehBoss then
-        table.insert(tropa, criarInstancia(inimigoPrincipal, nil))
+        local chefe = Bestiario.criar(inimigoPrincipal.id or "boss_slime", inimigoPrincipal.x, inimigoPrincipal.y, 0)
+        chefe.ehBoss = true
+        chefe.ehBossFinal = inimigoPrincipal.ehBossFinal
+        table.insert(tropa, chefe)
     else
-        local qtdTotal = math.random(2, 4)
-
-        for i = 1, qtdTotal do
-            local molde = nil
-
-            if Bestiario then
-                if Bestiario.obterPorAndar then
-                    molde = Bestiario.obterPorAndar(andarAtual)
-                elseif Bestiario.sortear then
-                    molde = Bestiario.sortear(andarAtual)
-                elseif Bestiario.criar and inimigoPrincipal.id then
-                    molde = Bestiario.criar(inimigoPrincipal.id)
-                end
-            end
-
-            molde = molde or inimigoPrincipal
-            table.insert(tropa, criarInstancia(molde, sufixos[i]))
+        local pool = (andar and andar.mobsPool and #andar.mobsPool > 0) and andar.mobsPool or { inimigoPrincipal.id or "slime" }
+        local qtd = math.random(2, 3)
+        for i = 1, qtd do
+            local idMob = (i == 1 and inimigoPrincipal.id) or pool[math.random(#pool)]
+            local inst = Bestiario.criar(idMob, inimigoPrincipal.x, inimigoPrincipal.y, 0)
+            inst.nome = inst.nome .. " " .. sufixos[i]
+            table.insert(tropa, inst)
         end
     end
 
     Batalha.iniciar(heroi, tropa, {
         onVitoria = function()
             inimigoPrincipal.vivo = false
-            local bossFinal = inimigoPrincipal.ehBossFinal or (andarAtual == 36 and inimigoPrincipal.ehBoss)
+            local bossFinal = inimigoPrincipal.ehBossFinal or (andarAtual == Andares.TOTAL_ANDARES and inimigoPrincipal.ehBoss)
             estadoJogo = bossFinal and "vitoria" or "jogo"
-            adicionarLog("Vitória! Todo o bando inimigo foi derrotado.")
 
-            local totalXp = 0
+            local totalXp, totalOuro = 0, 0
             for _, ini in ipairs(tropa) do
-                totalXp = totalXp + (ini.xpRecompensa or ini.xp or 12)
-                
-                if ini.loot and math.random(100) <= (ini.loot.chance or 70) then
-                    local idItem = ini.loot.item
-                    local itemObj = (Itens and Itens.obter and Itens.obter(idItem)) or { id = idItem, nome = idItem }
-                    local pegou = Inventario.adicionar(heroi, itemObj, 1)
-                    if pegou then
-                        adicionarLog("Espólio obtido: " .. (itemObj.nome or idItem))
+                totalXp = totalXp + (ini.xpRecompensa or 25)
+                local faixa = ini.ouroDrop or { 6, 14 }
+                totalOuro = totalOuro + math.random(faixa[1], faixa[2])
+
+                if ini.ehBoss then
+                    local pwr = calcularPowerLevelBoss(ini, andarAtual)
+                    local bonusGold = math.max(15, math.floor(pwr * 1.6))
+                    heroi.ouro = (heroi.ouro or 0) + bonusGold
+                    adicionarLog(string.format("Bônus de Chefe (Pwr %d): +%d Ouro!", pwr, bonusGold))
+                end
+
+                if ini.loot and (ini.ehBoss or math.random(100) <= (ini.loot.chance or 40)) then
+                    local itemObj = Itens.obter(ini.loot.item)
+                    if itemObj then
+                        local pegou = Inventario.adicionar(heroi, itemObj, 1)
+                        if pegou then
+                            adicionarLog("Espólio obtido: " .. itemObj.nome)
+                        else
+                            droparItemNoChao(andar, heroi.x, heroi.y, itemObj)
+                            adicionarLog("Mochila cheia — " .. itemObj.nome .. " caiu no chão!")
+                        end
                     end
                 end
             end
 
-            if heroi and heroi.ganharXP then
-                heroi:ganharXP(totalXp)
-            else
-                heroi.xp = (heroi.xp or 0) + totalXp
-            end
+            heroi.ouro = (heroi.ouro or 0) + totalOuro
+            heroi:ganharXP(totalXp)
 
-            adicionarLog(string.format("+%d XP recebidos do confronto!", totalXp))
-            mensagemAcao = string.format("Vitória! +%d XP acumulados.", totalXp)
-            timerMensagem = 3.5
-
-            if Efeitos and Efeitos.texto then
-                Efeitos.texto(heroi.x, heroi.y, "+" .. totalXp .. " XP", { 1, 0.85, 0.2 })
-            end
+            local resumo = string.format("Vitória! +%d XP e +%d Ouro!", totalXp, totalOuro)
+            adicionarLog(resumo)
+            mostrarAviso(resumo, 3.5)
+            Efeitos.texto(heroi.x, heroi.y, string.format("+%d XP +%dG", totalXp, totalOuro), { 1, 0.85, 0.25 })
         end,
 
         onDerrota = function()
@@ -168,142 +177,147 @@ local function iniciarCombate(inimigoPrincipal)
 end
 
 -- =========================================================================
--- CICLO DE VIDA E INICIALIZAÇÃO
+-- INICIALIZAÇÃO DA AVENTURA (COMEÇA NA VILA DE PEASANTBULIL — ANDAR 0)
 -- =========================================================================
 local function iniciarAventura(ficha)
     ficha = ficha or {}
     andares = Andares.criar()
-    andarAtual = ficha.andarAtual or ficha.currentFloor or 1
+    andarAtual = (ficha.andarAtual ~= nil) and ficha.andarAtual or 0
 
-    if Dialogos and Dialogos.fechar then Dialogos.fechar() end
-    if Loja and Loja.fechar then Loja.fechar() end
-    if Ajuda and Ajuda.fechar then Ajuda.fechar() end
-    if Efeitos and Efeitos.limpar then Efeitos.limpar() end
+    Dialogos.fechar()
+    Loja.fechar()
+    Ajuda.fechar()
+    Efeitos.limpar()
+    logCombate = {}
 
-    local dadosAndarAtual = andares[andarAtual] or andares[1]
-    local spawnX = ficha.x or (dadosAndarAtual and dadosAndarAtual.spawnX) or 2
-    local spawnY = ficha.y or (dadosAndarAtual and dadosAndarAtual.spawnY) or 2
+    local dadosAndar = obterAndar() or andares[0]
+    local spawnX = ficha.x or dadosAndar.spawnX or 6
+    local spawnY = ficha.y or dadosAndar.spawnY or 6
 
-    local classeNome = ficha.classe or "Guerreiro"
-    local ehConjurador = (classeNome == "Mago") or (ficha.podeMagia == true) or (ficha.magico == true) or (ficha.vantagens and ficha.vantagens.mago)
-
-    local dadosHeroi = {
-        nome           = ficha.nome or "Herói da Forja",
-        sprite         = ficha.sprite or "guerreiro_caucasiano",
-        classe         = classeNome,
-        podeMagia      = ehConjurador,
-        x              = spawnX,
-        y              = spawnY,
-        vivo           = true,
-        nivel          = ficha.nivel or 1,
-        hp             = ficha.hp,
-        maxHp          = ficha.maxHp or 25,
-        mana           = ficha.mana,
-        maxMana        = ficha.maxMana or 12,
-        feats          = ficha.feats,
-        maxFeats       = ficha.maxFeats or 3,
-        podanza        = ficha.podanza or ficha.pod or 4,
-        hazanza        = ficha.hazanza or ficha.haz or 2,
-        armanza        = ficha.armanza or ficha.arm or 3,
-        pontosAtributo = ficha.pontosAtributo or 0,
-        xp             = ficha.xp or 0,
-        xpProximo      = ficha.xpProximo or 250,
-        ouro           = ficha.ouro or 60,
-        arma           = ficha.arma or { nome = "Porrete de Osso", tipo = "arma", bonus = 1, dano = 1 },
-        armadura       = ficha.armadura or { nome = "Gibão de Couro Cru", tipo = "armadura", defesa = 1 },
-        inventario     = ficha.inventario or {},
-        vantagens      = ficha.vantagens or {},
-        desvantagens   = ficha.desvantagens or {},
-        buffFuria      = 0,
-        turnosArmadura = ficha.turnosArmadura or 0,
-        turnosRegen    = ficha.turnosRegen or 0,
-        sheet          = ficha
+    -- Compatibilidade de nomes antigos de sprites caso carregue um save antigo
+    local aliasSprites = {
+        guerreiro_caucasiano = "guerreiro_1", guerreiro_negro = "guerreiro_2",
+        ladino_caucasiano    = "ladino_1",    ladino_negro    = "ladino_2",
+        mago_caucasiano      = "mago_1",      mago_preto      = "mago_2",
     }
+    local spriteEscolhido = aliasSprites[ficha.sprite] or ficha.sprite or "guerreiro_1"
+    local classeNome = ficha.classe or "Guerreiro"
+    local ehConjurador = (classeNome == "Mago") or (ficha.podeMagia == true) or (ficha.vantagens and ficha.vantagens.mago)
 
-    heroi = Entidade:new(dadosHeroi)
+    heroi = Entidade:new({
+        nome             = ficha.nome or "Herói da Forja",
+        sprite           = spriteEscolhido,
+        classe           = classeNome,
+        podeMagia        = ehConjurador,
+        x                = spawnX,
+        y                = spawnY,
+        vivo             = true,
+        nivel            = ficha.nivel or 1,
+        hp               = ficha.hp,
+        maxHp            = ficha.maxHp,
+        mana             = ficha.mana,
+        maxMana          = ficha.maxMana,
+        feats            = ficha.feats,
+        maxFeats         = ficha.maxFeats,
+        podanza          = ficha.podanza or 3,
+        hazanza          = ficha.hazanza or 2,
+        armanza          = ficha.armanza or 3,
+        pontosAtributo   = ficha.pontosAtributo or 0,
+        xp               = ficha.xp or 0,
+        xpProximo        = ficha.xpProximo or 250,
+        ouro             = ficha.ouro or 80,
+        arma             = ficha.arma or Itens.criar("porrete_osso"),
+        armadura         = ficha.armadura or Itens.criar("armadura_couro_cru"),
+        anel             = ficha.anel or nil,
+        inventario       = ficha.inventario or {},
+        vantagens        = ficha.vantagens or {},
+        desvantagens     = ficha.desvantagens or {},
+        buffPodanza      = ficha.buffPodanza or 0,
+        turnosPodanza    = ficha.turnosPodanza or 0,
+        turnosArmadura   = ficha.turnosArmadura or 0,
+        absorcaoArmadura = ficha.absorcaoArmadura or 0,
+        buffRegen        = ficha.buffRegen or 0,
+        turnosRegen      = ficha.turnosRegen or 0,
+        flags            = ficha.flags or {},
+    })
 
-    if ficha.hp then
-        heroi.hp = ficha.hp
-        heroi.mana = ficha.mana
-        heroi.feats = ficha.feats or heroi.maxFeats
-        heroi:recalcularDerivados(false)
-    else
-        heroi:recalcularDerivados(true)
+    if #heroi.inventario == 0 then
+        Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 3)
     end
 
-    if heroi.ganharXP then
-        heroi:ganharXP(0)
-    end
-
-    if #heroi.inventario == 0 and Inventario and Inventario.adicionar then
-        local pocaoInicial = (Itens and Itens.criar and Itens.criar("pocao_cura_leve")) or {
-            id = "pocao_cura_leve", nome = "Poção de Cura Leve", tipo = "pocao", cura = 5, empilhavel = true, maxPilha = 12
-        }
-        Inventario.adicionar(heroi, pocaoInicial, 3)
-    end
-
-    if Camera and Camera.centralizarAgora then
-        Camera.centralizarAgora()
-    end
-
+    Camera.centralizarAgora(heroi.x, heroi.y)
     estadoJogo = "jogo"
+
+    if andarAtual == 0 then
+        adicionarLog("Bem-vindo à Vila de Peasantbulil! Fale com o Velhinho perto da fonte [E].")
+    else
+        adicionarLog("Você está em: " .. dadosAndar.nome)
+    end
 end
 
 local function carregarAventura()
-    if Save and Save.carregar then
-        local dados = Save.carregar()
-        if dados then
-            iniciarAventura(dados)
-            adicionarLog("Jogo carregado com sucesso!")
-            if Efeitos and Efeitos.texto then
-                Efeitos.texto(heroi.x, heroi.y, "CARREGADO!", { 0.3, 1, 0.5 })
-            end
-            return
-        end
+    local dados, err = Save.carregar()
+    if dados then
+        iniciarAventura(dados)
+        adicionarLog("Jogo carregado com sucesso!")
+        Efeitos.texto(heroi.x, heroi.y, "CARREGADO!", { 0.3, 1, 0.5 })
+    else
+        adicionarLog(err or "Nenhum save encontrado.")
     end
-    adicionarLog("Nenhum ficheiro de save foi encontrado.")
-end
-
-function onIniciar(ficha)
-    iniciarAventura(ficha)
 end
 
 -- =========================================================================
--- EXPLORAÇÃO, INTERAÇÃO COM NPC E MOVIMENTAÇÃO
+-- EXPLORAÇÃO, INTERAÇÕES & MOVIMENTO
 -- =========================================================================
 local function atualizarInimigosMapa()
     if not heroi or not heroi.vivo or dialogoAtivo() or lojaAtiva() or ajudaAtiva() or fichaAberta then return end
 
-    if heroi.tickTurno and heroi:tickTurno() then
+    if heroi:tickTurno() then
         adicionarLog("Regeneração: +1 HP recuperado!")
-        if Efeitos and Efeitos.texto then
-            Efeitos.texto(heroi.x, heroi.y, "+1 HP", { 0.3, 1, 0.45 })
-        end
+        Efeitos.texto(heroi.x, heroi.y, "+1 HP", { 0.3, 1, 0.45 })
     end
 
     local andar = obterAndar()
-    local inimigos = (andar and andar.inimigos) or {}
-    for _, e in ipairs(inimigos) do
+    if not andar or andar.ehVila then return end
+
+    for _, e in ipairs(andar.inimigos or {}) do
         if e.vivo then
             local dx = heroi.x - e.x
             local dy = heroi.y - e.y
-            local distancia = math.abs(dx) + math.abs(dy)
-
-            if distancia == 1 then
+            local dist = math.abs(dx) + math.abs(dy)
+            if dist == 1 then
                 iniciarCombate(e)
                 return
-            elseif distancia <= 6 then
+            elseif dist <= 6 then
                 local sx = (dx > 0 and 1) or (dx < 0 and -1) or 0
                 local sy = (dy > 0 and 1) or (dy < 0 and -1) or 0
                 local mapa = andar.mapa
-
-                if sx ~= 0 and mapa[e.y] and mapa[e.y][e.x + sx] ~= 3 then
+                if sx ~= 0 and mapa[e.y] and mapa[e.y][e.x + sx] ~= 3 and mapa[e.y][e.x + sx] ~= 4 and mapa[e.y][e.x + sx] ~= 6 then
                     e.x = e.x + sx
-                elseif sy ~= 0 and mapa[e.y + sy] and mapa[e.y + sy][e.x] ~= 3 then
+                elseif sy ~= 0 and mapa[e.y + sy] and mapa[e.y + sy][e.x] ~= 3 and mapa[e.y + sy][e.x] ~= 4 and mapa[e.y + sy][e.x] ~= 6 then
                     e.y = e.y + sy
                 end
             end
         end
+    end
+end
+
+local function abrirBau(c)
+    if c.aberto then
+        mostrarAviso("O baú já está vazio.", 1.8)
+        return
+    end
+    local item = c.item
+    if not item then c.aberto = true; return end
+    local pegou, motivo = Inventario.adicionar(heroi, item, item.qtd or 1)
+    if pegou then
+        c.aberto = true
+        adicionarLog("Você encontrou no baú: " .. item.nome)
+        mostrarAviso("Encontrou: " .. item.nome, 2.5)
+        Efeitos.texto(c.x, c.y, item.nome, { 1, 0.9, 0.3 })
+        atualizarInimigosMapa()
+    else
+        adicionarLog(motivo or "Mochila cheia!")
     end
 end
 
@@ -312,144 +326,118 @@ local function tentarInteracao()
     local andar = obterAndar()
     if not andar then return end
 
-    local npcs = andar.npcs or {}
-    for _, n in ipairs(npcs) do
-        local distancia = math.abs(heroi.x - n.x) + math.abs(heroi.y - n.y)
-        if distancia <= 1 then
-            if n.ehLoja and Loja and Loja.abrir then
-                Loja.abrir(n, heroi)
-                return
-            elseif Dialogos and Dialogos.abrir then
-                Dialogos.abrir(n, heroi, adicionarLog)
+    -- 0. Itens no chão sob os pés ou adjacentes
+    if andar.itensChao and #andar.itensChao > 0 then
+        for _, drop in ipairs(andar.itensChao) do
+            if math.abs(heroi.x - drop.x) + math.abs(heroi.y - drop.y) <= 1 then
+                pegarItensNoChao(andar, drop.x, drop.y)
                 return
             end
         end
     end
 
-    local baus = andar.baus or {}
-    for _, c in ipairs(baus) do
-        local distancia = math.abs(heroi.x - c.x) + math.abs(heroi.y - c.y)
-        if distancia <= 1 then
-            if not c.aberto then
-                local itemPraPegar = c.item or c.conteudo
-                if itemPraPegar then
-                    local pegou, motivo = false, ""
-                    if Inventario and Inventario.adicionar then
-                        pegou, motivo = Inventario.adicionar(heroi, itemPraPegar, (itemPraPegar.qtd or 1))
-                    else
-                        table.insert(heroi.inventario, itemPraPegar)
-                        pegou = true
-                    end
-
-                    if pegou then
-                        c.aberto = true
-                        local nomeItem = itemPraPegar.nome or "Item"
-                        adicionarLog("Você pegou: " .. nomeItem)
-                        mensagemAcao = "Você pegou: " .. nomeItem
-                        timerMensagem = 2.5
-                        if Efeitos and Efeitos.texto then
-                            Efeitos.texto(c.x, c.y, nomeItem, { 1, 0.9, 0.3 })
-                        end
-                        atualizarInimigosMapa()
-                    else
-                        adicionarLog(motivo or "Mochila cheia!")
-                    end
-                else
-                    c.aberto = true
-                    adicionarLog("O baú estava vazio...")
-                end
+    -- 1. NPCs adjacentes (Lojas ou Diálogos)
+    for _, n in ipairs(andar.npcs or {}) do
+        if math.abs(heroi.x - n.x) + math.abs(heroi.y - n.y) <= 1 then
+            if n.ehLoja then
+                Loja.abrir(n, heroi)
             else
-                mensagemAcao = "O baú já está vazio."
-                timerMensagem = 2.0
+                Dialogos.abrir(n, heroi, adicionarLog)
             end
+            return
+        end
+    end
+
+    -- 2. Fonte da Vila (tile 5)
+    if andar.fonteX and math.abs(heroi.x - andar.fonteX) + math.abs(heroi.y - andar.fonteY) <= 1 then
+        Dialogos.abrir({ nome = "Fonte de Peasantbulil" }, heroi, adicionarLog, "fonte_vila")
+        return
+    end
+
+    -- 3. Baús adjacentes
+    for _, c in ipairs(andar.baus or {}) do
+        if math.abs(heroi.x - c.x) + math.abs(heroi.y - c.y) <= 1 then
+            abrirBau(c)
             return
         end
     end
 end
 
+local function mudarAndar(novoNum, spawnCustomX, spawnCustomY)
+    if not andares[novoNum] then return end
+    andarAtual = novoNum
+    local novoAndar = obterAndar()
+    heroi.x = spawnCustomX or novoAndar.spawnX or 2
+    heroi.y = spawnCustomY or novoAndar.spawnY or 2
+    heroi.feats = heroi.maxFeats
+    Efeitos.limpar()
+    Camera.centralizarAgora(heroi.x, heroi.y)
+    Save.salvar(heroi, andarAtual)
+    adicionarLog("Entrou em: " .. novoAndar.nome)
+    mostrarAviso(novoAndar.nome, 2.6)
+end
+
 local function acaoJogador(nx, ny)
     if not heroi or not heroi.vivo or dialogoAtivo() or lojaAtiva() or ajudaAtiva() or fichaAberta then return end
-
     local andar = obterAndar()
     if not andar or not andar.mapa then return end
 
-    local npcs = andar.npcs or {}
-    for _, n in ipairs(npcs) do
-        if n.x == nx and n.y == ny then return end
+    -- Esbarrar em NPC abre conversa ou loja automaticamente!
+    for _, n in ipairs(andar.npcs or {}) do
+        if n.x == nx and n.y == ny then
+            if n.ehLoja then Loja.abrir(n, heroi) else Dialogos.abrir(n, heroi, adicionarLog) end
+            return
+        end
     end
 
-    local inimigos = andar.inimigos or {}
-    for _, e in ipairs(inimigos) do
+    -- Esbarrar na Fonte da Vila abre diálogo da fonte
+    if andar.fonteX and nx == andar.fonteX and ny == andar.fonteY then
+        Dialogos.abrir({ nome = "Fonte de Peasantbulil" }, heroi, adicionarLog, "fonte_vila")
+        return
+    end
+
+    -- Esbarrar em inimigo inicia combate
+    for _, e in ipairs(andar.inimigos or {}) do
         if e.vivo and e.x == nx and e.y == ny then
             iniciarCombate(e)
             return
         end
     end
 
-    local baus = andar.baus or {}
-    for _, c in ipairs(baus) do
+    -- Esbarrar em baú abre baú
+    for _, c in ipairs(andar.baus or {}) do
         if c.x == nx and c.y == ny then
-            if not c.aberto then
-                local itemPraPegar = c.item or c.conteudo
-                if itemPraPegar then
-                    local pegou, motivo = false, ""
-                    if Inventario and Inventario.adicionar then
-                        pegou, motivo = Inventario.adicionar(heroi, itemPraPegar, (itemPraPegar.qtd or 1))
-                    else
-                        table.insert(heroi.inventario, itemPraPegar)
-                        pegou = true
-                    end
-
-                    if pegou then
-                        c.aberto = true
-                        local nomeItem = itemPraPegar.nome or "Item"
-                        adicionarLog("Você pegou: " .. nomeItem)
-                        mensagemAcao = "Você pegou: " .. nomeItem
-                        timerMensagem = 2.5
-                        if Efeitos and Efeitos.texto then
-                            Efeitos.texto(c.x, c.y, nomeItem, { 1, 0.9, 0.3 })
-                        end
-                        atualizarInimigosMapa()
-                    else
-                        adicionarLog(motivo or "Mochila cheia!")
-                    end
-                else
-                    c.aberto = true
-                    adicionarLog("O baú estava vazio...")
-                end
-            end
+            abrirBau(c)
             return
         end
     end
 
-    local mapa = andar.mapa
-    if mapa[ny] and mapa[ny][nx] == 4 and andares[andarAtual + 1] then
-        andarAtual = andarAtual + 1
-        local novoAndar = obterAndar()
-        heroi.x = novoAndar.spawnX or 2
-        heroi.y = novoAndar.spawnY or 2
-        heroi.feats = heroi.maxFeats
-        if Efeitos and Efeitos.limpar then Efeitos.limpar() end
-        if Save and Save.salvar then Save.salvar(heroi, andarAtual) end
-        adicionarLog("Você desceu para: " .. (novoAndar.nome or ("Andar " .. andarAtual)))
+    local tile = andar.mapa[ny] and andar.mapa[ny][nx]
+    if not tile or tile == 3 or tile == 5 then return end
+
+    -- Portal / Escada de descida (Vila -> Andar 1, ou Andar N -> N+1)
+    if tile == 4 and andares[andarAtual + 1] then
+        mudarAndar(andarAtual + 1)
         return
     end
 
-    if mapa[ny] and mapa[ny][nx] and mapa[ny][nx] ~= 3 then
-        heroi.x = nx
-        heroi.y = ny
-        atualizarInimigosMapa()
+    -- Escada de volta à Vila (no Andar 1)
+    if tile == 6 and andarAtual == 1 then
+        mudarAndar(0, 13, 10)
+        return
     end
+
+    heroi.x, heroi.y = nx, ny
+    pegarItensNoChao(andar, heroi.x, heroi.y)
+    atualizarInimigosMapa()
 end
 
 -- =========================================================================
--- CALLBACKS DO MOTOR LÖVE2D
+-- CALLBACKS LÖVE2D
 -- =========================================================================
 function love.load()
     math.randomseed(os.time())
-    love.filesystem.setIdentity("forja_rpg_isometrico")
-    love.window.setTitle("The Bosana Tales — RPG em Turnos do Sistema Bosano")
-    love.window.setMode(1280, 720, { resizable = true, vsync = 1 })
+    love.graphics.setDefaultFilter("nearest", "nearest")
     sprites = Sprites.carregar()
     Menu.abrir()
 end
@@ -457,183 +445,88 @@ end
 function love.update(dt)
     if _G.AvisoLevelUp and _G.AvisoLevelUp.timer > 0 then
         _G.AvisoLevelUp.timer = _G.AvisoLevelUp.timer - dt
-        if _G.AvisoLevelUp.timer <= 0 then
-            _G.AvisoLevelUp = nil
-        end
+        if _G.AvisoLevelUp.timer <= 0 then _G.AvisoLevelUp = nil end
     end
 
     if estadoJogo == "batalha" then
-        if Batalha and Batalha.update then
-            Batalha.update(dt, heroi)
-        end
+        Batalha.update(dt)
+        Efeitos.update(dt)
         return
     end
 
     if estadoJogo == "jogo" and heroi then
-        if Camera and Camera.seguir then
-            Camera.seguir(heroi.x, heroi.y, dt)
-        end
+        Camera.seguir(heroi.x, heroi.y, dt)
     end
-
-    if Loja and Loja.update then
-        Loja.update(dt)
-    end
-
+    Loja.update(dt)
     if timerMensagem > 0 then
         timerMensagem = timerMensagem - dt
-        if timerMensagem <= 0 then
-            mensagemAcao = nil
-        end
+        if timerMensagem <= 0 then mensagemAcao = nil end
     end
-
-    if Efeitos and Efeitos.update then
-        Efeitos.update(dt)
-    end
+    Efeitos.update(dt)
 end
 
 function love.keypressed(key)
     if key == "f1" or key == "h" then
-        if Ajuda and Ajuda.toggle then
-            Ajuda.toggle()
-            return
-        end
+        Ajuda.toggle(); return
     end
+    if ajudaAtiva() then Ajuda.keypressed(key); return end
+    if lojaAtiva() then Loja.keypressed(key, adicionarLog); return end
 
-    if ajudaAtiva() then
-        if Ajuda.keypressed(key) then return end
-    end
-
-    if lojaAtiva() then
-        if Loja.keypressed and Loja.keypressed(key, adicionarLog) then
-            return
-        end
-    end
-
-    -- Menu da Ficha / Alocação de Atributos com as teclas 1, 2, 3
     if fichaAberta and estadoJogo == "jogo" and heroi then
-        if key == "1" then
-            if heroi:alocarAtributo("podanza") then
-                adicionarLog("+1 em Podanza! Ataque e Mana aumentados.")
-            end
-            return
-        elseif key == "2" then
-            if heroi:alocarAtributo("hazanza") then
-                adicionarLog("+1 em Hazanza! Velocidade e Feats aumentados.")
-            end
-            return
-        elseif key == "3" then
-            if heroi:alocarAtributo("armanza") then
-                adicionarLog("+1 em Armanza! Defesa e HP aumentados.")
-            end
-            return
-        elseif key == "c" or key == "escape" then
-            fichaAberta = false
-            return
-        end
+        if key == "1" and heroi:alocarAtributo("podanza") then adicionarLog("+1 em Podanza!")
+        elseif key == "2" and heroi:alocarAtributo("hazanza") then adicionarLog("+1 em Hazanza!")
+        elseif key == "3" and heroi:alocarAtributo("armanza") then adicionarLog("+1 em Armanza!")
+        elseif key == "c" or key == "escape" then fichaAberta = false end
+        return
     end
 
-    local keyMap = { ["1"]=1, ["2"]=2, ["3"]=3, ["4"]=4, ["5"]=5, ["6"]=6, ["7"]=7, ["8"]=8, ["9"]=9, ["0"]=10, ["-"]=11, ["="]=12 }
-    local slot = keyMap[key]
+    if dialogoAtivo() then Dialogos.keypressed(key); return end
 
-    if slot and estadoJogo == "jogo" and heroi and heroi.vivo and not dialogoAtivo() and not fichaAberta then
-        if Inventario and Inventario.usarSlot then
-            local usou, msg = Inventario.usarSlot(heroi, slot)
-            if msg then adicionarLog(msg) end
-            if usou and Efeitos and Efeitos.texto then
-                Efeitos.texto(heroi.x, heroi.y, "+EFEITO", { 0.3, 1, 0.4 })
-            end
-        end
+    local keySlot = { ["1"]=1,["2"]=2,["3"]=3,["4"]=4,["5"]=5,["6"]=6,["7"]=7,["8"]=8,["9"]=9,["0"]=10,["-"]=11,["="]=12 }
+    if keySlot[key] and estadoJogo == "jogo" and heroi and heroi.vivo then
+        local usou, msg = Inventario.usarSlot(heroi, keySlot[key])
+        if msg then adicionarLog(msg) end
+        if usou then Efeitos.texto(heroi.x, heroi.y, "+USADO", { 0.35, 1, 0.45 }) end
         return
     end
 
     if key == "escape" then
-        if ajudaAtiva() then
-            Ajuda.fechar()
-            return
+        if estadoJogo == "batalha" then Batalha.keypressed(key, heroi); return end
+        if estadoJogo == "jogo" or estadoJogo == "gameover" or estadoJogo == "vitoria" then
+            estadoJogo = "menu"; Menu.abrir(); return
         end
-        if lojaAtiva() then
-            Loja.fechar()
-            return
-        end
-        if fichaAberta then
-            fichaAberta = false
-            return
-        end
-        if dialogoAtivo() then
-            if Dialogos.fechar then Dialogos.fechar() end
-            return
-        end
-        if estadoJogo == "batalha" then
-            if Batalha and Batalha.keypressed then
-                Batalha.keypressed(key, heroi, adicionarLog)
-            end
-            return
-        end
-        if estadoJogo == "jogo" or estadoJogo == "gameover" then
-            estadoJogo = "menu"
-            Menu.abrir()
-            return
-        end
-        love.event.quit()
-        return
-    end
-
-    if dialogoAtivo() then
-        if Dialogos.keypressed then Dialogos.keypressed(key) end
-        return
+        love.event.quit(); return
     end
 
     if estadoJogo == "menu" then
-        if Menu and Menu.keypressed and Menu.keypressed(key) then return end
-        if key == "f9" and Save and Save.existe and Save.existe() then carregarAventura() end
+        if Menu.keypressed(key) then return end
+        if key == "f9" and Save.existe() then carregarAventura() end
         return
-    end
-
-    if estadoJogo == "vitoria" then
+    elseif estadoJogo == "vitoria" then
         if key == "return" or key == "m" then estadoJogo = "menu"; Menu.abrir() end
         return
-    end
-
-    if estadoJogo == "gameover" then
-        if key == "f9" and Save and Save.existe and Save.existe() then carregarAventura()
+    elseif estadoJogo == "gameover" then
+        if key == "f9" and Save.existe() then carregarAventura()
         elseif key == "m" or key == "r" then estadoJogo = "menu"; Menu.abrir() end
         return
-    end
-
-    if estadoJogo == "batalha" then
-        if Batalha and Batalha.keypressed then
-            Batalha.keypressed(key, heroi, adicionarLog)
-        end
-        return
+    elseif estadoJogo == "batalha" then
+        Batalha.keypressed(key, heroi); return
     end
 
     if estadoJogo == "jogo" and heroi and heroi.vivo then
-        if key == "c" then
-            fichaAberta = not fichaAberta
-        elseif key == "space" or key == "e" or key == "return" then
-            tentarInteracao()
+        if key == "c" then fichaAberta = not fichaAberta
+        elseif key == "space" or key == "e" or key == "return" then tentarInteracao()
         elseif key == "f5" then
-            if Save and Save.salvar then Save.salvar(heroi, andarAtual) end
+            Save.salvar(heroi, andarAtual)
             adicionarLog("Jogo salvo com sucesso!")
-            if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "SALVO!", { 0.4, 0.9, 1 }) end
-        elseif key == "f9" then
-            carregarAventura()
-        elseif key == "m" then
-            estadoJogo = "menu"
-            Menu.abrir()
-        elseif key == "i" then
-            inventarioAberto = not inventarioAberto
-
-        -- Movimentação no grid
-        elseif key == "w" or key == "up" then
-            acaoJogador(heroi.x, heroi.y - 1)
-        elseif key == "s" or key == "down" then
-            acaoJogador(heroi.x, heroi.y + 1)
-        elseif key == "a" or key == "left" then
-            acaoJogador(heroi.x - 1, heroi.y)
-        elseif key == "d" or key == "right" then
-            acaoJogador(heroi.x + 1, heroi.y)
-        end
+            Efeitos.texto(heroi.x, heroi.y, "SALVO!", { 0.4, 0.9, 1 })
+        elseif key == "f9" then carregarAventura()
+        elseif key == "m" then estadoJogo = "menu"; Menu.abrir()
+        elseif key == "i" then inventarioAberto = not inventarioAberto
+        elseif key == "w" or key == "up"    then acaoJogador(heroi.x, heroi.y - 1)
+        elseif key == "s" or key == "down"  then acaoJogador(heroi.x, heroi.y + 1)
+        elseif key == "a" or key == "left"  then acaoJogador(heroi.x - 1, heroi.y)
+        elseif key == "d" or key == "right" then acaoJogador(heroi.x + 1, heroi.y) end
     end
 end
 
@@ -641,404 +534,484 @@ function love.mousepressed(mx, my, button)
     if button ~= 1 then return end
     local w, h = love.graphics.getDimensions()
 
-    -- Botão C / Ficha no HUD superior
-    if estadoJogo == "jogo" and mx >= 270 and mx <= 380 and my >= 118 and my <= 145 then
-        fichaAberta = not fichaAberta
-        return
+    -- Botão [F1] Ajuda no topo direito
+    if estadoJogo ~= "menu" and mx >= w - 120 and mx <= w - 15 and my >= 14 and my <= 44 then
+        Ajuda.toggle(); return
+    end
+    if ajudaAtiva() then Ajuda.mousepressed(mx, my, button); return end
+    if estadoJogo == "menu" then Menu.mousepressed(mx, my, button); return end
+    if estadoJogo == "batalha" then Batalha.mousepressed(mx, my, button, heroi); return end
+    if lojaAtiva() then Loja.mousepressed(mx, my, button, adicionarLog); return end
+    if dialogoAtivo() then Dialogos.mousepressed(mx, my, button); return end
+
+    if estadoJogo ~= "jogo" or not heroi then return end
+
+    -- Botão [C] Ficha
+    if mx >= 320 and mx <= 435 and my >= 136 and my <= 162 then
+        fichaAberta = not fichaAberta; return
     end
 
-    -- Cliques no painel modal de atributos
-    if fichaAberta and estadoJogo == "jogo" and heroi then
-        local pw, ph = 460, 360
+    if fichaAberta then
+        local pw, ph = 660, 410
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
 
-        -- Botões [+] de Atributos (alinhamento exato com o love.draw)
+        local equipBoxes = {
+            { slot = "arma",     item = (heroi.arma and heroi.arma.id ~= "punhos") and heroi.arma or nil,         x = px + 24, y = py + 225, w = 220, h = 34 },
+            { slot = "armadura", item = (heroi.armadura and heroi.armadura.id ~= "trapos") and heroi.armadura or nil, x = px + 24, y = py + 266, w = 220, h = 34 },
+            { slot = "anel",     item = (heroi.anel and heroi.anel.id) and heroi.anel or nil,                     x = px + 24, y = py + 307, w = 220, h = 34 },
+        }
+        for _, eb in ipairs(equipBoxes) do
+            if eb.item and mx >= eb.x and mx <= eb.x + eb.w and my >= eb.y and my <= eb.y + eb.h then
+                itemArrastando = {
+                    origem = "equip",
+                    slotEquip = eb.slot,
+                    item = eb.item,
+                    startX = mx,
+                    startY = my,
+                    arrastou = false,
+                    fichaRect = { x = px, y = py, w = pw, h = ph }
+                }
+                return
+            end
+        end
+
         if (heroi.pontosAtributo or 0) > 0 then
-            local btnX = px + pw - 72
-            local btnW = 38
-            local btnH = 24
-
-            -- Botão Podanza
-            if mx >= btnX and mx <= btnX + btnW and my >= py + 120 + 4 and my <= py + 120 + 4 + btnH then
-                if heroi:alocarAtributo("podanza") then
-                    adicionarLog("+1 em Podanza! Ataque e Mana aumentados.")
-                end
-                return
-            -- Botão Hazanza
-            elseif mx >= btnX and mx <= btnX + btnW and my >= py + 160 + 4 and my <= py + 160 + 4 + btnH then
-                if heroi:alocarAtributo("hazanza") then
-                    adicionarLog("+1 em Hazanza! Velocidade e Feats aumentados.")
-                end
-                return
-            -- Botão Armanza
-            elseif mx >= btnX and mx <= btnX + btnW and my >= py + 200 + 4 and my <= py + 200 + 4 + btnH then
-                if heroi:alocarAtributo("armanza") then
-                    adicionarLog("+1 em Armanza! Defesa e HP aumentados.")
-                end
-                return
-            end
+            local bx = px + pw - 74
+            if mx >= bx and mx <= bx + 42 and my >= py + 124 and my <= py + 148 then heroi:alocarAtributo("podanza"); return
+            elseif mx >= bx and mx <= bx + 42 and my >= py + 164 and my <= py + 188 then heroi:alocarAtributo("hazanza"); return
+            elseif mx >= bx and mx <= bx + 42 and my >= py + 204 and my <= py + 228 then heroi:alocarAtributo("armanza"); return end
         end
-
-        -- Fechar Ficha [C]
-        if mx >= px + pw - 100 and mx <= px + pw - 24 and my >= py + ph - 42 and my <= py + ph - 16 then
+        if mx >= px + pw - 110 and mx <= px + pw - 24 and my >= py + ph - 44 and my <= py + ph - 14 then
             fichaAberta = false
-            return
         end
         return
     end
 
-    if mx >= w - 120 and mx <= w - 20 and my >= 14 and my <= 44 then
-        if Ajuda and Ajuda.toggle then Ajuda.toggle() end
+    -- Mochila (clique para usar ou arrastar para fora do inventário)
+    local toque = Inventario.obterSlotPorToque(mx, my, w, inventarioAberto)
+    if toque == "toggle" then
+        inventarioAberto = not inventarioAberto; return
+    elseif type(toque) == "number" then
+        local itSlot = Inventario.obterItem(heroi, toque)
+        if itSlot then
+            itemArrastando = { slot = toque, item = itSlot, startX = mx, startY = my, arrastou = false }
+        end
         return
     end
 
-    if ajudaAtiva() then
-        if Ajuda.mousepressed and Ajuda.mousepressed(mx, my, button) then return end
-    end
-
-    if estadoJogo == "menu" then
-        if Menu and Menu.mousepressed then Menu.mousepressed(mx, my, button) end
-        return
-    end
-
-    if estadoJogo == "batalha" then
-        if Batalha and Batalha.mousepressed then Batalha.mousepressed(mx, my, button, heroi) end
-        return
-    end
-
-    if lojaAtiva() then
-        if Loja.mousepressed and Loja.mousepressed(mx, my, button, adicionarLog) then return end
-    end
-
-    if estadoJogo ~= "jogo" or dialogoAtivo() then return end
-
-    if Inventario and Inventario.obterSlotPorToque then
-        local toqueMochila = Inventario.obterSlotPorToque(mx, my, w, inventarioAberto)
-        if toqueMochila == "toggle" then
-            inventarioAberto = not inventarioAberto
-            return
-        elseif type(toqueMochila) == "number" then
-            local usou, msg = Inventario.usarSlot(heroi, toqueMochila)
-            if msg then adicionarLog(msg) end
-            if usou and Efeitos and Efeitos.texto then
-                Efeitos.texto(heroi.x, heroi.y, "+EFEITO", { 0.3, 1, 0.4 })
+    -- Clique no mapa isométrico
+    local gx, gy = Camera.screenToGrid(mx, my)
+    local andarClique = obterAndar()
+    if andarClique and andarClique.itensChao then
+        for _, drop in ipairs(andarClique.itensChao) do
+            if drop.x == gx and drop.y == gy and math.abs(gx - heroi.x) + math.abs(gy - heroi.y) <= 1 then
+                pegarItensNoChao(andarClique, gx, gy)
+                return
             end
-            return
         end
     end
+    if math.abs(gx - heroi.x) + math.abs(gy - heroi.y) == 1 then
+        acaoJogador(gx, gy)
+    end
+end
 
-    if my >= 118 and my <= 145 then
-        if mx >= 24 and mx <= 95 then
-            if Save and Save.salvar then Save.salvar(heroi, andarAtual) end
-            adicionarLog("Jogo salvo com sucesso!")
-            if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "SALVO!", { 0.4, 0.9, 1 }) end
-            return
-        elseif mx >= 105 and mx <= 185 then
-            carregarAventura()
-            return
-        elseif mx >= 195 and mx <= 260 then
-            estadoJogo = "menu"
-            Menu.abrir()
-            return
+function love.touchpressed(_, x, y) love.mousepressed(x, y, 1) end
+
+local function removerEquipadoHeroi(slotEquip)
+    if not heroi then return nil end
+    local retirado = nil
+    if slotEquip == "arma" and heroi.arma and heroi.arma.id ~= "punhos" then
+        retirado = heroi.arma
+        heroi.arma = { id = "punhos", nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 }
+    elseif slotEquip == "armadura" and heroi.armadura and heroi.armadura.id ~= "trapos" then
+        retirado = heroi.armadura
+        heroi.armadura = { id = "trapos", nome = "Trapos", tipo = "armadura", defesa = 0, bonus = 0 }
+    elseif slotEquip == "anel" and heroi.anel and heroi.anel.id then
+        retirado = heroi.anel
+        heroi.anel = nil
+    end
+    if retirado and heroi.recalcularDerivados then
+        heroi:recalcularDerivados(false)
+    end
+    return retirado
+end
+
+function love.mousereleased(mx, my, button)
+    if button ~= 1 or not itemArrastando then return end
+    local w = love.graphics.getWidth()
+    local dx, dy = mx - itemArrastando.startX, my - itemArrastando.startY
+    local dist = math.sqrt(dx * dx + dy * dy)
+
+    if itemArrastando.origem == "equip" then
+        local fr = itemArrastando.fichaRect
+        local foraFicha = not fr or (mx < fr.x or mx > fr.x + fr.w or my < fr.y or my > fr.y + fr.h)
+        if itemArrastando.arrastou and dist > 12 and foraFicha and estadoJogo == "jogo" and heroi then
+            local retirado = removerEquipadoHeroi(itemArrastando.slotEquip)
+            if retirado then
+                local andar = obterAndar()
+                droparItemNoChao(andar, heroi.x, heroi.y, retirado)
+                adicionarLog("Jogou equipamento no chão: " .. (retirado.nome or "Item"))
+                Efeitos.texto(heroi.x, heroi.y, retirado.nome or "Item", { 1.0, 0.85, 0.35 })
+            end
+        else
+            local retirado = removerEquipadoHeroi(itemArrastando.slotEquip)
+            if retirado then
+                local ok, msg = Inventario.adicionar(heroi, retirado, 1)
+                if ok then
+                    adicionarLog("Desequipou: " .. (retirado.nome or "Item"))
+                else
+                    if itemArrastando.slotEquip == "arma" then heroi.arma = retirado
+                    elseif itemArrastando.slotEquip == "armadura" then heroi.armadura = retirado
+                    elseif itemArrastando.slotEquip == "anel" then heroi.anel = retirado end
+                    if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
+                    adicionarLog(msg or "Mochila cheia!")
+                end
+            end
         end
+        itemArrastando = nil
+        return
     end
 
-    if Camera and Camera.screenToGrid and heroi then
-        local gx, gy = Camera.screenToGrid(mx, my)
-        if math.abs(gx - heroi.x) + math.abs(gy - heroi.y) == 1 then
-            acaoJogador(gx, gy)
+    local foraPainel = not Inventario.estaDentroPainel(mx, my, w, inventarioAberto)
+    if itemArrastando.arrastou and dist > 12 and foraPainel and estadoJogo == "jogo" and heroi then
+        local ok, _, removido = Inventario.remover(heroi, itemArrastando.slot, 1)
+        if ok and removido then
+            local andar = obterAndar()
+            local gx, gy = Camera.screenToGrid(mx, my)
+            local mapa = andar and andar.mapa
+            if not (mapa and mapa[gy] and mapa[gy][gx] and mapa[gy][gx] ~= 3) then
+                gx, gy = heroi.x, heroi.y
+            end
+            droparItemNoChao(andar, gx, gy, removido)
+            adicionarLog("Soltou no chão: " .. (removido.nome or "Item"))
+            Efeitos.texto(gx, gy, removido.nome or "Item", { 1.0, 0.85, 0.35 })
+        end
+    else
+        local usou, msg = Inventario.usarSlot(heroi, itemArrastando.slot)
+        if msg then adicionarLog(msg) end
+        if usou then Efeitos.texto(heroi.x, heroi.y, "+USADO", { 0.35, 1, 0.45 }) end
+    end
+    itemArrastando = nil
+end
+
+function love.mousemoved(mx, my)
+    if itemArrastando then
+        local dx, dy = mx - itemArrastando.startX, my - itemArrastando.startY
+        if math.sqrt(dx * dx + dy * dy) > 10 then
+            itemArrastando.arrastou = true
         end
     end
 end
 
-function love.touchpressed(id, x, y, dx, dy, pressure)
-    love.mousepressed(x, y, 1)
-end
 
 function love.draw()
     local w, h = love.graphics.getDimensions()
 
     if estadoJogo == "menu" then
-        Menu.draw(iniciarAventura)
+        Menu.draw(iniciarAventura, sprites)
         return
     end
 
     if estadoJogo == "batalha" then
-        Batalha.draw(w, h, heroi, sprites, obterAndar())
+        Batalha.draw(w, h, heroi, sprites)
+        UI.botao(w - 120, 14, 105, 30, "[F1] Ajuda", UI.PALETA.btnCriar)
+        Ajuda.draw()
+        return
+    end
 
-        love.graphics.setColor(0.18, 0.42, 0.75, 0.95)
-        love.graphics.rectangle("fill", w - 120, 14, 100, 30, 4, 4)
-        love.graphics.setColor(0.4, 0.8, 1, 1)
-        love.graphics.rectangle("line", w - 120, 14, 100, 30, 4, 4)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf("[F1] Ajuda", w - 120, 21, 100, "center")
+    if estadoJogo == "intro" then
+        if not introFonte then introFonte = love.graphics.newFont(22) end
+        if not introBgImg and love.filesystem.getInfo("assets/benzac_peasantbulil.png") then
+            introBgImg = love.graphics.newImage("assets/benzac_peasantbulil.png")
+            if introBgImg then introBgImg:setFilter("nearest", "nearest") end
+        end
 
-        if Ajuda and Ajuda.draw then Ajuda.draw() end
+        love.graphics.clear(0, 0, 0, 1)
+
+        if introBgImg then
+            local bw, bh = introBgImg:getDimensions()
+            local metadeW = w * 0.50
+            local scale = math.max(metadeW / bw, h / bh)
+            love.graphics.setColor(1, 1, 1, 0.30)
+            love.graphics.draw(introBgImg, w - bw * scale, (h - bh * scale) * 0.5, 0, scale, scale)
+        end
+
+        local prevFont = love.graphics.getFont()
+        love.graphics.setFont(introFonte)
+
+        local cfgIntro = DadosIntro or { titulo = "A QUEDA DE PEASANTBULIL", linhas = {} }
+        love.graphics.setColor(1.0, 0.85, 0.25, 1)
+        love.graphics.printf(cfgIntro.titulo or "INTRODUÇÃO", 56, h * 0.14, w * 0.68, "left")
+
+        love.graphics.setColor(0.95, 0.95, 0.97, 1)
+        local startY = h * 0.26
+        for i, linha in ipairs(cfgIntro.linhas or {}) do
+            love.graphics.printf(linha, 56, startY + (i - 1) * 40, w * 0.68, "left")
+        end
+
+        if prevFont then love.graphics.setFont(prevFont) end
+        love.graphics.setColor(0.75, 0.80, 0.88, 0.92)
+        love.graphics.printf("(pular [enter])", 0, h - 36, w - 24, "right")
         return
     end
 
     if estadoJogo == "vitoria" then
-        love.graphics.setColor(0.1, 0.12, 0.18, 0.95)
-        love.graphics.rectangle("fill", 0, 0, w, h)
-        love.graphics.setColor(0.95, 0.85, 0.25, 1)
-        love.graphics.printf("VITÓRIA SUPREMA!", 0, h * 0.38, w, "center")
-        love.graphics.setColor(1, 1, 1, 0.9)
-        love.graphics.printf("O calabouço foi expurgado e o Dr. Benzac derrotado.", 0, h * 0.46, w, "center")
-        love.graphics.setColor(0.5, 0.9, 0.5, 1)
+        love.graphics.clear(0.06, 0.08, 0.12)
+        love.graphics.setColor(0.95, 0.85, 0.25)
+        love.graphics.printf("VITÓRIA SUPREMA!", 0, h * 0.36, w, "center")
+        love.graphics.setColor(1, 1, 1)
+        love.graphics.printf("Benzac Omandine foi derrotado e a Vila de Peasantbulil está a salvo!", 0, h * 0.44, w, "center")
+        love.graphics.setColor(0.45, 0.92, 0.50)
         love.graphics.printf("[ENTER] ou [M] para o Menu Principal", 0, h * 0.54, w, "center")
-        love.graphics.setColor(1, 1, 1, 1)
         return
     end
 
     if estadoJogo == "gameover" then
-        love.graphics.setColor(0.04, 0.02, 0.02, 0.96)
-        love.graphics.rectangle("fill", 0, 0, w, h)
-        love.graphics.setColor(0.85, 0.15, 0.15, 1)
+        love.graphics.clear(0.05, 0.02, 0.02)
+        love.graphics.setColor(0.88, 0.18, 0.18)
         love.graphics.printf("VOCÊ TOMBOU", 0, h * 0.36, w, "center")
-        love.graphics.setColor(0.9, 0.9, 0.9, 0.8)
-        love.graphics.printf("As trevas do calabouço consumiram seu guerreiro.", 0, h * 0.43, w, "center")
-        love.graphics.setColor(0.95, 0.80, 0.30, 1)
-        love.graphics.printf("[F9] Carregar Save     [M] Menu Principal", 0, h * 0.52, w, "center")
-        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setColor(0.9, 0.9, 0.9)
+        love.graphics.printf("As ruínas de Peasantbulil reclamaram mais um herói.", 0, h * 0.44, w, "center")
+        love.graphics.setColor(0.95, 0.80, 0.30)
+        love.graphics.printf("[F9] Carregar Save     [M] Menu Principal", 0, h * 0.54, w, "center")
         return
     end
 
-    -- ---------------------------------------------------------------------
-    -- RENDERIZAÇÃO ISOMÉTRICA DO MUNDO
-    -- ---------------------------------------------------------------------
-    love.graphics.push()
-    love.graphics.setColor(1, 1, 1, 1)
+    -- Fundo temático (no esgoto, escuro e sombrio!)
+    local andar = obterAndar()
+    if andar and andar.tema == "lodo" then
+        love.graphics.clear(0.04, 0.05, 0.03)
+    elseif andar and andar.tema == "vila" then
+        love.graphics.clear(0.07, 0.10, 0.09)
+    else
+        love.graphics.clear(0.05, 0.05, 0.08)
+    end
 
-    local sx, sy = 0, 0
-    if Efeitos and Efeitos.getShakeOffset then sx, sy = Efeitos.getShakeOffset() end
+    love.graphics.push()
+    local sx, sy = Efeitos.getShakeOffset()
     love.graphics.translate(sx, sy)
 
-    local andar = obterAndar()
     local mapa = andar and andar.mapa
-
-    -- Seleção do bioma correspondente (1 a 6)
-    local atoAtual = math.min(6, math.max(1, math.floor((andarAtual - 1) / 6) + 1))
-    local bioma = BIOMAS_ATOS[atoAtual] or BIOMAS_ATOS[1]
-    local spriteChaoAtivo = sprites[bioma.chao] or sprites.pedra or sprites.grama
-    local spriteParedeAtiva = sprites[bioma.parede] or sprites.parede
+    local biomaSpr = BIOMAS_SPRITES[andar and andar.tema or "floresta"] or BIOMAS_SPRITES.floresta
+    local sprChao    = sprites[biomaSpr.chao] or sprites.chao_pedra
+    local sprEstrada = sprites[biomaSpr.estrada] or sprChao
+    local sprParede  = sprites[biomaSpr.parede] or sprites.parede_pedra
 
     if mapa and mapa[1] then
-        local alt = #mapa
-        local larg = #mapa[1]
+        local alt, larg = #mapa, #mapa[1]
+        local sc = Camera.SCALE -- 3x (24*3 = 72px)
+        local halfW = Camera.TILE_W / 2 -- 36px
+        local t = love.timer.getTime()
 
         for gy = 1, alt do
             for gx = 1, larg do
-                local tile = mapa[gy] and mapa[gy][gx]
-                if tile then
-                    local px, py = Camera.gridToScreen(gx, gy)
+                local tile = mapa[gy][gx]
+                local px, py = Camera.gridToScreen(gx, gy)
 
-                    -- 1. Chão Dinâmico do Bioma
-                    local imgChao = (tile == 2 and spriteChaoAtivo) or (tile == 4 and sprites.escada) or spriteChaoAtivo
-                    if imgChao then
-                        love.graphics.setColor(1, 1, 1, 1)
-                        love.graphics.draw(imgChao, px - Camera.TILE_W / 2, py, 0, Camera.SCALE, Camera.SCALE)
-                    else
-                        local hw = Camera.TILE_W / 2
-                        local hh = Camera.TILE_H / 2
-                        love.graphics.setColor(0.35, 0.38, 0.42, 1)
-                        love.graphics.polygon("fill", px, py, px + hw, py + hh, px, py + Camera.TILE_H, px - hw, py + hh)
-                    end
+                -- 1. Piso isométrico (24x12 @ 3x = 72x36)
+                local imgPiso = (tile == 2) and sprEstrada
+                             or ((tile == 4 or tile == 6) and sprites.escada)
+                             or sprChao
+                if imgPiso then
+                    love.graphics.setColor(1, 1, 1, 1)
+                    love.graphics.draw(imgPiso, px - halfW, py, 0, sc, sc)
+                end
 
-                    -- Efeito luminoso da escada
-                    if tile == 4 then
-                        local t = love.timer.getTime()
-                        local alfa = 0.65 + 0.35 * math.sin(t * 4)
-                        local flutuacao = math.sin(t * 6) * 3
-                        love.graphics.setColor(0, 1, 1, alfa)
-                        love.graphics.printf("[ESCADA v]", px - 50, py - 24 + flutuacao, 100, "center")
-                        love.graphics.setColor(1, 1, 1, 1)
-                    end
+                -- Rótulos flutuantes de portais/escadas
+                if tile == 4 then
+                    local alfa = 0.65 + 0.35 * math.sin(t * 4)
+                    local flut = math.sin(t * 5) * 3
+                    love.graphics.setColor(0.25, 0.95, 1.0, alfa)
+                    local lbl = (andarAtual == 0) and "[RUÍNAS v]" or "[ESCADA v]"
+                    love.graphics.printf(lbl, px - 55, py - 24 + flut, 110, "center")
+                elseif tile == 6 then
+                    love.graphics.setColor(0.45, 1.0, 0.60, 0.9)
+                    love.graphics.printf("[VILA ^]", px - 45, py - 22, 90, "center")
+                end
 
-                    -- 2. Parede 3D Dinâmica do Bioma
-                    if tile == 3 then
-                        if spriteParedeAtiva then
+                -- 2. Parede 3D isométrica (24x24 @ 3x = 72x72, erguida 36px)
+                if tile == 3 and sprParede then
+                    love.graphics.setColor(1, 1, 1, 1)
+                    love.graphics.draw(sprParede, px - halfW, py - Camera.TILE_H, 0, sc, sc)
+                end
+
+                -- 3. Fonte Central da Vila (tile 5)
+                if tile == 5 and sprites.fonte then
+                    love.graphics.setColor(1, 1, 1, 1)
+                    love.graphics.draw(sprites.fonte, px - halfW, py - Camera.TILE_H, 0, sc, sc)
+                    love.graphics.setColor(0.40, 0.90, 1.0, 0.85)
+                    love.graphics.printf("Fonte", px - 40, py - 46, 80, "center")
+                end
+
+                -- 4. Baús (24x24 @ 3x, ancorados nos pés no centro do losango)
+                for _, c in ipairs(andar.baus or {}) do
+                    if c.x == gx and c.y == gy then
+                        local img = c.aberto and sprites.bau_aberto or sprites.bau_fechado
+                        if img then
                             love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(spriteParedeAtiva, px - Camera.TILE_W / 2, py - Camera.TILE_H, 0, Camera.SCALE, Camera.SCALE)
-                        else
-                            local hw = Camera.TILE_W / 2
-                            local hh = Camera.TILE_H / 2
-                            love.graphics.setColor(0.48, 0.40, 0.35, 1)
-                            love.graphics.polygon("fill", px, py - hh, px + hw, py, px, py + hh, px - hw, py)
-                            love.graphics.setColor(0.2, 0.15, 0.1, 1)
-                            love.graphics.polygon("line", px, py - hh, px + hw, py, px, py + hh, px - hw, py)
+                            love.graphics.draw(img, px - halfW, py - Camera.TILE_H + 8, 0, sc, sc)
                         end
                     end
+                end
 
-                    -- 3. Baús
-                    for _, c in ipairs(andar.baus or {}) do
-                        if c.x == gx and c.y == gy then
-                            local img = c.aberto and sprites.bau_aberto or sprites.bau_fechado
-                            if img then 
-                                love.graphics.setColor(1, 1, 1, 1)
-                                love.graphics.draw(img, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE) 
-                            else
-                                love.graphics.setColor(0.9, 0.7, 0.2, 1)
-                                love.graphics.rectangle("fill", px - 12, py - 12, 24, 24, 3, 3)
-                            end
-                        end
-                    end
-
-                    -- 4. NPCs
-                    for _, n in ipairs(andar.npcs or {}) do
-                        if n.x == gx and n.y == gy then
-                            local img = sprites.npc
-                            if img then 
-                                love.graphics.setColor(1, 1, 1, 1)
-                                love.graphics.draw(img, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE) 
-                            else
-                                love.graphics.setColor(0.2, 0.8, 1, 1)
-                                love.graphics.circle("fill", px, py, 12)
-                            end
-                        end
-                    end
-
-                    -- 5. Inimigos
-                    for _, e in ipairs(andar.inimigos or {}) do
-                        if e.vivo and e.x == gx and e.y == gy then
-                            local img = sprites[e.sprite] or sprites.slime
-                            if img then 
-                                love.graphics.setColor(1, 1, 1, 1)
-                                love.graphics.draw(img, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE) 
-                            else
-                                love.graphics.setColor(0.85, 0.2, 0.2, 1)
-                                love.graphics.circle("fill", px, py, 12)
-                            end
-                        end
-                    end
-
-                    -- 6. Herói com o sprite correspondente
-                    if heroi and gx == heroi.x and gy == heroi.y and heroi.vivo then
-                        local imgHeroi = sprites[heroi.sprite] or sprites.guerreiro_caucasiano or sprites.heroi
-                        if imgHeroi then
+                -- 4b. Itens soltos no chão (arrastados do inventário ou dropados)
+                for _, drop in ipairs(andar.itensChao or {}) do
+                    if drop.x == gx and drop.y == gy then
+                        local imgItem = (drop.item and drop.item.sprite and sprites[drop.item.sprite]) or sprites.bau_fechado
+                        if imgItem then
                             love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(imgHeroi, px - 16, py - 16, 0, Camera.SCALE, Camera.SCALE)
+                            love.graphics.draw(imgItem, px - 18, py - 10, 0, 1.5, 1.5)
                         else
-                            love.graphics.setColor(0.2, 0.9, 0.2, 1)
-                            love.graphics.circle("fill", px, py, 14)
+                            love.graphics.setColor(1.0, 0.86, 0.28, 1)
+                            love.graphics.rectangle("fill", px - 7, py + 4, 14, 10, 2, 2)
                         end
+                        love.graphics.setColor(1.0, 0.92, 0.45, 0.95)
+                        love.graphics.printf(drop.item and drop.item.nome or "Item", px - 45, py - 24, 90, "center")
+                    end
+                end
+
+                -- 5. NPCs da Vila e Mercadores
+                for _, n in ipairs(andar.npcs or {}) do
+                    if n.x == gx and n.y == gy then
+                        local img = sprites[n.sprite] or sprites.npc
+                        if img then
+                            love.graphics.setColor(1, 1, 1, 1)
+                            love.graphics.draw(img, px - halfW, py - Camera.TILE_H - 6, 0, sc, sc)
+                        end
+                        if andar.ehVila and n.titulo then
+                            love.graphics.setColor(0, 0, 0, 0.72)
+                            love.graphics.rectangle("fill", px - 60, py - 56, 120, 16, 3, 3)
+                            love.graphics.setColor(n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 })
+                            love.graphics.printf(n.ehLoja and n.titulo or "Velhinho [!]", px - 60, py - 55, 120, "center")
+                        end
+                    end
+                end
+
+                -- 6. Inimigos no mapa
+                for _, e in ipairs(andar.inimigos or {}) do
+                    if e.vivo and e.x == gx and e.y == gy then
+                        local img = sprites[e.sprite] or sprites.slime
+                        if img then
+                            local es = e.ehBoss and (sc * 1.15) or sc
+                            love.graphics.setColor(1, 1, 1, 1)
+                            love.graphics.draw(img, px - (12 * es), py - (24 * es) + 26, 0, es, es)
+                        end
+                    end
+                end
+
+                -- 7. Herói
+                if heroi and gx == heroi.x and gy == heroi.y and heroi.vivo then
+                    local imgH = sprites[heroi.sprite] or sprites.guerreiro_1
+                    if imgH then
+                        love.graphics.setColor(1, 1, 1, 1)
+                        love.graphics.draw(imgH, px - halfW, py - Camera.TILE_H - 8, 0, sc, sc)
                     end
                 end
             end
         end
     end
 
-    if Efeitos and Efeitos.draw then Efeitos.draw(Camera.gridToScreen) end
+    Efeitos.draw(Camera.gridToScreen)
     love.graphics.pop()
 
-    if HUD and HUD.draw then
-        HUD.draw(heroi, andar, andares, andarAtual, logCombate, inventarioAberto)
+    HUD.draw(heroi, andar, Andares.TOTAL_ANDARES, andarAtual, logCombate, inventarioAberto)
+
+    -- Botão [C] Ficha dentro do painel superior (estilo Wizardry)
+    if heroi then
+        local temPts = (heroi.pontosAtributo or 0) > 0
+        UI.botao(320, 136, 115, 26,
+            temPts and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha",
+            temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
     end
 
-    -- Botão C / Ficha no HUD
-    if estadoJogo == "jogo" and heroi then
-        local temPontos = (heroi.pontosAtributo or 0) > 0
-        love.graphics.setColor(temPontos and {0.9, 0.7, 0.1, 0.95} or {0.18, 0.22, 0.28, 0.9})
-        love.graphics.rectangle("fill", 270, 118, 110, 27, 4, 4)
-        love.graphics.setColor(temPontos and {1, 0.9, 0.3, 1} or {0.35, 0.45, 0.6, 1})
-        love.graphics.rectangle("line", 270, 118, 110, 27, 4, 4)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(temPontos and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha", 270, 124, 110, "center")
-    end
+    -- Botão [F1] Ajuda (estilo Wizardry)
+    UI.botao(w - 120, 14, 105, 30, "[F1] Ajuda", UI.PALETA.btnCriar)
 
     if mensagemAcao then
-        love.graphics.setColor(0.05, 0.08, 0.12, 0.92)
-        love.graphics.rectangle("fill", w / 2 - 180, h - 80, 360, 38, 6, 6)
-        love.graphics.setColor(0.3, 0.8, 1, 1)
-        love.graphics.rectangle("line", w / 2 - 180, h - 80, 360, 38, 6, 6)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(mensagemAcao, w / 2 - 170, h - 68, 340, "center")
+        UI.painel(w / 2 - 205, h - 84, 410, 38, UI.PALETA.painelEscuro, true)
+        UI.printSombra(mensagemAcao, w / 2 - 195, h - 72, 390, "center", UI.PALETA.pergaminho)
     end
 
     if _G.AvisoLevelUp and _G.AvisoLevelUp.timer > 0 then
-        local bw, bh = 560, 92
-        local bx = math.floor((w - bw) * 0.5)
-        local by = 48
-        local alpha = math.min(1, _G.AvisoLevelUp.timer)
-
-        love.graphics.setColor(0.04, 0.05, 0.08, 0.94 * alpha)
-        love.graphics.rectangle("fill", bx, by, bw, bh, 8, 8)
-        love.graphics.setColor(1, 0.85, 0.2, alpha)
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", bx, by, bw, bh, 8, 8)
-        love.graphics.setLineWidth(1)
-
-        love.graphics.printf(_G.AvisoLevelUp.titulo, bx, by + 16, bw, "center")
-        love.graphics.setColor(1, 1, 1, alpha)
-        love.graphics.printf(_G.AvisoLevelUp.subtitulo, bx + 12, by + 42, bw - 24, "center")
+        local bw, bh = 560, 90
+        local bx, by = math.floor((w - bw) / 2), 48
+        UI.painel(bx, by, bw, bh, UI.PALETA.painelEscuro, true)
+        UI.printSombra(_G.AvisoLevelUp.titulo, bx, by + 16, bw, "center", UI.PALETA.ouro)
+        UI.printSombra(_G.AvisoLevelUp.subtitulo, bx + 12, by + 42, bw - 24, "center", UI.PALETA.pergaminho)
     end
 
-    -- PAINEL MODAL DA FICHA / DISTRIBUIÇÃO DE PONTOS
     if fichaAberta and heroi then
-        local pw, ph = 460, 360
+        local pw, ph = 660, 410
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
-
-        love.graphics.setColor(0, 0, 0, 0.75)
+        love.graphics.setColor(0, 0, 0, 0.78)
         love.graphics.rectangle("fill", 0, 0, w, h)
+        UI.painel(px, py, pw, ph, UI.PALETA.painelEscuro, true)
 
-        love.graphics.setColor(0.10, 0.12, 0.16, 0.98)
-        love.graphics.rectangle("fill", px, py, pw, ph, 8, 8)
-        love.graphics.setColor(0.35, 0.45, 0.60, 1)
-        love.graphics.rectangle("line", px, py, pw, ph, 8, 8)
+        UI.printSombra("CORPO, EQUIPAMENTOS & ATRIBUTOS DO HERÓI", px, py + 16, pw, "center", UI.PALETA.ouro)
 
-        love.graphics.setColor(1, 0.85, 0.2, 1)
-        love.graphics.printf("★ FICHA DO HERÓI & ATRIBUTOS ★", px, py + 18, pw, "center")
+        UI.painel(px + 18, py + 48, 232, 344, UI.PALETA.painel, false)
 
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(string.format("%s — Nível %d (%s)", heroi.nome, heroi.nivel, heroi.classe), px + 24, py + 50, pw - 48, "left")
-        love.graphics.setColor(0.7, 0.75, 0.85, 1)
-        love.graphics.printf(string.format("XP: %d / %d", heroi.xp, heroi.xpProximo), px + 24, py + 72, pw - 48, "left")
+        local sprCorpo = sprites[heroi.sprite] or sprites.guerreiro_1
+        if sprCorpo then
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(sprCorpo, px + 86, py + 62, 0, 4, 4)
+        end
+        UI.printSombra("Clique: guardar | Arraste fora: chão", px + 22, py + 196, 224, "center", UI.PALETA.cinza)
+
+        local equips = {
+            { lbl = "Arma",     item = heroi.arma,     y = py + 225 },
+            { lbl = "Armadura", item = heroi.armadura, y = py + 266 },
+            { lbl = "Anel",     item = heroi.anel,     y = py + 307 },
+        }
+        for _, eq in ipairs(equips) do
+            love.graphics.setColor(0.10, 0.09, 0.12)
+            love.graphics.rectangle("fill", px + 24, eq.y, 220, 34)
+            love.graphics.setColor(0.45, 0.40, 0.32)
+            love.graphics.rectangle("line", px + 24, eq.y, 220, 34)
+            local nomeEq = (eq.item and eq.item.nome) or "Vazio"
+            UI.printSombra(eq.lbl .. ": " .. nomeEq, px + 32, eq.y + 10, nil, nil, UI.PALETA.ouro)
+        end
+
+        local rx = px + 266
+        local rw = pw - 284
+        UI.printSombra(string.format("%s — Nível %d (%s)", heroi.nome, heroi.nivel, heroi.classe), rx, py + 50, nil, nil, UI.PALETA.pergaminho)
+        UI.printSombra(string.format("XP: %d / %d", heroi.xp, heroi.xpProximo), rx, py + 72, nil, nil, UI.PALETA.cinza)
 
         local pts = heroi.pontosAtributo or 0
-        love.graphics.setColor(pts > 0 and {0.3, 1, 0.4, 1} or {0.6, 0.6, 0.6, 1})
-        love.graphics.printf(string.format("Pontos Disponíveis: %d", pts), px + 24, py + 94, pw - 48, "left")
+        UI.printSombra("Pontos Disponíveis: " .. pts, rx, py + 94, nil, nil, pts > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
 
-        local atributos = {
-            { nome = "Podanza", val = heroi.podanza, key = "podanza", desc = "Ataque físico e Dano/MP Mágico", y = py + 120, tecla = "[1]" },
-            { nome = "Hazanza", val = heroi.hazanza, key = "hazanza", desc = "Velocidade, Evasão e Feats", y = py + 160, tecla = "[2]" },
-            { nome = "Armanza", val = heroi.armanza, key = "armanza", desc = "Defesa e Vida Máxima (HP)", y = py + 200, tecla = "[3]" },
+        local attrs = {
+            { nome = "Podanza", val = heroi:getPodanza(), base = heroi.podanza, desc = "Ataque físico",      y = py + 120, t = "[1]" },
+            { nome = "Hazanza", val = heroi:getHazanza(), base = heroi.hazanza, desc = "Mana, Fuga e Feats", y = py + 160, t = "[2]" },
+            { nome = "Armanza", val = heroi:getArmanza(), base = heroi.armanza, desc = "Defesa e HP",        y = py + 200, t = "[3]" },
         }
-
-        for _, at in ipairs(atributos) do
-            love.graphics.setColor(0.16, 0.20, 0.26, 1)
-            love.graphics.rectangle("fill", px + 24, at.y, pw - 48, 32, 4, 4)
-
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.print(string.format("%s: %d", at.nome, at.val), px + 36, at.y + 8)
-
-            love.graphics.setColor(0.65, 0.70, 0.80, 1)
-            love.graphics.print(at.desc, px + 150, at.y + 9)
-
+        for _, at in ipairs(attrs) do
+            love.graphics.setColor(0.11, 0.10, 0.14)
+            love.graphics.rectangle("fill", rx, at.y, rw, 32)
+            love.graphics.setColor(0.36, 0.32, 0.26)
+            love.graphics.rectangle("line", rx, at.y, rw, 32)
+            local extra = (at.val ~= at.base) and string.format(" (%d)", at.val) or ""
+            UI.printSombra(string.format("%s: %d%s", at.nome, at.base, extra), rx + 10, at.y + 8, nil, nil, UI.PALETA.pergaminho)
+            UI.printSombra(at.desc, rx + 135, at.y + 8, nil, nil, UI.PALETA.cinza)
             if pts > 0 then
-                love.graphics.setColor(0.2, 0.6, 0.3, 1)
-                love.graphics.rectangle("fill", px + pw - 72, at.y + 4, 38, 24, 3, 3)
-                love.graphics.setColor(1, 1, 1, 1)
-                love.graphics.printf("+ " .. at.tecla, px + pw - 72, at.y + 9, 38, "center")
+                UI.botao(px + pw - 74, at.y + 4, 42, 24, "+" .. at.t, UI.PALETA.btnJogar)
             end
         end
 
-        love.graphics.setColor(0.85, 0.90, 0.95, 1)
-        love.graphics.printf(string.format("Derivados: HP %d/%d  |  Mana: %d/%d  |  Feats: %d/%d", 
-            heroi.hp, heroi.maxHp, heroi.mana or 0, heroi.maxMana or 0, heroi.feats or 0, heroi.maxFeats or 3), px + 24, py + 250, pw - 48, "center")
+        UI.printSombra(string.format("HP %d/%d  |  Mana %d/%d  |  Feats %d/%d",
+            heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats), rx, py + 256, rw, "center", UI.PALETA.pergaminho)
 
-        love.graphics.setColor(0.25, 0.30, 0.38, 1)
-        love.graphics.rectangle("fill", px + pw - 100, py + ph - 42, 76, 26, 4, 4)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf("Fechar [C]", px + pw - 100, py + ph - 36, 76, "center")
+        UI.botao(px + pw - 110, py + ph - 44, 86, 30, "Fechar [C]", UI.PALETA.btnVoltar)
     end
 
-    love.graphics.setColor(0.18, 0.42, 0.75, 0.95)
-    love.graphics.rectangle("fill", w - 120, 14, 100, 30, 4, 4)
-    love.graphics.setColor(0.4, 0.8, 1, 1)
-    love.graphics.rectangle("line", w - 120, 14, 100, 30, 4, 4)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf("[F1] Ajuda", w - 120, 21, 100, "center")
+    if itemArrastando and itemArrastando.arrastou then
+        local mx, my = love.mouse.getPosition()
+        UI.painel(mx - 54, my - 15, 108, 30, UI.PALETA.painelEscuro, true)
+        UI.printSombra(itemArrastando.item and itemArrastando.item.nome or "Item", mx - 50, my - 7, 100, "center", UI.PALETA.ouro)
+    end
 
-    if Dialogos and Dialogos.draw then Dialogos.draw(w, h) end
-    if Loja and Loja.draw then Loja.draw() end
-    if Ajuda and Ajuda.draw then Ajuda.draw() end
+    Dialogos.draw()
+    Loja.draw()
+    Ajuda.draw()
+    love.graphics.setColor(1, 1, 1, 1)
 end

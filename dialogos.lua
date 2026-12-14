@@ -1,119 +1,171 @@
 -- =========================================================================
--- DIALOGOS.LUA
+-- DIALOGOS.LUA — Motor Declarativo de Diálogos (Estética Clássica Wizardry)
 -- =========================================================================
-local Efeitos = require("efeitos")
-local Dialogos = {hunter_prisioneiro = {
-        start = {
-            speaker = "Ranger Enjaulado",
-            text = "Esses salteadores me emboscaram enquanto eu rastreava a torre. Se me soltar, minha pontaria é sua.",
-            options = {
-                { label = "1. [Podanza >= 3] Arrombar as cordas e recrutá-lo", reqPodanza = 3, action = "recrutar_hunter", next = "sucesso" },
-                { label = "2. Deixá-lo aí por enquanto", next = nil }
-            }
-        },
-        sucesso = {
-            speaker = "Hunter",
-            text = "Dívida paga com flechas. Vamos em frente.",
-            options = { { label = "1. Bem-vindo ao grupo.", next = nil } }
-        }
-    }
+local Efeitos      = require("efeitos")
+local Itens        = require("itens")
+local Inventario   = require("inventario")
+local DadosDialogo = require("dados.dialogos")
+local UI           = require("ui_wizardry")
+local P            = UI.PALETA
+
+local Dialogos = {}
+local atual = nil
+
+local ACOES = {
+    aceitar_missao_benzac = function(_, heroi, addLog)
+        if heroi then
+            heroi.flags = heroi.flags or {}
+            heroi.flags.missao_benzac = true
+        end
+        if addLog then
+            addLog("Missão aceita: Derrotar Benzac Omandine nas ruínas de Peasantbulil!")
+        end
+        if Efeitos and Efeitos.texto and heroi then
+            Efeitos.texto(heroi.x, heroi.y, "É claro!", { 1, 0.9, 0.35 })
+        end
+    end,
+
+    curar_fonte = function(_, heroi, addLog)
+        if heroi then
+            heroi:recalcularDerivados(true)
+            if Efeitos and Efeitos.flash then Efeitos.flash(heroi.x, heroi.y, { 0.35, 0.85, 1.0 }, 42) end
+            if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "REVIGORADO!", { 0.35, 1.0, 0.75 }) end
+        end
+        if addLog then addLog("As águas da fonte restauraram toda sua Vida, Mana e Feats!") end
+    end,
+
+    bencao_forja = function(npc, heroi, addLog)
+        if npc and not npc.deuBencao and heroi then
+            npc.deuBencao = true
+            heroi:recalcularDerivados(true)
+            Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 1)
+            if addLog then addLog("Bênção recebida: Vida/Mana/Feats restaurados + 1 Poção de Cura Leve!") end
+            if Efeitos and Efeitos.flash then Efeitos.flash(heroi.x, heroi.y, { 0.4, 1, 0.6 }, 38) end
+        end
+    end,
 }
 
-   
-    
-    
-
-local dialogoAtual = nil
-
 function Dialogos.ativo()
-    return dialogoAtual ~= nil
+    return atual ~= nil
 end
 
 function Dialogos.fechar()
-    dialogoAtual = nil
+    atual = nil
 end
 
-function Dialogos.abrir(npc, hero, addLog)
-    dialogoAtual = {
-        npc = npc or { nome = "Velho da Forja" },
-        text = "Saudações, " .. ((hero and hero.nome) or "Herói") .. "! O bolor se aprofunda nos andares inferiores.",
-        options = {
-            {
-                label = "[1] Pode me abençoar?",
-                action = function()
-                    if not npc.deuBencao then
-                        npc.deuBencao = true
-                        if hero and hero.recalcularDerivados then hero:recalcularDerivados(true) end
-                        if hero and hero.inventario then
-                            table.insert(hero.inventario, { nome = "Poção de Cura", tipo = "pocao", cura = 12 })
-                        end
-                        dialogoAtual.text = "Suas forças foram restauradas! Pegue esta poção."
-                        if addLog then addLog("O Velho da Forja restaurou Vida, Mana e Feats!") end
-                        if Efeitos and Efeitos.flash and hero then Efeitos.flash(hero.x, hero.y, { 0.4, 1, 0.6 }, 34) end
-                    else
-                        dialogoAtual.text = "A escada fica a sudeste. Boa sorte!"
-                    end
-                    dialogoAtual.options = {
-                        { label = "[1] Até mais!", action = function() Dialogos.fechar() end }
-                    }
-                end
-            },
-            {
-                label = "[2] Sair",
-                action = function() Dialogos.fechar() end
-            }
-        }
+function Dialogos.abrir(npc, heroi, addLog, dialogoIdOverride)
+    local dId = dialogoIdOverride or (npc and npc.dialogoId) or "velho_forja"
+    local arvore = DadosDialogo[dId] or DadosDialogo.velho_forja
+
+    local noInicial = "inicio"
+    if dId == "velhinho_peasantbulil" and heroi and heroi.flags and heroi.flags.missao_benzac and arvore.ja_aceito then
+        noInicial = "ja_aceito"
+    end
+
+    atual = {
+        npc    = npc or { nome = "Habitante" },
+        heroi  = heroi,
+        addLog = addLog,
+        arvore = arvore,
+        no     = arvore[noInicial],
+        cursor = 1,
     }
 end
 
-function Dialogos.keypressed(key)
-    if not dialogoAtual then return end
-
-    if key == "escape" or key == "space" or key == "return" then
+local function escolherOpcao(idx)
+    if not atual or not atual.no then return end
+    local opcoes = atual.no.opcoes or {}
+    local op = opcoes[idx]
+    if not op then
         Dialogos.fechar()
         return
     end
 
-    local idx = tonumber(key)
-    if idx and dialogoAtual.options and dialogoAtual.options[idx] then
-        dialogoAtual.options[idx].action()
+    if op.acao and ACOES[op.acao] then
+        ACOES[op.acao](atual.npc, atual.heroi, atual.addLog)
     end
+
+    if op.prox and atual.arvore[op.prox] then
+        atual.no = atual.arvore[op.prox]
+        atual.cursor = 1
+    else
+        Dialogos.fechar()
+    end
+end
+
+function Dialogos.keypressed(key)
+    if not atual or not atual.no then return end
+    local opcoes = atual.no.opcoes or {}
+
+    if key == "escape" then
+        Dialogos.fechar()
+        return
+    end
+
+    if key == "up" or key == "w" then
+        if #opcoes > 1 then
+            atual.cursor = ((atual.cursor - 2) % #opcoes) + 1
+        end
+        return
+    elseif key == "down" or key == "s" then
+        if #opcoes > 1 then
+            atual.cursor = (atual.cursor % #opcoes) + 1
+        end
+        return
+    elseif key == "return" or key == "kpenter" or key == "space" then
+        escolherOpcao(atual.cursor)
+        return
+    end
+
+    local num = tonumber(key)
+    if num and opcoes[num] then
+        escolherOpcao(num)
+    end
+end
+
+function Dialogos.mousepressed(mx, my, button)
+    if not atual or button ~= 1 then return false end
+    local w, h = love.graphics.getDimensions()
+    local dw, dh = 700, 196
+    local dx, dy = (w - dw) / 2, h - dh - 24
+
+    for i, _ in ipairs(atual.no.opcoes or {}) do
+        local oy = dy + 110 + (i - 1) * 28
+        if mx >= dx + 20 and mx <= dx + dw - 20 and my >= oy - 2 and my <= oy + 24 then
+            escolherOpcao(i)
+            return true
+        end
+    end
+    return true
 end
 
 function Dialogos.draw()
-    if not dialogoAtual then return end
-
+    if not atual or not atual.no then return end
     local w, h = love.graphics.getDimensions()
-    local dw, dh = 640, 160
-    local dx, dy = (w - dw) / 2, h - dh - 25
+    local dw, dh = 700, 196
+    local dx, dy = (w - dw) / 2, h - dh - 24
 
-    -- Fundo escuro com borda roxa brilhante
-    love.graphics.setColor(0.05, 0.06, 0.10, 0.98)
-    love.graphics.rectangle("fill", dx, dy, dw, dh, 8, 8)
+    UI.painel(dx, dy, dw, dh, P.painelEscuro, true)
 
-    love.graphics.setColor(0.65, 0.40, 0.95, 1)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", dx, dy, dw, dh, 8, 8)
-    love.graphics.setLineWidth(1)
+    UI.printSombra(atual.npc.nome or "NPC", dx + 22, dy + 14, nil, nil, P.ouro)
+    UI.printSombra(atual.no.fala or "", dx + 22, dy + 42, dw - 44, "left", P.pergaminho)
 
-    -- Nome do NPC
-    love.graphics.setColor(1, 0.85, 0.30, 1)
-    love.graphics.print(dialogoAtual.npc.nome or "NPC", dx + 20, dy + 15)
-
-    -- Mensagem
-    love.graphics.setColor(0.95, 0.95, 0.95, 1)
-    love.graphics.printf(dialogoAtual.text or "", dx + 20, dy + 42, dw - 40, "left")
-
-    -- Opções de resposta
-    for i, op in ipairs(dialogoAtual.options or {}) do
-        love.graphics.setColor(0.40, 0.90, 1, 1)
-        love.graphics.print(op.label, dx + 20, dy + 95 + (i - 1) * 26)
+    for i, op in ipairs(atual.no.opcoes or {}) do
+        local oy = dy + 110 + (i - 1) * 28
+        local sel = (i == atual.cursor)
+        if sel then
+            love.graphics.setColor(0.24, 0.20, 0.15, 0.95)
+            love.graphics.rectangle("fill", dx + 18, oy - 3, dw - 36, 24)
+            love.graphics.setColor(P.ouro)
+            love.graphics.rectangle("line", dx + 18, oy - 3, dw - 36, 24)
+        end
+        UI.printSombra(string.format("[%d] %s", i, op.texto), dx + 26, oy, nil, nil, sel and P.ouro or P.pergaminho)
     end
 
-    -- Reset de cor para não afetar outros draws
+    UI.printSombra("[ENTER / ESPAÇO / 1-9] Responder  |  [ESC] Fechar", dx + 20, dy + dh - 22, dw - 40, "right", P.cinza)
     love.graphics.setColor(1, 1, 1, 1)
 end
--- Compatibilidade com chamadas em inglês no main.lua
+
 Dialogos.open  = Dialogos.abrir
 Dialogos.close = Dialogos.fechar
 return Dialogos

@@ -1,1097 +1,623 @@
-local Sprites = {}
+-- =========================================================================
+-- SPRITES.LUA — Gerador de Pixel Art 24x24 com Shading, Luz e Contorno
+-- Suporta substituição automática por PNG 24x24 em assets/<nome>.png!
+-- =========================================================================
+local Sprites = { imagens = {} }
 
-local paleta = {
-    G = { 0.25, 0.58, 0.28 },
-    g = { 0.20, 0.98, 0.23 },
-    S = { 0.55, 0.55, 0.60 },
-    s = { 0.40, 0.40, 0.46 },
-    d = { 0.28, 0.28, 0.34 },
-    C = { 0.45, 0.25, 0.15 },
-    c = { 0.30, 0.16, 0.08 },
-    P = { 0.95, 0.80, 0.65 }, -- Pele caucasiana
-    p = { 0.52, 0.32, 0.20 }, -- Pele negra
-    N = { 0.28, 0.16, 0.10 }, -- Cabelo escuro / couro escuro
-    R = { 0.85, 0.15, 0.25 },
-    A = { 0.20, 0.40, 0.85 },
-    B = { 0.95, 0.95, 0.95 },
-    M = { 0.35, 0.85, 0.25 },
-    m = { 0.18, 0.25, 0.15 },
-    Y = { 0.95, 0.85, 0.20 },
-    V = { 0.60, 0.25, 0.80 },
-    L = { 0.45, 0.45, 0.52 },
-    K = { 0.08, 0.08, 0.10 },
-    W = { 0.88, 0.90, 0.92 },
-    X = { 0.22, 0.10, 0.32 },
-    ["0"] = { 0.00, 0.00, 0.00 },
-}
-
-local raw = {
-
-
-
-    grama = {
-        ".......GG.......", ".....GGgGGG.....", "...GGGGGGGGGG...", ".GGGGgGGGGgGGGG.",
-        ".GGGGGGGGGGGGGG.", "...GGGgGGGGGG...", ".....GGGGGG.....", ".......GG......."
-    },
-    pedra = {
-        ".......SS.......", ".....SSSSSS.....", "...SSsSSSSSSS...", ".SSSSSSSSsSSSSS.",
-        ".SSSSSsSSSSSSSS.", "...SSSSSSSSSS...", ".....SSsSSS.....", ".......SS......."
-    },
-    parede = {
-        ".......SS.......", ".....SSSSSS.....", "...SSSSSSSSSS...", ".SSSSSSSSSSSSSS.",
-        ".sSSSSSSSSSSSSd.", ".sssSSSSSSSSddd.", ".sssssSSSSddddd.", ".sssssssddddddd.",
-        ".sssssssddddddd.", ".sssssssddddddd.", ".sssssssddddddd.", ".sssssssddddddd.",
-        "...sssssddddd...", ".....sssddd.....", ".......sd.......", "................"
-    },
-    escada = {
-        ".......KK.......", ".....KKSSKK.....", "...KKSSSSssKK...", ".KKSSSSssssddKK.",
-        ".KKSSssssddddKK.", "...KKssddddKK...", ".....KKddKK.....", ".......KK......."
-    },
-
-    -- ATO 2: ESGOTOS DE LODO (Andares 7 a 12)
-    chao_lodo = {
-        ".......MM.......",
-        ".....MMmmMM.....",
-        "...MMmmmmmmMM...",
-        ".MMmmmmmmmmmmMM.",
-        ".MMmmggmmggmmMM.",
-        "...MMmmggmmMM...",
-        ".....MMmmMM.....",
-        ".......MM......."
-    },
-    parede_lodo = {
-        ".......MM.......",
-        ".....MMMMMM.....",
-        "...MMMMMMMMMM...",
-        ".MMMMMMMMMMMMMM.",
-        ".mMMMMMMMMMMMMg.",
-        ".mmmMMMMMMMMggg.",
-        ".mmmmmMMMMggggg.",
-        ".mmmmmmmmgggggg.",
-        ".mmmmmmmmgggggg.",
-        ".mmmmmmmmgggggg.",
-        ".mmmmmmmmgggggg.",
-        ".mmmmmmmmgggggg.",
-        "...mmmmmggggg...",
-        ".....mmmggg.....",
-        ".......mg.......",
-        "................"
-    },
-
-    -- ATO 3: FORJA DE LAVA (Andares 13 a 18)
-    chao_lava = {
-        ".......CC.......",
-        ".....CCccCC.....",
-        "...CCcCRRcCC...",
-        ".CCcCRRYYRcCC.",
-        ".CCcCRRYYRcCC.",
-        "...CCcCRRcCC...",
-        ".....CCccCC.....",
-        ".......CC......."
-    },
-    parede_lava = {
-        ".......CC.......",
-        ".....CCCCCC.....",
-        "...CCCCCCCCCC...",
-        ".CCCCCCCCCCCCCC.",
-        ".cCCCCCCCCCCCCR.",
-        ".cccCCCCCCCCRRR.",
-        ".cccccCCCCRRRRR.",
-        ".ccccccccRRRRRR.",
-        ".ccccccccRRRRRR.",
-        ".ccccccccRRRRRR.",
-        ".ccccccccRRRRRR.",
-        ".ccccccccRRRRRR.",
-        "...cccccRRRRR...",
-        ".....cccRRR.....",
-        ".......cR.......",
-        "................"
-    },
-
-    -- ATO 4: CRIPTA GÉLIDA (Andares 19 a 24)
-    chao_cripta = {
-        ".......AA.......",
-        ".....AAuuAA.....",
-        "...AAuuuuuuAA...",
-        ".AAuuuuBBuuuuAA.",
-        ".AAuuuuBBuuuuAA.",
-        "...AAuuuuuuAA...",
-        ".....AAuuAA.....",
-        ".......AA......."
-    },
-    parede_cripta = {
-        ".......AA.......",
-        ".....AAAAAA.....",
-        "...AAAAAAAAAA...",
-        ".AAAAAAAAAAAAAA.",
-        ".uAAAAAAAAAAAAu.",
-        ".uuuAAAAAAAAuuu.",
-        ".uuuuuAAAAuuuuu.",
-        ".uuuuuuuuuuuuuu.",
-        ".uuuuuuuuuuuuuu.",
-        ".uuuuuuuuuuuuuu.",
-        ".uuuuuuuuuuuuuu.",
-        ".uuuuuuuuuuuuuu.",
-        "...uuuuuuuuuu...",
-        ".....uuuuuu.....",
-        ".......uu.......",
-        "................"
-    },
-
-    -- ATO 5: SETOR HIGH-TECH (Andares 25 a 30)
-    chao_hightech = {
-        ".......dd.......",
-        ".....ddkkdd.....",
-        "...ddkkAAkkdd...",
-        ".ddkkAAAAAAkkdd.",
-        ".ddkkAAAAAAkkdd.",
-        "...ddkkAAkkdd...",
-        ".....ddkkdd.....",
-        ".......dd......."
-    },
-    parede_hightech = {
-        ".......dd.......",
-        ".....dddddd.....",
-        "...dddddddddd...",
-        ".dddddddddddddd.",
-        ".kddddddddddddA.",
-        ".kkkddddddddAAA.",
-        ".kkkkkddddAAAAA.",
-        ".kkkkkkkkAAAAAA.",
-        ".kkkkkkkkAAAAAA.",
-        ".kkkkkkkkAAAAAA.",
-        ".kkkkkkkkAAAAAA.",
-        ".kkkkkkkkAAAAAA.",
-        "...kkkkkAAAAA...",
-        ".....kkkAAA.....",
-        ".......kA.......",
-        "................"
-    },
-
-    -- ATO 6: NÚCLEO DO ABISMO (Andares 31 a 36)
-    chao_abismo = {
-        ".......XX.......",
-        ".....XXKKXX.....",
-        "...XXKKvvKKXX...",
-        ".XXKKvvvvvvKKXX.",
-        ".XXKKvvvvvvKKXX.",
-        "...XXKKvvKKXX...",
-        ".....XXKKXX.....",
-        ".......XX......."
-    },
-    parede_abismo = {
-        ".......XX.......",
-        ".....XXXXXX.....",
-        "...XXXXXXXXXX...",
-        ".XXXXXXXXXXXXXX.",
-        ".KXXXXXXXXXXXXv.",
-        ".KKKXXXXXXXXvvv.",
-        ".KKKKKXXXXvvvvv.",
-        ".KKKKKKKKvvvvvv.",
-        ".KKKKKKKKvvvvvv.",
-        ".KKKKKKKKvvvvvv.",
-        ".KKKKKKKKvvvvvv.",
-        ".KKKKKKKKvvvvvv.",
-        "...KKKKKvvvvv...",
-        ".....KKKvvv.....",
-        ".......Kv.......",
-        "................"
-    },
-    heroi = {
-        "..CCCC..", ".CCCCCC.", ".CPPPPC.", "..PPPP..",
-        ".ARRRRA.", ".ARRRRB.", "..RRRR..", "..C..C.."
-    },
-
-    guerreiro_caucasiano = {
-        "......SSSS......",
-        ".....SSSSSS.....",
-        "....SSs0s0sS....",
-        "....SSsPPPsS....",
-        "....SSSSSSSS....",
-        ".B..SSsLLsSS....",
-        "BWB.SsLLLLsS.B..",
-        "BWB.SSLLLLSS.B..",
-        ".B..SSsLLsSS.B..",
-        "....SSSddSSS.Y..",
-        "....SSs..sSS.C..",
-        "....SS....SS....",
-        "....SS....SS....",
-        "....dd....dd....",
-        "....KK....KK....",
-        "................"
-    },
-    guerreiro_negro = {
-        "......SSSS......",
-        ".....SSSSSS.....",
-        "....SSs0s0sS....",
-        "....SSspppsS....",
-        "....SSSSSSSS....",
-        ".B..SSsLLsSS....",
-        "BWB.SsLLLLsS.B..",
-        "BWB.SSLLLLSS.B..",
-        ".B..SSsLLsSS.B..",
-        "....SSSddSSS.Y..",
-        "....SSs..sSS.C..",
-        "....SS....SS....",
-        "....SS....SS....",
-        "....dd....dd....",
-        "....KK....KK....",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- LADINO (Capuz de Couro, Adagas Duplas e Traje Ágil)
-    -- ---------------------------------------------------------------------
-    ladino_caucasiano = {
-        "......cccc......",
-        ".....cccccc.....",
-        "....ccC0C0Cc....",
-        "....ccCPPCcc....",
-        "....ccC00Ccc....",
-        ".....cccccc.....",
-        "....cCCCCCCc....",
-        "...ccCdssdCcc...",
-        "..B.cCdssdCc.B..",
-        "..B..CddddC..B..",
-        "..Y..Cd..dC..Y..",
-        ".....Cd..dC.....",
-        ".....CC..CC.....",
-        ".....cc..cc.....",
-        ".....KK..KK.....",
-        "................"
-    },
-    ladino_negro = {
-        "......cccc......",
-        ".....cccccc.....",
-        "....ccC0C0Cc....",
-        "....ccCppCcc....",
-        "....ccC00Ccc....",
-        ".....cccccc.....",
-        "....cCCCCCCc....",
-        "...ccCdssdCcc...",
-        "..B.cCdssdCc.B..",
-        "..B..CddddC..B..",
-        "..Y..Cd..dC..Y..",
-        ".....Cd..dC.....",
-        ".....CC..CC.....",
-        ".....cc..cc.....",
-        ".....KK..KK.....",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- MAGO (Chapéu Pontudo, Manto Arcano e Cajado Rúnico)
-    -- ---------------------------------------------------------------------
-    mago_caucasiano = {
-        ".......VV.......",
-        "......VVVV......",
-        ".....VVVVVV.....",
-        "....VVVVVVVV....",
-        "..VVVVVVVVVVVV..",
-        "....NNPPPPNN....",
-        "....NN0PP0NN.Y..",
-        "....NNPPPPNN.C..",
-        "....WWWWWWWW.C..",
-        "....VVVVVVVV.C..",
-        "....VVVYYVVV.C..",
-        "...VVVV..VVVVC..",
-        "...VVVV..VVVVC..",
-        "...VVVV..VVVVC..",
-        "....KK....KK....",
-        "................"
-    },
-    mago_preto = {
-        ".......VV.......",
-        "......VVVV......",
-        ".....VVVVVV.....",
-        "....VVVVVVVV....",
-        "..VVVVVVVVVVVV..",
-        "....NNppppNN....",
-        "....NN0pp0NN.Y..",
-        "....NNppppNN.C..",
-        "....WWWWWWWW.C..",
-        "....VVVVVVVV.C..",
-        "....VVVYYVVV.C..",
-        "...VVVV..VVVVC..",
-        "...VVVV..VVVVC..",
-        "...VVVV..VVVVC..",
-        "....KK....KK....",
-        "................"
-    },
-
-    npc = {
-        "......VVVV......",
-        "....VVVVVVVV....",
-        "...VVVVVVVVVV...",
-        "...VPPPPPPPPv...",
-        "...VPP0PP0PPv...",
-        "...VPPPPPPPPv...",
-        "....vvBBBBvv....",
-        "...VVVVVVVVVV...",
-        "..VVVVVVVVVVVV..",
-        "..VVVYYYYYYVVV..",
-        "..VVVVYYYYVVVV..",
-        "...VVVVVVVVVV...",
-        "....VVVVVVVV....",
-        ".....C....C.....",
-        ".....C....C.....",
-        "....cc....cc...."
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO I: RUÍNAS DE PEDRA (Andares 1 a 6)
-    -- ---------------------------------------------------------------------
-    slime = {
-        "................",
-        "......BBBB......",
-        "....BBBBBBBB....",
-        "...BBBBBBBBBB...",
-        "..BBBBCCBBCCBB..",
-        "..BBBBCCBBCCBB..",
-        ".BBB00BB00BBBB..",
-        ".BBB00BB00BBBB..",
-        "BBBBBBBBBBBBBBBB",
-        "BBBBBBBBBBBBBBBB",
-        "BBBBBBBBBBBBBBBB",
-        "BBBBBBBBBBBBBBBB",
-        ".BBBBBBBBBBBBBB.",
-        ".BBBBBBBBBBBBBB.",
-        "..BBBBBBBBBBBB..",
-        "................"
-    },
-
-    goblin = {
-        ".mm..........mm.",
-        ".mmmm......mmmm.",
-        "..mmmmmmmmmmmm..",
-        "..mmmmmmmmmmmm..",
-        "..mm00mmmm00mm..",
-        "..mm00mmmm00mm..",
-        "...mmmmmmmmmm...",
-        "....RRRRRRRR....",
-        "...mRRRRRRRRm...",
-        "..mmRRRRRRRRmm..",
-        "..mmRRRRRRRRmm..",
-        "...m.RRRRRR.m...",
-        ".....mm..mm.....",
-        ".....mm..mm.....",
-        ".....00..00.....",
-        "....000..000...."
-    },
-
-    rato_lama = {
-        "................",
-        "................",
-        "................",
-        "......mmmm......",
-        "....mmmmmmmm....",
-        "...mmmmmmmmmm...",
-        "..mmmm00mmmmmM..",
-        "..mmmm00mmmmmM..",
-        ".mmmmmmmmmmmM...",
-        "mmmmmmmmmmmM....",
-        "mmmmmmmmmmmm....",
-        ".m.m.m..m.m.....",
-        ".m.m.m..m.m.....",
-        "................",
-        "................",
-        "................"
-    },
-
-    harpia = {
-        "....XXXX........",
-        "...XXXXXX.......",
-        "..XXPPPPXX......",
-        "..XXPPPPXX......",
-        "..XX00PPXX......",
-        "..XX00PPXX......",
-        "XXXXXXXXXXXX....",
-        "XXXXXXXXXXXX....",
-        "XXXXPPXXXXXX....",
-        "XXXXPPXXXXXX....",
-        "..XXPPXX........",
-        "..XXPPXX........",
-        "....YYYY........",
-        "....YYYY........",
-        "...YYYYYY.......",
-        "................"
-    },
-
-    boss_slime = {
-        "..Y..YYYY..Y....",
-        "..YY.YYYY.YY....",
-        "....YYYYYY......",
-        "...MMMMMMMM.....",
-        "..MMMMMMMMMM....",
-        ".MMMMMMMMMMMM...",
-        ".MMYYMMMMYYMM...",
-        "MMMMMMMMMMMMMM..",
-        "MMMMMMMMMMMMMM..",
-        "MMMMRRRRRRMMMM..",
-        "MMMMRRRRRRMMMM..",
-        ".mmMMMMMMMMmm...",
-        ".mmMMMMMMMMmm...",
-        "..mmmmmmmmmm....",
-        "...mmmmmmmm.....",
-        "................"
-    },
-
-    morcego = {
-        "XX............XX",
-        "XXXX........XXXX",
-        "XXXXXX....XXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXX00XXXX00XXXX",
-        "XXXX00XXXX00XXXX",
-        "..XXXXXXXXXXXX..",
-        "...XXXXXXXXXX...",
-        "....XXXXXXXX....",
-        ".....XXXXXX.....",
-        "......XXXX......",
-        ".......XX.......",
-        "................",
-        "................",
-        "................"
-    },
-    diabretedechifres =
-    {
-        ".MM..........MM.",
-        ".MMM........MMM.",
-        "..MM.GGGGGG.MM..",
-        "...GGGGGGGGGG...",
-        "..GG00GGGG00GG..",
-        "..GG00GGGG00GG..",
-        "..GGGG0000GGGG..",
-        "...GGGGGGGGGG...",
-        "....MMMMMMMM....",
-        "...MMMMMMMMMM...",
-        "..MMM.MMMM.MMM..",
-        "..MM..MMMM..MM..",
-        "......MMMM......",
-        ".....GG..GG.....",
-        "....GGG..GGG....",
-        "................"
-    },
-
-    boss_goblin = {
-        "..Y..YYYY..Y....",
-        "..m..YYYY..m....",
-        ".mmYYYYYYYYmm...",
-        ".mmYYYYYYYYmm...",
-        ".mmRRmmmmRRmm...",
-        ".mmRRmmmmRRmm...",
-        "...mmmmmmmm.....",
-        "RRRRRRRRRRRRRR..",
-        "RRRRRRRRRRRRRR..",
-        "RRYYYRRRRYYYRR..",
-        "RRYYYRRRRYYYRR..",
-        "..CCCCCCCCCC....",
-        "..CCCCCCCCCC....",
-        "...m......m.....",
-        "...m......m.....",
-        "..mm......mm...."
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO II: ESGOTOS DE LODO (Andares 7 a 12)
-    -- ---------------------------------------------------------------------
-    zumbi = {
-        "....GGGGGG......",
-        "...GGGGGGGG.....",
-        "..GGGGGGGGGG....",
-        "..GG00GG00GG....",
-        "..GG00GG00GG....",
-        "..GGGGGGGGGG....",
-        "...GGGGGGGG.....",
-        "..MMMMMMMMMM....",
-        ".GMMMMMMMMMMG...",
-        ".GMMMMMMMMMMG...",
-        "..MMMMMMMMMM....",
-        "...MMMM..MMMM...",
-        "...MMMM..MMMM...",
-        "...GGGG..GGGG...",
-        "...GGGG..GGGG...",
-        "....GG....GG...."
-    },
-    sapo_lodo = {
-        "..YY........YY..",
-        "..YYYY....YYYY..",
-        ".YYYYYYYYYYYYYY.",
-        ".YYYYYYYYYYYYYY.",
-        "YY00YYYYYYYY00YY",
-        "YY00YYYYYYYY00YY",
-        "YYYYYYYYYYYYYYYY",
-        "YYYYYYYYYYYYYYYY",
-        "YYYYGGGGGGGGYYYY",
-        "YYYYGGGGGGGGYYYY",
-        ".YYYYYYYYYYYYYY.",
-        "..YYYYYYYYYYYY..",
-        "..YY..YYYY..YY..",
-        "..YY..YYYY..YY..",
-        "................",
-        "................"
-    },
-
-    sahagin = {
-        "....CCCCCCCC....",
-        "...CCCCCCCCCC...",
-        "..CC00CCCC00CC..",
-        "..CC00CCCC00CC..",
-        "..CCCCCCCCCCCC..",
-        "...CCCCCCCCCC...",
-        "SSCCCCBBBBCCCCSS",
-        "SSCCCCBBBBCCCCSS",
-        "SSCCBBBBBBBBCCSS",
-        "SSCCBBBBBBBBCCSS",
-        "..CCBBBBBBBBCC..",
-        "...CCBB..BBCC...",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "....CC....CC....",
-        "................"
-    },
-
-    ciclopeverde =
-    {
-        ".....GGGGGG.....",
-        "...GGGGGGGGGG...",
-        "..GGGGGGGGGGGG..",
-        "..GGGG0000GGGG..",
-        "..GGG00MM00GGG..",
-        "..GGG00MM00GGG..",
-        "..GGGG0000GGGG..",
-        "..GGGGGGGGGGGG..",
-        "...GGGGMMGGGG...",
-        "....GGMMMMGG....",
-        ".....GGGGGG.....",
-        "....MMGGGGMM....",
-        "...MM.GGGG.MM...",
-        "...MM.GGGG.MM...",
-        "......GGGG......",
-        ".....GG..GG....."
-    },
-
-    zumbidepantano =
-    {
-        "....GGGGGGGG....",
-        "...GGGGGGGGGG...",
-        "..GG00GGGG00GG..",
-        "..GG00GGGG00GG..",
-        "..GGGGGGGGGGGG..",
-        "...GGGG00GGGG...",
-        "....GG0000GG....",
-        "..MMMMMMMMMMMM..",
-        ".MMMMMMMMMMMMMM.",
-        ".MM.MMMMMMMM.MM.",
-        ".GG.MMMMMMMM.GG.",
-        "....MMMMMMMM....",
-        "....MMMMMMMM....",
-        "....GGGGGGGG....",
-        "....GG....GG....",
-        "...GGG....GGG..."
-    },
-
-    boss_bolor = {
-        "..Y...VVVV...Y..",
-        "..YY.VVVVVV.YY..",
-        "...VVVVVVVVVV...",
-        "..VVRRVVVVRRVV..",
-        "..VVRRVVVVRRVV..",
-        "..VVVVVVVVVVVV..",
-        ".MVVVVVVVVVVVVM.",
-        ".MVVVVVVVVVVVVM.",
-        ".MVVVYYYYYYVVVM.",
-        ".MVVVYYYYYYVVVM.",
-        "..VVVVVVVVVVVV..",
-        "...VVVVVVVVVV...",
-        "....mm....mm....",
-        "....mm....mm....",
-        "...mmmm..mmmm...",
-        "................"
-    },
-
-    boss_banha = {
-        "YY..YYYYYYYY..YY",
-        "YYYYYYYYYYYYYYYY",
-        "YYRRYYYYYYYYRRYY",
-        "YYRRYYYYYYYYRRYY",
-        "YYYYYYYYYYYYYYYY",
-        "YYYYYYYYYYYYYYYY",
-        "RRRRYYYYYYYYRRRR",
-        "RRRRYYYYYYYYRRRR",
-        "RRYYYYYYYYYYYYRR",
-        "RRYYYYYYYYYYYYRR",
-        ".RRRRRRRRRRRRRR.",
-        "..RRRRRRRRRRRR..",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO III: FORJA DE LAVA (Andares 13 a 18)
-    -- ---------------------------------------------------------------------
-    elemental_lava = {
-        "......YYYY......",
-        "....YYYYYYYY....",
-        "...YYYYYYYYYY...",
-        "..YYYRRRRRRYYY..",
-        "..YYYRRRRRRYYY..",
-        ".YYRRRRRRRRRRYY.",
-        ".YYRRRRRRRRRRYY.",
-        ".YY00RRRRRR00YY.",
-        ".YY00RRRRRR00YY.",
-        "..YYYYRRRRYYYY..",
-        "...YYYYYYYYYY...",
-        "....YYYYYYYY....",
-        ".....YYYYYY.....",
-        "......YYYY......",
-        ".......YY.......",
-        "................"
-    },
-
-    golem_ferro = {
-        "..SSSSSSSSSSSS..",
-        ".SSSSSSSSSSSSSS.",
-        ".SSSSsSSSSsSSSS.",
-        ".SSSSsSSSSsSSSS.",
-        ".SSSS00SS00SSSS.",
-        ".SSSS00SS00SSSS.",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        ".SSSSSSSSSSSSSS.",
-        "..SSSSSSSSSSSS..",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS..."
-    },
-
-    armadura_viva = {
-        "....SSSSSSSS....",
-        "...SSSSSSSSSS...",
-        "..SSss0000ssSS..",
-        "..SSss0000ssSS..",
-        "..SSSSSSSSSSSS..",
-        "..SSSSSSSSSSSS..",
-        ".SSSSSSSSSSSSSS.",
-        ".SSSSSSSSSSSSSS.",
-        "SSSSSSSSSSSSSSSS",
-        "SSssSSSSSSSSssSS",
-        "SSssSSSSSSSSssSS",
-        "..SSSSSSSSSSSS..",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "....SS....SS...."
-    },
-
-    boss_quimera = {
-        "MM...YYYY...RRRR",
-        "MMMM.YYYY.RRRRRR",
-        "MMMMMYYYYRRRRRRR",
-        "MM00MYYYYR00RRRR",
-        "MM00MYYYYR00RRRR",
-        "MMMMMYYYYRRRRRRR",
-        "MMMMYYYYYYYYRRRR",
-        "MMMMYYYYYYYYRRRR",
-        ".YYYYYYYYYYYYYY.",
-        "..YYYYYYYYYYYY..",
-        "..MMMM....RRRR..",
-        "..MMMM....RRRR..",
-        "..MMMM....RRRR..",
-        "..MMMM....RRRR..",
-        ".MMMM......RRRR.",
-        "................"
-    },
-
-    boss_wyvern = {
-        "RR............RR",
-        "RRRR........RRRR",
-        "RRRRRR....RRRRRR",
-        ".RRRRRRRRRRRRRR.",
-        ".RRRRRRRRRRRRRR.",
-        "RRRR00RRRR00RRRR",
-        "RRRR00RRRR00RRRR",
-        "RRRRRRRRRRRRRRRR",
-        "RRRRRRRRRRRRRRRR",
-        ".RRRRRRRRRRRRRR.",
-        "..RRRRRRRRRRRR..",
-        "..RRRRYYYYRRRR..",
-        "...RRRYYYYRRR...",
-        "....RR....RR....",
-        "................",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO IV: CRIPTA GÉLIDA (Andares 19 a 24)
-    -- ---------------------------------------------------------------------
-    esqueleto = {
-        "....WWWWWWWW....",
-        "...WWWWWWWWWW...",
-        "..WW00WWWW00WW..",
-        "..WW00WWWW00WW..",
-        "..WWWW0000WWWW..",
-        "..WWWW0000WWWW..",
-        "...WWWWWWWWWW...",
-        "....WWWWWWWW....",
-        "..SSWWWWWWWWSs..",
-        "..SSWWWWWWWWSs..",
-        "....WWWWWWWW....",
-        "....WWWWWWWW....",
-        "....WW....WW....",
-        "....WW....WW....",
-        "..0000....0000..",
-        "..0000....0000.."
-    },
-
-    fantasma = {
-        "....CCCCCCCC....",
-        "...CCCCCCCCCC...",
-        "..CCCCCCCCCCCC..",
-        "..CC00CCCC00CC..",
-        "..CC00CCCC00CC..",
-        ".CCCCCCCCCCCCCC.",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        ".CCCCCCCCCCCCCC.",
-        "..CCCCCCCCCCCC..",
-        "..CC.CCCC.CC.C..",
-        "..CC.CCCC.CC.C..",
-        "................",
-        "................"
-    },
-
-    mumia = {
-        "....YYYYYYYY....",
-        "...YYYYYYYYYY...",
-        "..YY00YYYY00YY..",
-        "..YY00YYYY00YY..",
-        "..YYYYYYYYYYYY..",
-        "...YYYYYYYYYY...",
-        "....YYYYYYYY....",
-        "..YYYYYYYYYYYY..",
-        ".YYYYYYYYYYYYYY.",
-        "YYYYYYYYYYYYYYYY",
-        "YYYYYYYYYYYYYYYY",
-        "..YYYYYYYYYYYY..",
-        "...YYYY..YYYY...",
-        "...YYYY..YYYY...",
-        "...YYYY..YYYY...",
-        "....YY....YY...."
-    },
-
-    gargula = {
-        "SS............SS",
-        "SSSS........SSSS",
-        ".SSSSSSSSSSSSSS.",
-        ".SSSSSSSSSSSSSS.",
-        "SSSS00SSSS00SSSS",
-        "SSSS00SSSS00SSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        ".SSSSSSSSSSSSSS.",
-        "..SSSSSSSSSSSS..",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "................",
-        "................"
-    },
-
-    boss_manticora = {
-        "CC...YYYY...CCCC",
-        "CCCCCC....CCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCC00CCCC00CCCC",
-        "CCCC00CCCC00CCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        ".CCCCCCCCCCCCCC.",
-        "..CCCCCCCCCCCC..",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "..............YY",
-        "............YYYY",
-        "..........YYYYYY"
-    },
-
-    boss_gigante = {
-        "..CCCCCCCCCCCC..",
-        ".CCCCCCCCCCCCCC.",
-        ".CCCCsCCCCsCCCC.",
-        ".CCCCsCCCCsCCCC.",
-        ".CCCC00CC00CCCC.",
-        ".CCCC00CC00CCCC.",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        "CCCCCCCCCCCCCCCC",
-        ".CCCCCCCCCCCCCC.",
-        "..CCCCCCCCCCCC..",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC...",
-        "...CCCC..CCCC..."
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO V: SETOR HIGH-TECH (Andares 25 a 30)
-    -- ---------------------------------------------------------------------
-    robo_neon = {
-        "....SSSSSSSS....",
-        "...SSSSSSSSSS...",
-        "..SSCCCCCCCCSS..",
-        "..SSCCCCCCCCSS..",
-        "..SC00CCCC00CS..",
-        "..SC00CCCC00CS..",
-        "..SSCCCCCCCCSS..",
-        "...SSSSSSSSSS...",
-        "..SSSSYYYYSSSS..",
-        "..SSSSYYYYSSSS..",
-        "..SSSSSSSSSSSS..",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "CCCC........CCCC",
-        "CCCC........CCCC"
-    },
-
-    ciborgue = {
-        "....SSSSPPPP....",
-        "...SSSSSPPPPP...",
-        "..SS00SSPP00PP..",
-        "..SS00SSPP00PP..",
-        "..SSSSPPSPPPPP..",
-        "...SSSSSPPPP....",
-        "....SSSSPPPP....",
-        "..SSSSSSSSSSSS..",
-        ".SSSSSSSSSSSSSS.",
-        "SSssSSSSSSSSssSS",
-        "SSssSSSSSSSSssSS",
-        "..SSSSSSSSSSSS..",
-        "...SSSS..SSSS...",
-        "...SSSS..SSSS...",
-        "..0000....0000..",
-        "..0000....0000.."
-    },
-
-    torreta = {
-        "......CCCC......",
-        "....CCCCCCCC....",
-        "...CCCCCCCCCC...",
-        "...CC000000CC...",
-        "...CC000000CC...",
-        "....CCCCCCCC....",
-        "......CCCC......",
-        "..SSSSSSSSSSSS..",
-        ".SSSSSSSSSSSSSS.",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSS........SSSS",
-        "SSSS........SSSS",
-        "0000........0000",
-        "0000........0000",
-        "................"
-    },
-
-    boss_behemoth = {
-        "SS............SS",
-        "SSSS........SSSS",
-        "SSSSSS....SSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSS00SSSS00SSSS",
-        "SSSS00SSSS00SSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        "SSSSSSSSSSSSSSSS",
-        ".SSSSSSSSSSSSSS.",
-        "..SSSSSSSSSSSS..",
-        "..SSSS....SSSS..",
-        "..SSSS....SSSS..",
-        "SSSS........SSSS",
-        "SSSS........SSSS"
-    },
-
-    benzac = {
-        "....WWWWWWWW....",
-        "...WWWWWWWWWW...",
-        "..WWP00WW00PWW..",
-        "..WWP00WW00PWW..",
-        "..WWPPPPPPPPWW..",
-        "...WWWWWWWWWW...",
-        "....WWWWWWWW....",
-        "..WWWWWWWWWWWW..",
-        ".WWWWWWWWWWWWWW.",
-        "RRWWWWWWWWWWLL..",
-        "RRWWWWWWWWWWLL..",
-        "..RRRR....LLLL..",
-        "..RRRR....LLLL..",
-        "..0000....0000..",
-        "..0000....0000..",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- ATO VI: NÚCLEO DO ABISMO (Andares 31 a 36)
-    -- ---------------------------------------------------------------------
-    abismal = {
-        "....XXXXXXXX....",
-        "...XXXXXXXXXX...",
-        "..XX00XXXX00XX..",
-        "..XX00XXXX00XX..",
-        "..XXXXXXXXXXXX..",
-        "...XXXXXXXXXX...",
-        "....XXXXXXXX....",
-        "..XXXXXXXXXXXX..",
-        ".XXXXXXXXXXXXXX.",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "..XXXXXXXXXXXX..",
-        "...XXXX..XXXX...",
-        "...XXXX..XXXX...",
-        "...XXXX..XXXX...",
-        "....XX....XX...."
-    },
-
-    devorador = {
-        "..XX........XX..",
-        ".XXXX......XXXX.",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXX00XXXX00XXXX",
-        "XXXX00XXXX00XXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        ".XXXXXXXXXXXXXX.",
-        "..XXXXXXXXXXXX..",
-        "...XXXXXXXXXX...",
-        "...XX......XX...",
-        "...XX......XX...",
-        "................",
-        "................"
-    },
-
-    boss_hidra = {
-        "XX....XX....XX..",
-        "XXXX..XXXX..XXXX",
-        "XX00..XX00..XX00",
-        "XX00..XX00..XX00",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        ".XXXXXXXXXXXXXX.",
-        "..XXXXXXXXXXXX..",
-        "..XXXXXXXXXXXX..",
-        "...XXXXXXXXXX...",
-        "....XXXXXXXX....",
-        ".....XXXXXX.....",
-        "................",
-        "................"
-    },
-
-    boss_final_benzac = {
-        "XX..WWWWWWWW..XX",
-        "XX.WWWWWWWWWW.XX",
-        "XWWP00WWWW00PWWX",
-        "XWWP00WWWW00PWWX",
-        "XWWPPPPPPPPPPWWX",
-        ".XXWWWWWWWWWWXX.",
-        "..XXXXXXXXXXXX..",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXXXXXXXXXXXXX",
-        "XXXXWWWWWWWWXXXX",
-        "XXXXWWWWWWWWXXXX",
-        "..XXXX....XXXX..",
-        "..XXXX....XXXX..",
-        "..0000....0000..",
-        "..0000....0000..",
-        "................"
-    },
-
-    -- ---------------------------------------------------------------------
-    -- BAÚS
-    -- ---------------------------------------------------------------------
-    bau_fechado = {
-        "................",
-        "................",
-        "..cccccccccccc..",
-        ".cCCCCCCCCCCCCc.",
-        ".cCCCCCCCCCCCCc.",
-        ".cYYYYYYYYYYYYc.",
-        ".cYYYYYYYYYYYYc.",
-        ".cCCYYCCCCYYCCc.",
-        ".cCCYYCCCCYYCCc.",
-        ".cCCCCCCCCCCCCc.",
-        ".cCCCCCCCCCCCCc.",
-        "..cccccccccccc..",
-        "..cccccccccccc..",
-        "................",
-        "................",
-        "................"
-    },
-
-    bau_aberto = {
-        "..cccccccccccc..",
-        ".cKKKKKKKKKKKKc.",
-        ".cKKKKKKKKKKKKc.",
-        ".cKKKKKKKKKKKKc.",
-        ".cYYYYYYYYYYYYc.",
-        ".cYYYYYYYYYYYYc.",
-        ".cCCCCCCCCCCCCc.",
-        ".cCCCCCCCCCCCCc.",
-        ".cCCCCCCCCCCCCc.",
-        ".cCCCCCCCCCCCCc.",
-        "..cccccccccccc..",
-        "..cccccccccccc..",
-        "................",
-        "................",
-        "................",
-        "................"
-    }
-}
-
-
-
-
-local function criarSprite(linhas)
-    local h, w = #linhas, #linhas[1]
-    local imgData = love.image.newImageData(w, h)
+-- -------------------------------------------------------------------------
+-- CONSTRUTOR DE CANVAS 24x24 COM SHADING DIRECIONAL & CONTORNO AUTOMÁTICO
+-- -------------------------------------------------------------------------
+local function novoCanvas(w, h)
+    local buf = {}
     for y = 1, h do
-        for x = 1, w do
-            local cor = paleta[string.sub(linhas[y], x, x)]
-            if cor then
-                imgData:setPixel(x - 1, y - 1, cor[1], cor[2], cor[3], 1)
-            else
-                imgData:setPixel(x - 1, y - 1, 0, 0, 0, 0)
+        buf[y] = {}
+        for x = 1, w do buf[y][x] = false end
+    end
+    local c = { w = w, h = h, buf = buf }
+
+    function c:px(x, y, col, tag)
+        x, y = math.floor(x), math.floor(y)
+        if x >= 1 and x <= self.w and y >= 1 and y <= self.h then
+            self.buf[y][x] = col and { col[1], col[2], col[3], col[4] or 1, tag = tag } or false
+        end
+    end
+
+    function c:rect(x, y, rw, rh, col, tag)
+        for py = y, y + rh - 1 do
+            for px = x, x + rw - 1 do self:px(px, py, col, tag) end
+        end
+    end
+
+    function c:oval(cx, cy, rx, ry, col, tag)
+        for py = math.floor(cy - ry), math.ceil(cy + ry) do
+            for px = math.floor(cx - rx), math.ceil(cx + rx) do
+                local dx = (px - cx) / math.max(0.5, rx)
+                local dy = (py - cy) / math.max(0.5, ry)
+                if dx * dx + dy * dy <= 1.0 then self:px(px, py, col, tag) end
             end
         end
     end
-    local img = love.graphics.newImage(imgData)
-    img:setFilter("nearest", "nearest")
-    return img
+
+    function c:line(x1, y1, x2, y2, col, tag)
+        local steps = math.max(1, math.max(math.abs(x2 - x1), math.abs(y2 - y1)))
+        for i = 0, steps do
+            local t = i / steps
+            self:px(math.floor(x1 + (x2 - x1) * t + 0.5), math.floor(y1 + (y2 - y1) * t + 0.5), col, tag)
+        end
+    end
+
+    -- Aplica luz (topo-esquerda), sombra (base-direita), dithering e contorno 1px
+    function c:finalizar(comContorno, corContorno)
+        local w, h, b = self.w, self.h, self.buf
+        local out = {}
+        local oc = corContorno or { 0.05, 0.05, 0.08, 1 }
+
+        local function tem(x, y)
+            return x >= 1 and x <= w and y >= 1 and y <= h and b[y][x] ~= false
+        end
+        local function mesmaCor(p, x, y)
+            if not tem(x, y) then return false end
+            local q = b[y][x]
+            return math.abs(p[1] - q[1]) + math.abs(p[2] - q[2]) + math.abs(p[3] - q[3]) < 0.04
+        end
+
+        for y = 1, h do
+            out[y] = {}
+            for x = 1, w do
+                local p = b[y][x]
+                if p then
+                    if p.tag == "raw" then
+                        out[y][x] = { p[1], p[2], p[3], p[4] or 1 }
+                    else
+                        local f = 1.0
+                        if (not mesmaCor(p, x + 1, y)) or (not mesmaCor(p, x, y + 1)) then
+                            f = 0.68 -- sombra de borda direita/inferior
+                        elseif (not mesmaCor(p, x - 1, y)) or (not mesmaCor(p, x, y - 1)) then
+                            f = 1.18 -- luz de borda esquerda/superior
+                        elseif (not mesmaCor(p, x + 2, y)) and ((x + y) % 2 == 0) then
+                            f = 0.84 -- dithering sutil perto da sombra
+                        end
+                        out[y][x] = {
+                            math.min(1, p[1] * f),
+                            math.min(1, p[2] * f),
+                            math.min(1, p[3] * f),
+                            p[4] or 1
+                        }
+                    end
+                elseif comContorno and (tem(x - 1, y) or tem(x + 1, y) or tem(x, y - 1) or tem(x, y + 1)) then
+                    out[y][x] = oc
+                else
+                    out[y][x] = false
+                end
+            end
+        end
+
+        local data = love.image.newImageData(w, h)
+        for y = 1, h do
+            for x = 1, w do
+                local px = out[y][x]
+                if px then
+                    data:setPixel(x - 1, y - 1, px[1], px[2], px[3], px[4] or 1)
+                else
+                    data:setPixel(x - 1, y - 1, 0, 0, 0, 0)
+                end
+            end
+        end
+        local img = love.graphics.newImage(data)
+        img:setFilter("nearest", "nearest")
+        return img
+    end
+
+    return c
 end
 
-function Sprites.carregar()
-    local lista = {}
-    for nome, linhas in pairs(raw) do
-        lista[nome] = criarSprite(linhas)
+-- -------------------------------------------------------------------------
+-- GERADORES DE TILES ISOMÉTRICOS (24x12 PISO | 24x24 PAREDE 3D)
+-- -------------------------------------------------------------------------
+local function dentroLosango(x, y)
+    -- Centro (12.5, 6.5), semi-eixos 12 e 6
+    return math.abs(x - 12.5) / 12 + math.abs(y - 6.5) / 6 <= 1.02
+end
+
+local function criarPisoIso(corBase, corDet1, corDet2, padrao)
+    local c = novoCanvas(24, 12)
+    for y = 1, 12 do
+        for x = 1, 24 do
+            if dentroLosango(x, y) then
+                local col = corBase
+                local h = (x * 37 + y * 73) % 19
+                if padrao == "esgoto" then
+                    -- Esgoto sujo, úmido e escuro (poças marrom-oliva + pedras molhadas)
+                    if (x - 12)^2 * 0.25 + (y - 6)^2 <= 10 then
+                        col = ((x + y) % 3 == 0) and corDet2 or corDet1
+                    elseif h < 4 then
+                        col = corDet1
+                    elseif h == 11 then
+                        col = corDet2
+                    end
+                elseif padrao == "estrada" then
+                    if (x + y * 2) % 5 == 0 then col = corDet1
+                    elseif h < 3 then col = corDet2 end
+                elseif padrao == "lava" then
+                    if (x - 12)^2 * 0.2 + (y - 6)^2 <= 8 then
+                        col = ((x + y) % 2 == 0) and corDet2 or corDet1
+                    elseif h < 3 then col = corDet1 end
+                elseif padrao == "hightech" then
+                    if x == 12 or y == 6 then col = corDet2
+                    elseif (x + y) % 4 == 0 then col = corDet1 end
+                else
+                    if h < 4 then col = corDet1
+                    elseif h == 12 then col = corDet2 end
+                end
+                -- Borda sutil do losango para legibilidade da grade
+                local borda = math.abs(x - 12.5) / 12 + math.abs(y - 6.5) / 6 > 0.88
+                if borda then
+                    col = { col[1] * 0.78, col[2] * 0.78, col[3] * 0.78 }
+                end
+                c:px(x, y, col, "raw")
+            end
+        end
     end
-    return lista
+    return c:finalizar(false)
+end
+
+local function criarParedeIso(corTopo, corEsq, corDir, corDetalhe, comEscorrido)
+    local c = novoCanvas(24, 24)
+    -- Topo do bloco (y = 1..12)
+    for y = 1, 12 do
+        for x = 1, 24 do
+            if dentroLosango(x, y) then
+                local h = (x * 17 + y * 31) % 13
+                local col = (h < 2 and corDetalhe) or corTopo
+                c:px(x, y, col, "raw")
+            end
+        end
+    end
+    -- Faces laterais extrudadas (12px de altura)
+    for x = 1, 24 do
+        -- Encontra a borda inferior do losango do topo na coluna x
+        local yBase = math.floor(6.5 + (1 - math.abs(x - 12.5) / 12) * 6)
+        if yBase >= 6 and yBase <= 12 then
+            for dy = 1, 11 do
+                local py = yBase + dy
+                if py <= 24 then
+                    local ehEsq = (x <= 12)
+                    local col = ehEsq and corEsq or corDir
+                    -- Linhas de tijolos/argamassa
+                    if dy == 4 or dy == 8 or ((x + (dy > 4 and 3 or 0)) % 6 == 0) then
+                        col = { col[1] * 0.65, col[2] * 0.65, col[3] * 0.65 }
+                    elseif comEscorrido and corDetalhe and ((x * 7) % 11 == 0) and dy <= 7 then
+                        col = corDetalhe
+                    end
+                    c:px(x, py, col, "raw")
+                end
+            end
+        end
+    end
+    return c:finalizar(false)
+end
+
+local function criarEscadaIso()
+    local c = novoCanvas(24, 12)
+    for y = 1, 12 do
+        for x = 1, 24 do
+            if dentroLosango(x, y) then
+                local col = { 0.14, 0.15, 0.20 }
+                if y == 4 or y == 6 or y == 8 then col = { 0.42, 0.48, 0.56 }
+                elseif y == 5 or y == 7 or y == 9 then col = { 0.22, 0.25, 0.32 } end
+                if math.abs(x - 12.5) / 12 + math.abs(y - 6.5) / 6 > 0.85 then
+                    col = { 0.18, 0.72, 0.82 } -- Brilho ciano discreto na moldura
+                end
+                c:px(x, y, col, "raw")
+            end
+        end
+    end
+    return c:finalizar(false)
+end
+
+local function criarFonte24()
+    local c = novoCanvas(24, 24)
+    local pedra   = { 0.60, 0.62, 0.68 }
+    local pedraEsc= { 0.36, 0.39, 0.45 }
+    local agua    = { 0.20, 0.64, 0.90 }
+    local espuma  = { 0.78, 0.95, 1.00 }
+    -- Base da bacia
+    c:oval(12.5, 17, 10, 5, pedraEsc)
+    c:oval(12.5, 15, 9.5, 4.5, pedra)
+    c:oval(12.5, 14.5, 7.5, 3.2, agua)
+    -- Coluna central & jato de água
+    c:rect(11, 7, 3, 8, pedra)
+    c:oval(12.5, 7, 3.5, 1.5, pedra)
+    c:line(12, 3, 12, 7, espuma, "raw")
+    c:line(13, 3, 13, 7, agua, "raw")
+    c:line(10, 5, 8, 12, agua, "raw")
+    c:line(15, 5, 17, 12, agua, "raw")
+    c:px(12, 2, espuma, "raw"); c:px(13, 2, espuma, "raw")
+    c:px(8, 13, espuma, "raw"); c:px(17, 13, espuma, "raw")
+    c:px(10, 15, espuma, "raw"); c:px(14, 15, espuma, "raw")
+    return c:finalizar(true)
+end
+
+local function criarBau24(aberto)
+    local c = novoCanvas(24, 24)
+    local mad  = { 0.54, 0.32, 0.16 }
+    local ouro = { 0.94, 0.78, 0.24 }
+    local esc  = { 0.10, 0.08, 0.12 }
+    if aberto then
+        c:rect(5, 7, 14, 5, mad)
+        c:rect(6, 11, 12, 4, esc, "raw")
+        c:rect(5, 14, 14, 7, mad)
+        c:rect(5, 14, 14, 2, ouro)
+        c:rect(11, 14, 2, 3, ouro)
+    else
+        c:rect(5, 10, 14, 11, mad)
+        c:rect(5, 10, 14, 2, ouro)
+        c:rect(5, 15, 14, 2, ouro)
+        c:rect(11, 14, 2, 4, ouro)
+        c:rect(6, 10, 2, 11, ouro)
+        c:rect(16, 10, 2, 11, ouro)
+    end
+    return c:finalizar(true)
+end
+
+-- -------------------------------------------------------------------------
+-- ARQUÉTIPOS 24x24 PARA HERÓIS, NPCS E 52 MONSTROS (COM DETALHAMENTO DE COR)
+-- -------------------------------------------------------------------------
+local function criarHumanoide(opts)
+    local c = novoCanvas(24, 24)
+    local pele    = opts.pele    or { 0.88, 0.72, 0.58 }
+    local cabelo  = opts.cabelo  or { 0.25, 0.16, 0.10 }
+    local roupa   = opts.roupa   or { 0.24, 0.42, 0.72 }
+    local detalhe = opts.detalhe or { 0.88, 0.74, 0.26 }
+    local capa    = opts.capa
+    local arma    = opts.arma
+    local olho    = opts.olho    or { 0.06, 0.06, 0.08 }
+
+    -- Capa atrás
+    if capa then
+        c:rect(6, 9, 12, 11, capa)
+    end
+
+    -- Botas e pernas
+    c:rect(8, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
+    c:rect(13, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
+
+    -- Tronco / Armadura / Manto
+    if opts.mantoLongo then
+        c:rect(7, 10, 10, 11, roupa)
+        c:rect(7, 14, 10, 2, detalhe) -- Cinto
+    else
+        c:rect(7, 10, 10, 8, roupa)
+        c:rect(7, 15, 10, 2, detalhe) -- Cinto
+        c:rect(11, 15, 2, 2, { 0.96, 0.84, 0.30 })
+    end
+
+    -- Braços
+    c:rect(5, 11, 2, 5, opts.manga or roupa)
+    c:rect(17, 11, 2, 5, opts.manga or roupa)
+    c:rect(5, 16, 2, 2, pele)
+    c:rect(17, 16, 2, 2, pele)
+
+    -- Cabeça
+    c:rect(8, 4, 8, 6, pele)
+
+    -- Chapéu / Elmo / Capuz / Cabelo
+    if opts.chapeuMago then
+        c:rect(6, 4, 12, 2, roupa)
+        c:rect(8, 2, 8, 2, roupa)
+        c:rect(10, 1, 4, 1, roupa)
+        c:rect(7, 4, 10, 1, detalhe)
+    elseif opts.elmo then
+        c:rect(7, 3, 10, 4, opts.elmo)
+        c:rect(11, 2, 2, 2, detalhe) -- Penacho/crista
+    elseif opts.capuz then
+        c:rect(7, 3, 10, 6, roupa)
+        c:rect(9, 5, 6, 4, pele)
+    else
+        c:rect(8, 3, 8, 2, cabelo)
+        c:rect(7, 4, 2, 3, cabelo)
+        c:rect(15, 4, 2, 3, cabelo)
+    end
+
+    -- Olhos
+    c:px(10, 7, olho, "raw")
+    c:px(14, 7, olho, "raw")
+
+    -- Barba (ex: Velhinho de Preto!)
+    if opts.barba then
+        c:rect(9, 9, 6, 4, opts.barba)
+        c:rect(10, 12, 4, 2, opts.barba)
+    end
+
+    -- Chifres / Coroa
+    if opts.coroa then
+        c:rect(8, 2, 8, 2, { 0.98, 0.84, 0.25 })
+        c:px(9, 1, { 1, 0.92, 0.4 }, "raw"); c:px(12, 1, { 1, 0.92, 0.4 }, "raw"); c:px(15, 1, { 1, 0.92, 0.4 }, "raw")
+    elseif opts.chifres then
+        c:line(7, 4, 5, 2, opts.chifres); c:line(16, 4, 18, 2, opts.chifres)
+    end
+
+    -- Arma ou acessório na mão direita/esquerda
+    if arma == "espada" then
+        c:line(19, 5, 19, 16, { 0.80, 0.84, 0.90 })
+        c:rect(18, 14, 3, 1, detalhe)
+        c:rect(3, 11, 3, 6, detalhe) -- Escudo na outra mão
+    elseif arma == "adagas" then
+        c:line(4, 12, 4, 17, { 0.82, 0.86, 0.92 })
+        c:line(19, 12, 19, 17, { 0.82, 0.86, 0.92 })
+    elseif arma == "cajado" then
+        c:line(19, 4, 19, 21, { 0.56, 0.38, 0.20 })
+        c:oval(19, 4, 2, 2, opts.gema or { 0.30, 0.88, 1.0 })
+    elseif arma == "martelo" then
+        c:line(19, 6, 19, 18, { 0.50, 0.32, 0.18 })
+        c:rect(17, 5, 5, 3, { 0.62, 0.66, 0.72 })
+    elseif arma == "pocao" then
+        c:oval(19, 15, 2, 2.5, { 0.25, 0.88, 0.45 })
+        c:px(19, 12, { 0.85, 0.85, 0.92 }, "raw")
+    elseif arma == "machado" then
+        c:line(19, 6, 19, 19, { 0.50, 0.30, 0.16 })
+        c:rect(17, 6, 4, 4, { 0.74, 0.78, 0.84 })
+    elseif arma == "luvas" then
+        c:oval(5, 16, 2.5, 2.5, { 0.88, 0.16, 0.20 })
+        c:oval(19, 16, 2.5, 2.5, { 0.88, 0.16, 0.20 })
+    end
+
+    return c:finalizar(true)
+end
+
+local function criarGosma(corCorpo, corOlho, corBrilho, coroa)
+    local c = novoCanvas(24, 24)
+    c:oval(12, 16, 8, 5, corCorpo)
+    c:oval(12, 13, 6.5, 5, corCorpo)
+    c:rect(5, 16, 14, 4, corCorpo)
+    c:px(9, 13, corOlho, "raw"); c:px(10, 13, corOlho, "raw")
+    c:px(14, 13, corOlho, "raw"); c:px(15, 13, corOlho, "raw")
+    c:rect(8, 10, 3, 2, corBrilho, "raw")
+    if coroa then
+        c:rect(8, 6, 8, 3, { 0.98, 0.82, 0.24 })
+        c:px(9, 5, { 1, 0.95, 0.45 }, "raw"); c:px(12, 5, { 1, 0.95, 0.45 }, "raw"); c:px(15, 5, { 1, 0.95, 0.45 }, "raw")
+    end
+    return c:finalizar(true)
+end
+
+local function criarFera(opts)
+    local c = novoCanvas(24, 24)
+    local corpo = opts.corpo
+    local barriga = opts.barriga or { corpo[1]*0.75, corpo[2]*0.75, corpo[3]*0.75 }
+    local olho = opts.olho or { 0.98, 0.22, 0.22 }
+    -- Corpo horizontal / quadrúpede
+    c:oval(12, 14, 7, 4.5, corpo)
+    c:oval(12, 15, 5, 2.5, barriga)
+    -- Cabeça
+    c:oval(6.5, 11, 3.8, 3.2, corpo)
+    -- Pernas
+    c:rect(7, 17, 2, 4, barriga); c:rect(11, 17, 2, 4, barriga); c:rect(15, 17, 2, 4, barriga)
+    -- Cauda
+    c:line(18, 13, 22, opts.caudaAlta and 9 or 16, corpo)
+    if opts.asas then
+        c:oval(13, 8, 6, 3.5, opts.asas)
+    end
+    if opts.espinhos then
+        for sx = 8, 16, 3 do c:px(sx, 9, opts.espinhos, "raw") end
+    end
+    c:px(5, 10, olho, "raw"); c:px(7, 10, olho, "raw")
+    return c:finalizar(true)
+end
+
+local function criarAracnideo(corCorpo, corDet, corOlho)
+    local c = novoCanvas(24, 24)
+    -- 8 patas articuladas
+    for i = -1, 1, 2 do
+        c:line(12, 13, 12 + i*8, 8,  corDet)
+        c:line(12, 14, 12 + i*9, 13, corDet)
+        c:line(12, 15, 12 + i*8, 18, corDet)
+        c:line(12, 16, 12 + i*6, 21, corDet)
+    end
+    c:oval(12, 11, 4.5, 4, corCorpo)
+    c:oval(12, 16, 5.5, 4.5, corCorpo)
+    c:oval(12, 16, 2.5, 2, corDet)
+    c:px(10, 9, corOlho, "raw"); c:px(12, 9, corOlho, "raw"); c:px(14, 9, corOlho, "raw")
+    return c:finalizar(true)
+end
+
+local function criarAlado(corCorpo, corAsa, corOlho, grande)
+    local c = novoCanvas(24, 24)
+    local r = grande and 1 or 0
+    -- Asas abertas
+    c:line(11, 11, 3, 6, corAsa); c:line(11, 12, 2, 9, corAsa); c:line(11, 13, 4, 13, corAsa)
+    c:line(13, 11, 21, 6, corAsa); c:line(13, 12, 22, 9, corAsa); c:line(13, 13, 20, 13, corAsa)
+    c:oval(7, 10, 4, 2.5, corAsa); c:oval(17, 10, 4, 2.5, corAsa)
+    -- Corpo central
+    c:oval(12, 13, 3.8 + r, 5 + r, corCorpo)
+    c:oval(12, 7, 3 + r, 2.8, corCorpo)
+    c:px(11, 7, corOlho, "raw"); c:px(13, 7, corOlho, "raw")
+    return c:finalizar(true)
+end
+
+local function criarMecanico(corMetal, corLuz, tipo)
+    local c = novoCanvas(24, 24)
+    local esc = { corMetal[1]*0.6, corMetal[2]*0.6, corMetal[3]*0.6 }
+    if tipo == "torreta" then
+        c:rect(6, 17, 12, 4, esc)
+        c:rect(9, 12, 6, 5, corMetal)
+        c:oval(12, 9, 5, 4, corMetal)
+        c:rect(15, 8, 6, 3, esc)
+        c:rect(10, 8, 4, 2, corLuz, "raw")
+    elseif tipo == "drone" then
+        c:oval(12, 11, 6.5, 5.5, corMetal)
+        c:oval(12, 11, 3, 3, esc)
+        c:oval(12, 11, 1.5, 1.5, corLuz, "raw")
+        c:rect(4, 10, 2, 4, esc); c:rect(18, 10, 2, 4, esc)
+        c:line(10, 17, 10, 20, corLuz, "raw"); c:line(14, 17, 14, 20, corLuz, "raw")
+    else -- Behemoth / Robô
+        c:rect(6, 16, 4, 6, esc); c:rect(14, 16, 4, 6, esc)
+        c:rect(5, 7, 14, 10, corMetal)
+        c:rect(8, 4, 8, 4, corMetal)
+        c:rect(9, 5, 6, 2, corLuz, "raw")
+        c:rect(3, 9, 3, 7, esc); c:rect(18, 9, 3, 7, esc)
+        c:rect(10, 11, 4, 3, corLuz, "raw")
+    end
+    return c:finalizar(true)
+end
+
+local function criarAbissal(corCorpo, corOlho, tentaculos)
+    local c = novoCanvas(24, 24)
+    local esc = { corCorpo[1]*0.55, corCorpo[2]*0.55, corCorpo[3]*0.55 }
+    if tentaculos then
+        for i = 6, 18, 3 do
+            c:line(i, 15, i + ((i % 2 == 0) and -2 or 2), 22, esc)
+        end
+    end
+    c:oval(12, 11, 7, 6.5, corCorpo)
+    c:oval(12, 11, 4, 3.8, { 0.94, 0.94, 0.96 })
+    c:oval(12, 11, 2, 2, corOlho, "raw")
+    c:px(11, 10, { 1, 1, 1 }, "raw")
+    return c:finalizar(true)
+end
+
+-- -------------------------------------------------------------------------
+-- REGISTRO DE TODOS OS SPRITES (TILES + HERÓIS + NPCS + 52 MONSTROS)
+-- -------------------------------------------------------------------------
+function Sprites.carregar()
+    local S = {}
+
+    -- 1. TILES DOS 7 BIOMAS (24x12 PISO | 24x24 PAREDE 3D)
+    -- Vila Inicial (Peasantbulil)
+    S.chao_vila     = criarPisoIso({ 0.24, 0.48, 0.24 }, { 0.19, 0.40, 0.20 }, { 0.34, 0.58, 0.28 }, "normal")
+    S.estrada_vila  = criarPisoIso({ 0.54, 0.46, 0.34 }, { 0.42, 0.35, 0.25 }, { 0.64, 0.56, 0.42 }, "estrada")
+    S.parede_vila   = criarParedeIso({ 0.62, 0.44, 0.28 }, { 0.54, 0.52, 0.48 }, { 0.38, 0.36, 0.34 }, { 0.34, 0.22, 0.12 }, false)
+
+    -- Ato I: Ruínas de Pedra
+    S.chao_pedra    = criarPisoIso({ 0.36, 0.38, 0.40 }, { 0.28, 0.30, 0.33 }, { 0.26, 0.38, 0.25 }, "normal")
+    S.pedra         = criarPisoIso({ 0.44, 0.44, 0.46 }, { 0.34, 0.34, 0.38 }, { 0.52, 0.52, 0.54 }, "estrada")
+    S.parede_pedra  = criarParedeIso({ 0.52, 0.54, 0.58 }, { 0.40, 0.42, 0.46 }, { 0.28, 0.30, 0.34 }, { 0.24, 0.36, 0.22 }, true)
+
+    -- Ato II: Esgotos de Lodo — SUJO, ÚMIDO E ESCURO (ZERO verde-limão radioativo!)
+    S.chao_lodo     = criarPisoIso({ 0.20, 0.21, 0.17 }, { 0.15, 0.17, 0.10 }, { 0.25, 0.24, 0.14 }, "esgoto")
+    S.estrada_lodo  = criarPisoIso({ 0.24, 0.23, 0.19 }, { 0.17, 0.18, 0.12 }, { 0.29, 0.24, 0.16 }, "estrada")
+    S.parede_lodo   = criarParedeIso({ 0.24, 0.25, 0.21 }, { 0.18, 0.19, 0.15 }, { 0.12, 0.13, 0.10 }, { 0.19, 0.23, 0.11 }, true)
+
+    -- Ato III: Forja de Lava
+    S.chao_lava     = criarPisoIso({ 0.22, 0.16, 0.15 }, { 0.72, 0.24, 0.08 }, { 0.96, 0.62, 0.14 }, "lava")
+    S.parede_lava   = criarParedeIso({ 0.34, 0.22, 0.20 }, { 0.25, 0.15, 0.14 }, { 0.16, 0.09, 0.09 }, { 0.85, 0.30, 0.10 }, true)
+
+    -- Ato IV: Cripta Gélida
+    S.chao_cripta   = criarPisoIso({ 0.26, 0.34, 0.44 }, { 0.20, 0.28, 0.38 }, { 0.52, 0.68, 0.82 }, "estrada")
+    S.parede_cripta = criarParedeIso({ 0.42, 0.54, 0.68 }, { 0.28, 0.38, 0.52 }, { 0.18, 0.26, 0.38 }, { 0.68, 0.84, 0.96 }, true)
+
+    -- Ato V: Setor High-Tech
+    S.chao_hightech   = criarPisoIso({ 0.16, 0.20, 0.26 }, { 0.12, 0.15, 0.20 }, { 0.20, 0.62, 0.72 }, "hightech")
+    S.parede_hightech = criarParedeIso({ 0.30, 0.35, 0.42 }, { 0.20, 0.24, 0.32 }, { 0.13, 0.16, 0.22 }, { 0.18, 0.78, 0.88 }, true)
+
+    -- Ato VI: Núcleo do Abismo
+    S.chao_abismo   = criarPisoIso({ 0.16, 0.10, 0.22 }, { 0.28, 0.12, 0.38 }, { 0.56, 0.22, 0.72 }, "lava")
+    S.parede_abismo = criarParedeIso({ 0.28, 0.16, 0.38 }, { 0.20, 0.10, 0.28 }, { 0.12, 0.06, 0.18 }, { 0.68, 0.24, 0.82 }, true)
+
+    -- Estruturas especiais
+    S.escada      = criarEscadaIso()
+    S.fonte       = criarFonte24()
+    S.bau_fechado = criarBau24(false)
+    S.bau_aberto  = criarBau24(true)
+
+    -- 2. HERÓIS (6 VISUAIS 24x24 — ZERO RÓTULOS ÉTNICOS)
+    S.guerreiro_1 = criarHumanoide({ pele = { 0.92, 0.76, 0.62 }, elmo = { 0.68, 0.72, 0.78 }, roupa = { 0.22, 0.42, 0.76 }, detalhe = { 0.92, 0.78, 0.26 }, capa = { 0.72, 0.18, 0.22 }, arma = "espada" })
+    S.guerreiro_2 = criarHumanoide({ pele = { 0.48, 0.30, 0.18 }, elmo = { 0.72, 0.64, 0.36 }, roupa = { 0.68, 0.20, 0.22 }, detalhe = { 0.88, 0.76, 0.30 }, capa = { 0.22, 0.26, 0.36 }, arma = "machado" })
+    S.ladino_1    = criarHumanoide({ pele = { 0.90, 0.74, 0.60 }, capuz = true, roupa = { 0.20, 0.44, 0.26 }, detalhe = { 0.64, 0.44, 0.22 }, capa = { 0.14, 0.28, 0.18 }, arma = "adagas" })
+    S.ladino_2    = criarHumanoide({ pele = { 0.46, 0.28, 0.18 }, capuz = true, roupa = { 0.24, 0.22, 0.34 }, detalhe = { 0.86, 0.66, 0.22 }, capa = { 0.14, 0.12, 0.20 }, arma = "adagas" })
+    S.mago_1      = criarHumanoide({ pele = { 0.92, 0.78, 0.64 }, chapeuMago = true, mantoLongo = true, roupa = { 0.26, 0.32, 0.78 }, detalhe = { 0.95, 0.82, 0.28 }, arma = "cajado", gema = { 0.35, 0.90, 1.0 } })
+    S.mago_2      = criarHumanoide({ pele = { 0.48, 0.30, 0.20 }, chapeuMago = true, mantoLongo = true, roupa = { 0.48, 0.18, 0.68 }, detalhe = { 0.96, 0.76, 0.24 }, arma = "cajado", gema = { 1.0, 0.42, 0.20 } })
+    S.heroi       = S.guerreiro_1
+
+    -- 3. NPCS DA VILA & MERCADORES (24x24)
+    S.velhinho_preto     = criarHumanoide({ pele = { 0.90, 0.76, 0.64 }, capuz = true, mantoLongo = true, roupa = { 0.11, 0.11, 0.14 }, detalhe = { 0.42, 0.42, 0.48 }, barba = { 0.90, 0.90, 0.94 }, arma = "cajado", gema = { 0.78, 0.78, 0.85 } })
+    S.mercador_armas     = criarHumanoide({ pele = { 0.86, 0.68, 0.54 }, cabelo = { 0.38, 0.22, 0.12 }, roupa = { 0.46, 0.26, 0.18 }, detalhe = { 0.72, 0.74, 0.78 }, barba = { 0.40, 0.24, 0.14 }, arma = "martelo" })
+    S.mercador_armaduras = criarHumanoide({ pele = { 0.58, 0.38, 0.24 }, elmo = { 0.60, 0.64, 0.72 }, roupa = { 0.32, 0.38, 0.52 }, detalhe = { 0.92, 0.78, 0.26 }, arma = "espada" })
+    S.mercador_pocoes    = criarHumanoide({ pele = { 0.90, 0.74, 0.62 }, capuz = true, mantoLongo = true, roupa = { 0.18, 0.46, 0.40 }, detalhe = { 0.92, 0.80, 0.30 }, arma = "pocao" })
+    S.npc                = S.mercador_pocoes
+
+    -- 4. MONSTROS — ATO I (Ruínas de Pedra)
+    S.slime             = criarGosma({ 0.28, 0.68, 0.34 }, { 0.08, 0.12, 0.08 }, { 0.74, 0.96, 0.76 }, false)
+    S.boss_slime        = criarGosma({ 0.24, 0.72, 0.42 }, { 0.96, 0.20, 0.20 }, { 0.80, 1.00, 0.82 }, true)
+    S.goblin            = criarHumanoide({ pele = { 0.42, 0.68, 0.28 }, roupa = { 0.46, 0.28, 0.16 }, detalhe = { 0.66, 0.66, 0.70 }, olho = { 0.95, 0.25, 0.15 }, arma = "adagas" })
+    S.boss_goblin       = criarHumanoide({ pele = { 0.34, 0.58, 0.22 }, roupa = { 0.58, 0.18, 0.18 }, coroa = true, detalhe = { 0.92, 0.78, 0.24 }, olho = { 1, 0.8, 0.1 }, arma = "machado" })
+    S.rato_lama         = criarFera({ corpo = { 0.42, 0.34, 0.28 }, barriga = { 0.30, 0.24, 0.18 }, olho = { 0.95, 0.22, 0.22 } })
+    S.morcego           = criarAlado({ 0.24, 0.20, 0.30 }, { 0.36, 0.28, 0.44 }, { 1.0, 0.30, 0.25 }, false)
+    S.harpia            = criarAlado({ 0.78, 0.62, 0.50 }, { 0.64, 0.46, 0.34 }, { 0.98, 0.80, 0.20 }, false)
+    S.diabretedechifres = criarHumanoide({ pele = { 0.80, 0.22, 0.22 }, roupa = { 0.28, 0.12, 0.18 }, chifres = { 0.92, 0.84, 0.66 }, olho = { 1, 0.86, 0.2 }, arma = "cajado", gema = { 1, 0.45, 0.1 } })
+    -- 4 NOVOS ATO I
+    S.kobold_saqueador  = criarHumanoide({ pele = { 0.68, 0.36, 0.20 }, roupa = { 0.32, 0.28, 0.24 }, chifres = { 0.85, 0.78, 0.62 }, olho = { 1, 0.85, 0.2 }, arma = "adagas" })
+    S.aranha_musgo      = criarAracnideo({ 0.24, 0.38, 0.22 }, { 0.40, 0.52, 0.26 }, { 0.98, 0.25, 0.20 })
+    S.besouro_couraca   = criarFera({ corpo = { 0.22, 0.32, 0.48 }, barriga = { 0.14, 0.20, 0.32 }, espinhos = { 0.86, 0.74, 0.32 }, olho = { 1, 0.65, 0.15 } })
+    S.bandido_ruinas    = criarHumanoide({ pele = { 0.86, 0.70, 0.56 }, capuz = true, roupa = { 0.38, 0.22, 0.16 }, detalhe = { 0.72, 0.72, 0.76 }, arma = "espada" })
+
+    -- 5. MONSTROS — ATO II (Esgotos de Lodo — tons sujos e sombrios)
+    S.zumbi             = criarHumanoide({ pele = { 0.44, 0.52, 0.38 }, roupa = { 0.26, 0.24, 0.20 }, detalhe = { 0.34, 0.22, 0.18 }, olho = { 0.85, 0.85, 0.30 } })
+    S.sapo_lodo         = criarGosma({ 0.32, 0.40, 0.22 }, { 0.95, 0.72, 0.18 }, { 0.48, 0.54, 0.30 }, false)
+    S.sahagin           = criarHumanoide({ pele = { 0.22, 0.46, 0.44 }, roupa = { 0.26, 0.32, 0.24 }, chifres = { 0.32, 0.62, 0.54 }, olho = { 1, 0.8, 0.2 }, arma = "machado" })
+    S.boss_bolor        = criarGosma({ 0.36, 0.38, 0.24 }, { 0.95, 0.35, 0.20 }, { 0.56, 0.54, 0.34 }, true)
+    S.boss_banha        = criarHumanoide({ pele = { 0.64, 0.58, 0.42 }, roupa = { 0.28, 0.26, 0.18 }, coroa = true, detalhe = { 0.52, 0.48, 0.26 }, olho = { 0.95, 0.25, 0.18 }, arma = "martelo" })
+    -- 4 NOVOS ATO II
+    S.sanguessuga_gigante = criarGosma({ 0.36, 0.14, 0.20 }, { 0.95, 0.75, 0.30 }, { 0.55, 0.24, 0.30 }, false)
+    S.verme_esgoto        = criarFera({ corpo = { 0.44, 0.34, 0.26 }, barriga = { 0.32, 0.24, 0.18 }, espinhos = { 0.68, 0.62, 0.44 }, olho = { 0.90, 0.85, 0.40 } })
+    S.cogumelo_toxico     = criarHumanoide({ pele = { 0.76, 0.72, 0.58 }, chapeuMago = true, roupa = { 0.46, 0.24, 0.38 }, detalhe = { 0.78, 0.74, 0.42 }, olho = { 0.20, 0.12, 0.18 } })
+    S.crocodilo_lodo      = criarFera({ corpo = { 0.26, 0.34, 0.20 }, barriga = { 0.42, 0.40, 0.28 }, espinhos = { 0.18, 0.24, 0.14 }, olho = { 0.98, 0.78, 0.16 } })
+
+    -- 6. MONSTROS — ATO III (Forja de Lava)
+    S.elemental_lava   = criarGosma({ 0.86, 0.28, 0.10 }, { 1.0, 0.92, 0.32 }, { 1.0, 0.62, 0.16 }, false)
+    S.golem_ferro      = criarMecanico({ 0.46, 0.44, 0.48 }, { 0.98, 0.48, 0.14 }, "behemoth")
+    S.armadura_viva    = criarHumanoide({ pele = { 0.18, 0.12, 0.14 }, elmo = { 0.66, 0.68, 0.74 }, roupa = { 0.50, 0.52, 0.58 }, detalhe = { 0.96, 0.42, 0.14 }, olho = { 1, 0.5, 0.1 }, arma = "espada" })
+    S.boss_quimera     = criarFera({ corpo = { 0.72, 0.22, 0.14 }, barriga = { 0.46, 0.16, 0.12 }, asas = { 0.88, 0.44, 0.14 }, espinhos = { 1, 0.84, 0.25 }, caudaAlta = true })
+    S.boss_wyvern      = criarAlado({ 0.78, 0.20, 0.14 }, { 0.96, 0.46, 0.14 }, { 1, 0.92, 0.30 }, true)
+    -- 3 NOVOS ATO III
+    S.salamandra_ignea = criarFera({ corpo = { 0.88, 0.34, 0.12 }, barriga = { 0.98, 0.76, 0.24 }, espinhos = { 1, 0.88, 0.34 }, olho = { 1, 0.95, 0.5 } })
+    S.cao_infernal     = criarFera({ corpo = { 0.26, 0.14, 0.14 }, barriga = { 0.76, 0.22, 0.12 }, espinhos = { 0.98, 0.44, 0.14 }, olho = { 1, 0.75, 0.15 }, caudaAlta = true })
+    S.diabo_cinzas     = criarHumanoide({ pele = { 0.38, 0.34, 0.36 }, roupa = { 0.58, 0.18, 0.12 }, chifres = { 0.98, 0.48, 0.14 }, olho = { 1, 0.68, 0.18 }, arma = "machado" })
+
+    -- 7. MONSTROS — ATO IV (Cripta Gélida)
+    S.esqueleto        = criarHumanoide({ pele = { 0.90, 0.90, 0.86 }, roupa = { 0.32, 0.36, 0.44 }, detalhe = { 0.76, 0.78, 0.82 }, olho = { 0.25, 0.80, 1.0 }, arma = "espada" })
+    S.fantasma         = criarHumanoide({ pele = { 0.74, 0.92, 0.98 }, capuz = true, mantoLongo = true, roupa = { 0.44, 0.72, 0.88 }, detalhe = { 0.82, 0.96, 1.0 }, olho = { 0.10, 0.20, 0.35 } })
+    S.mumia            = criarHumanoide({ pele = { 0.82, 0.78, 0.64 }, mantoLongo = true, roupa = { 0.76, 0.72, 0.58 }, detalhe = { 0.54, 0.48, 0.36 }, olho = { 0.35, 0.90, 0.85 } })
+    S.gargula          = criarAlado({ 0.48, 0.52, 0.60 }, { 0.36, 0.40, 0.48 }, { 0.40, 0.88, 1.0 }, false)
+    S.boss_manticora   = criarFera({ corpo = { 0.44, 0.66, 0.84 }, barriga = { 0.28, 0.44, 0.64 }, asas = { 0.66, 0.86, 0.98 }, espinhos = { 0.88, 0.96, 1.0 }, caudaAlta = true, olho = { 0.1, 0.9, 1 } })
+    S.boss_gigante     = criarHumanoide({ pele = { 0.56, 0.76, 0.92 }, roupa = { 0.24, 0.36, 0.54 }, coroa = true, barba = { 0.86, 0.94, 1.0 }, detalhe = { 0.76, 0.90, 1.0 }, arma = "martelo" })
+    -- 3 NOVOS ATO IV
+    S.vampiro_menor    = criarHumanoide({ pele = { 0.86, 0.82, 0.84 }, cabelo = { 0.12, 0.10, 0.14 }, roupa = { 0.18, 0.14, 0.22 }, capa = { 0.66, 0.12, 0.18 }, detalhe = { 0.86, 0.74, 0.30 }, olho = { 0.98, 0.18, 0.22 } })
+    S.banshee_gelida   = criarHumanoide({ pele = { 0.80, 0.92, 0.98 }, cabelo = { 0.64, 0.86, 0.98 }, mantoLongo = true, roupa = { 0.30, 0.54, 0.76 }, detalhe = { 0.86, 0.96, 1.0 }, olho = { 0.20, 0.95, 1.0 } })
+    S.cavaleiro_morte  = criarHumanoide({ pele = { 0.20, 0.24, 0.30 }, elmo = { 0.22, 0.26, 0.34 }, roupa = { 0.16, 0.18, 0.26 }, capa = { 0.26, 0.44, 0.68 }, detalhe = { 0.42, 0.86, 0.98 }, olho = { 0.35, 0.92, 1.0 }, arma = "espada" })
+
+    -- 8. MONSTROS — ATO V (Setor High-Tech)
+    S.robo_neon        = criarMecanico({ 0.32, 0.38, 0.46 }, { 0.20, 0.92, 0.96 }, "drone")
+    S.ciborgue         = criarHumanoide({ pele = { 0.74, 0.72, 0.74 }, elmo = { 0.36, 0.42, 0.50 }, roupa = { 0.24, 0.30, 0.38 }, detalhe = { 0.20, 0.90, 0.95 }, olho = { 1, 0.2, 0.25 }, arma = "espada" })
+    S.torreta          = criarMecanico({ 0.38, 0.42, 0.48 }, { 0.98, 0.30, 0.24 }, "torreta")
+    S.boss_behemoth    = criarMecanico({ 0.42, 0.46, 0.56 }, { 0.25, 0.95, 1.00 }, "behemoth")
+    S.benzac           = criarHumanoide({ pele = { 0.90, 0.74, 0.60 }, cabelo = { 0.86, 0.86, 0.90 }, mantoLongo = true, roupa = { 0.88, 0.90, 0.94 }, detalhe = { 0.25, 0.84, 0.92 }, arma = "luvas" })
+    -- 3 NOVOS ATO V
+    S.sentinela_laser  = criarMecanico({ 0.28, 0.32, 0.40 }, { 1.00, 0.22, 0.36 }, "drone")
+    S.mutante_quimico  = criarHumanoide({ pele = { 0.48, 0.62, 0.34 }, roupa = { 0.30, 0.26, 0.38 }, detalhe = { 0.76, 0.42, 0.92 }, olho = { 1, 0.9, 0.2 }, arma = "martelo" })
+    S.drone_medico     = criarMecanico({ 0.84, 0.88, 0.92 }, { 0.22, 0.90, 0.46 }, "drone")
+
+    -- 9. MONSTROS — ATO VI (Núcleo do Abismo)
+    S.abismal           = criarHumanoide({ pele = { 0.26, 0.14, 0.36 }, elmo = { 0.36, 0.18, 0.52 }, roupa = { 0.18, 0.10, 0.28 }, detalhe = { 0.80, 0.32, 0.96 }, olho = { 1, 0.35, 0.95 }, arma = "machado" })
+    S.devorador         = criarAbissal({ 0.44, 0.14, 0.56 }, { 0.98, 0.22, 0.36 }, true)
+    S.boss_hidra        = criarAlado({ 0.48, 0.16, 0.62 }, { 0.72, 0.24, 0.84 }, { 1, 0.82, 0.24 }, true)
+    S.boss_final_benzac = criarHumanoide({ pele = { 0.86, 0.72, 0.64 }, coroa = true, capa = { 0.52, 0.12, 0.68 }, roupa = { 0.22, 0.10, 0.30 }, detalhe = { 0.98, 0.82, 0.28 }, olho = { 1, 0.22, 0.45 }, arma = "luvas" })
+    -- 3 NOVOS ATO VI
+    S.olho_vazio        = criarAbissal({ 0.22, 0.12, 0.34 }, { 0.32, 0.92, 1.00 }, true)
+    S.arauto_caos       = criarHumanoide({ pele = { 0.34, 0.16, 0.44 }, chapeuMago = true, mantoLongo = true, roupa = { 0.38, 0.12, 0.48 }, detalhe = { 0.98, 0.42, 0.18 }, olho = { 1, 0.78, 0.2 }, arma = "cajado", gema = { 1, 0.22, 0.62 } })
+    S.titan_sombrio     = criarMecanico({ 0.20, 0.14, 0.28 }, { 0.86, 0.26, 0.96 }, "behemoth")
+
+    -- Sobrescreve qualquer sprite caso exista PNG customizado 24x24 em assets/<nome>.png
+    for nome, _ in pairs(S) do
+        local png = "assets/" .. nome .. ".png"
+        if love.filesystem.getInfo(png) then
+            local img = love.graphics.newImage(png)
+            img:setFilter("nearest", "nearest")
+            S[nome] = img
+        end
+    end
+
+    Sprites.imagens = S
+    return S
 end
 
 return Sprites
-

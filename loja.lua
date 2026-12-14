@@ -1,15 +1,15 @@
 -- =========================================================================
--- LOJA.LUA — Interface e Sistema de Compras com NPCs
+-- LOJA.LUA — Sistema de Compras e Vendas (1/3 do Valor) com NPCs
 -- =========================================================================
 local Itens      = require("itens")
 local Inventario = require("inventario")
-local NpcsLoja = require("npcs_loja")
 
 local Loja = {}
 
 local npcAtual    = nil
 local heroiRef    = nil
 local ativa       = false
+local abaAtual    = "comprar"
 local mensagemLog = nil
 local timerMsg    = 0
 
@@ -17,7 +17,9 @@ function Loja.abrir(npc, heroi)
     npcAtual    = npc
     heroiRef    = heroi
     ativa       = true
+    abaAtual    = "comprar"
     mensagemLog = nil
+    timerMsg    = 0
 end
 
 function Loja.fechar()
@@ -29,12 +31,42 @@ function Loja.estaAtiva()
     return ativa
 end
 
+function Loja.valorVenda(item)
+    if not item then return 1 end
+    local base = item.preco
+    if not base and item.id then
+        local ref = Itens.obter(item.id)
+        base = ref and ref.preco
+    end
+    base = base or 12
+    return math.max(1, math.floor(base / 3))
+end
+
+local function obterListaVenda(heroi)
+    local lista = {}
+    if not heroi then return lista end
+    if heroi.arma and heroi.arma.id and heroi.arma.id ~= "punhos" then
+        table.insert(lista, { origem = "equip", slotEquip = "arma", item = heroi.arma })
+    end
+    if heroi.armadura and heroi.armadura.id and heroi.armadura.id ~= "trapos" then
+        table.insert(lista, { origem = "equip", slotEquip = "armadura", item = heroi.armadura })
+    end
+    if heroi.anel and heroi.anel.id then
+        table.insert(lista, { origem = "equip", slotEquip = "anel", item = heroi.anel })
+    end
+    for idx, it in ipairs(heroi.inventario or {}) do
+        table.insert(lista, { origem = "inv", slotIdx = idx, item = it })
+    end
+    return lista
+end
+
 function Loja.comprarItem(idx, adicionarLog)
     if not ativa or not npcAtual or not npcAtual.itens then return end
     local itemInfo = npcAtual.itens[idx]
     if not itemInfo then return end
 
-    local preco = itemInfo.preco or 10
+    local itemObj = Itens.obter(itemInfo.id)
+    local preco = itemInfo.preco or (itemObj and itemObj.preco) or 10
     local ouroAtual = heroiRef.ouro or 0
 
     if ouroAtual < preco then
@@ -44,9 +76,7 @@ function Loja.comprarItem(idx, adicionarLog)
         return
     end
 
-    local itemObj = Itens.obter(itemInfo.id)
     local pegou, motivo = Inventario.adicionar(heroiRef, itemObj, 1)
-
     if pegou then
         heroiRef.ouro = ouroAtual - preco
         mensagemLog = string.format("Comprou: %s (-%d Ouro)", itemObj.nome, preco)
@@ -59,6 +89,39 @@ function Loja.comprarItem(idx, adicionarLog)
     end
 end
 
+function Loja.venderEntrada(idx, adicionarLog)
+    if not ativa or not heroiRef then return end
+    local lista = obterListaVenda(heroiRef)
+    local entrada = lista[idx]
+    if not entrada or not entrada.item then return end
+
+    local ganho = Loja.valorVenda(entrada.item)
+    local nomeItem = entrada.item.nome or entrada.item.id or "Item"
+
+    if entrada.origem == "equip" then
+        if entrada.slotEquip == "arma" then
+            heroiRef.arma = { id = "punhos", nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 }
+        elseif entrada.slotEquip == "armadura" then
+            heroiRef.armadura = { id = "trapos", nome = "Trapos", tipo = "armadura", defesa = 0, bonus = 0 }
+        elseif entrada.slotEquip == "anel" then
+            heroiRef.anel = nil
+        end
+        if heroiRef.recalcularDerivados then heroiRef:recalcularDerivados(false) end
+        heroiRef.ouro = (heroiRef.ouro or 0) + ganho
+        mensagemLog = string.format("Vendeu %s (+%d Ouro)", nomeItem, ganho)
+        timerMsg = 2.5
+        if adicionarLog then adicionarLog(mensagemLog) end
+    else
+        local ok = Inventario.remover(heroiRef, entrada.slotIdx, 1)
+        if ok then
+            heroiRef.ouro = (heroiRef.ouro or 0) + ganho
+            mensagemLog = string.format("Vendeu %s (+%d Ouro)", nomeItem, ganho)
+            timerMsg = 2.5
+            if adicionarLog then adicionarLog(mensagemLog) end
+        end
+    end
+end
+
 function Loja.update(dt)
     if timerMsg > 0 then
         timerMsg = timerMsg - dt
@@ -68,124 +131,154 @@ end
 
 function Loja.keypressed(key, adicionarLog)
     if not ativa then return false end
-
     if key == "escape" or key == "e" or key == "space" then
         Loja.fechar()
         return true
     end
-
-    local keyMap = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4 }
-    local idx = keyMap[key]
-    if idx then
-        Loja.comprarItem(idx, adicionarLog)
+    if key == "tab" or key == "left" or key == "right" then
+        abaAtual = (abaAtual == "comprar") and "vender" or "comprar"
         return true
     end
-
+    local idx = tonumber(key)
+    if idx then
+        if abaAtual == "comprar" and npcAtual and npcAtual.itens and npcAtual.itens[idx] then
+            Loja.comprarItem(idx, adicionarLog)
+            return true
+        elseif abaAtual == "vender" then
+            Loja.venderEntrada(idx, adicionarLog)
+            return true
+        end
+    end
     return true
+end
+
+local function getDimensoes()
+    local w, h = love.graphics.getDimensions()
+    local qtdItensLoja = (npcAtual and npcAtual.itens) and #npcAtual.itens or 3
+    local qtdVenda = #obterListaVenda(heroiRef)
+    local qtd = math.max(qtdItensLoja, qtdVenda, 3)
+    local painelW = 640
+    local painelH = math.max(360, 210 + math.min(qtd, 9) * 44)
+    return (w - painelW) / 2, (h - painelH) / 2, painelW, painelH
 end
 
 function Loja.mousepressed(mx, my, button, adicionarLog)
     if not ativa or button ~= 1 then return false end
+    local px, py, painelW, painelH = getDimensoes()
 
-    local w, h = love.graphics.getDimensions()
-    local painelW, painelH = 540, 360
-    local px = (w - painelW) / 2
-    local py = (h - painelH) / 2
-
-    -- Botão Fechar [X] no topo
-    if mx >= px + painelW - 45 and mx <= px + painelW - 15 and my >= py + 12 and my <= py + 42 then
+    if mx >= px + painelW - 44 and mx <= px + painelW - 14 and my >= py + 12 and my <= py + 42 then
         Loja.fechar()
         return true
     end
 
-    -- Cliques nos botões de compra
-    local startY = py + 130
-    for i, it in ipairs(npcAtual.itens or {}) do
-        local btnY = startY + (i - 1) * 48
-        if mx >= px + painelW - 130 and mx <= px + painelW - 25 and my >= btnY and my <= btnY + 36 then
-            Loja.comprarItem(i, adicionarLog)
-            return true
-        end
+    local tabY = py + 84
+    if mx >= px + 20 and mx <= px + 150 and my >= tabY and my <= tabY + 28 then
+        abaAtual = "comprar"
+        return true
+    elseif mx >= px + 160 and mx <= px + 310 and my >= tabY and my <= tabY + 28 then
+        abaAtual = "vender"
+        return true
     end
 
+    local startY = py + 136
+    if abaAtual == "comprar" then
+        for i, _ in ipairs(npcAtual.itens or {}) do
+            local itemY = startY + (i - 1) * 44
+            if mx >= px + painelW - 134 and mx <= px + painelW - 24 and my >= itemY + 3 and my <= itemY + 37 then
+                Loja.comprarItem(i, adicionarLog)
+                return true
+            end
+        end
+    else
+        local lista = obterListaVenda(heroiRef)
+        for i = 1, math.min(#lista, 9) do
+            local itemY = startY + (i - 1) * 44
+            if mx >= px + painelW - 134 and mx <= px + painelW - 24 and my >= itemY + 3 and my <= itemY + 37 then
+                Loja.venderEntrada(i, adicionarLog)
+                return true
+            end
+        end
+    end
     return true
 end
 
 function Loja.draw()
     if not ativa or not npcAtual then return end
-
+    local UI = require("ui_wizardry")
+    local P = UI.PALETA
     local w, h = love.graphics.getDimensions()
-    local painelW, painelH = 540, 360
-    local px = (w - painelW) / 2
-    local py = (h - painelH) / 2
+    local px, py, painelW, painelH = getDimensoes()
 
-    -- Escurece fundo do jogo
-    love.graphics.setColor(0, 0, 0, 0.75)
+    love.graphics.setColor(0, 0, 0, 0.76)
     love.graphics.rectangle("fill", 0, 0, w, h)
 
-    -- Caixa Principal da Loja
-    love.graphics.setColor(0.08, 0.10, 0.14, 0.98)
-    love.graphics.rectangle("fill", px, py, painelW, painelH, 8, 8)
-    love.graphics.setColor(0.75, 0.65, 0.20, 1.0) -- Borda Dourada
-    love.graphics.rectangle("line", px, py, painelW, painelH, 8, 8)
+    UI.painel(px, py, painelW, painelH, P.painelEscuro, true)
 
-    -- Cabeçalho
-    love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.printf(npcAtual.nome .. " — " .. (npcAtual.titulo or "Mercador"), px + 20, py + 16, painelW - 70, "left")
+    UI.printSombra((npcAtual.nome or "Mercador") .. " — " .. (npcAtual.titulo or "Loja"), px + 20, py + 16, painelW - 76, "left", P.ouro)
 
-    -- Botão [X] Fechar
-    love.graphics.setColor(0.8, 0.2, 0.2, 1)
-    love.graphics.rectangle("fill", px + painelW - 42, py + 14, 28, 26, 4, 4)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf("X", px + painelW - 42, py + 18, 28, "center")
+    UI.botao(px + painelW - 42, py + 14, 28, 26, "X", P.btnVoltar)
 
-    -- Frase do NPC
-    love.graphics.setColor(0.75, 0.80, 0.85, 0.9)
-    love.graphics.printf('"' .. (npcAtual.fala or "O que vai levar?") .. '"', px + 20, py + 48, painelW - 40, "left")
+    UI.printSombra('"' .. (npcAtual.fala or "O que vai levar?") .. '"', px + 20, py + 44, painelW - 40, "left", P.cinza)
 
-    -- Divisória
-    love.graphics.setColor(0.25, 0.30, 0.35, 1)
-    love.graphics.line(px + 20, py + 86, px + painelW - 20, py + 86)
+    local tabY = py + 84
+    UI.botao(px + 20, tabY, 130, 28, "Comprar", abaAtual == "comprar" and P.btnJogar or P.btnNeutro)
+    UI.botao(px + 160, tabY, 150, 28, "Vender (1/3)", abaAtual == "vender" and P.btnOuro or P.btnNeutro)
 
-    -- Ouro do Jogador
-    love.graphics.setColor(1, 0.85, 0.2, 1)
-    love.graphics.printf("Seu Ouro: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 96, painelW - 40, "right")
+    UI.printSombra("Seu Ouro: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 90, painelW - 40, "right", P.ouro)
 
-    -- Lista de Itens à Venda
-    local startY = py + 130
-    for i, it in ipairs(npcAtual.itens or {}) do
-        local obj = Itens.obter(it.id)
-        local itemY = startY + (i - 1) * 48
+    love.graphics.setColor(0.45, 0.40, 0.32, 1)
+    love.graphics.line(px + 20, py + 124, px + painelW - 20, py + 124)
 
-        -- Caixa do item
-        love.graphics.setColor(0.12, 0.15, 0.20, 0.9)
-        love.graphics.rectangle("fill", px + 20, itemY, painelW - 40, 42, 5, 5)
+    local startY = py + 136
+    if abaAtual == "comprar" then
+        for i, it in ipairs(npcAtual.itens or {}) do
+            local obj = Itens.obter(it.id)
+            local preco = it.preco or (obj and obj.preco) or 10
+            local itemY = startY + (i - 1) * 44
 
-        -- Nome e Tipo
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.printf(string.format("[%d] %s", i, obj.nome), px + 30, itemY + 8, 300, "left")
+            love.graphics.setColor(0.10, 0.09, 0.12, 0.96)
+            love.graphics.rectangle("fill", px + 20, itemY, painelW - 40, 38)
+            love.graphics.setColor(0.32, 0.28, 0.24)
+            love.graphics.rectangle("line", px + 20, itemY, painelW - 40, 38)
 
-        local detalhe = (obj.bonus and ("+" .. obj.bonus .. (obj.defesa and " Arm" or " Dano"))) or (obj.cura and ("+" .. obj.cura .. " HP")) or ""
-        love.graphics.setColor(0.4, 0.8, 1, 1)
-        love.graphics.printf(detalhe, px + 30, itemY + 24, 250, "left")
+            UI.printSombra(string.format("[%d] %s", i, obj and obj.nome or it.id), px + 30, itemY + 4, nil, nil, P.pergaminho)
+            UI.printSombra(obj and Itens.descrever(obj) or "", px + 30, itemY + 21, nil, nil, P.ciano)
 
-        -- Botão Comprar
-        local podeComprar = (heroiRef.ouro or 0) >= it.preco
-        love.graphics.setColor(podeComprar and 0.2 or 0.15, podeComprar and 0.6 or 0.25, podeComprar and 0.25 or 0.15, 1)
-        love.graphics.rectangle("fill", px + painelW - 130, itemY + 4, 100, 34, 4, 4)
-
-        love.graphics.setColor(1, 1, 1, podeComprar and 1 or 0.4)
-        love.graphics.printf(it.preco .. " G", px + painelW - 130, itemY + 12, 100, "center")
-    end
-
-    -- Mensagem de Confirmação ou Erro
-    if mensagemLog then
-        love.graphics.setColor(1, 0.9, 0.3, 1)
-        love.graphics.printf(mensagemLog, px + 20, py + painelH - 35, painelW - 40, "center")
+            local podeComprar = (heroiRef.ouro or 0) >= preco
+            UI.botao(px + painelW - 134, itemY + 3, 104, 32, preco .. " G", podeComprar and P.btnJogar or P.btnVoltar, nil, not podeComprar)
+        end
     else
-        love.graphics.setColor(0.5, 0.5, 0.6, 1)
-        love.graphics.printf("[1-4] Comprar  |  [ESC/E] Sair da Loja", px + 20, py + painelH - 35, painelW - 40, "center")
+        local lista = obterListaVenda(heroiRef)
+        if #lista == 0 then
+            UI.printSombra("Você não possui itens para vender.", px + 20, startY + 24, painelW - 40, "center", P.cinza)
+        else
+            for i = 1, math.min(#lista, 9) do
+                local entrada = lista[i]
+                local item = entrada.item
+                local valor = Loja.valorVenda(item)
+                local itemY = startY + (i - 1) * 44
+                local tag = (entrada.origem == "equip") and " [Equipado]" or ((item.qtd and item.qtd > 1) and (" x" .. item.qtd) or "")
+
+                love.graphics.setColor(0.10, 0.09, 0.12, 0.96)
+                love.graphics.rectangle("fill", px + 20, itemY, painelW - 40, 38)
+                love.graphics.setColor(0.32, 0.28, 0.24)
+                love.graphics.rectangle("line", px + 20, itemY, painelW - 40, 38)
+
+                UI.printSombra(string.format("[%d] %s%s", i, item.nome or item.id, tag), px + 30, itemY + 4, nil, nil,
+                    entrada.origem == "equip" and P.ouro or P.pergaminho)
+                UI.printSombra(Itens.descrever(item), px + 30, itemY + 21, nil, nil, P.verdeOk)
+
+                UI.botao(px + painelW - 134, itemY + 3, 104, 32, "+" .. valor .. " G", P.btnOuro)
+            end
+        end
     end
+
+    if mensagemLog then
+        UI.printSombra(mensagemLog, px + 20, py + painelH - 30, painelW - 40, "center", P.ouro)
+    else
+        UI.printSombra("[TAB] Comprar/Vender  |  [1-9] ou Clique  |  [ESC / E] Sair", px + 20, py + painelH - 30, painelW - 40, "center", P.cinza)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 return Loja

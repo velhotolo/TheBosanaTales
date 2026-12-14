@@ -1,232 +1,125 @@
 -- =========================================================================
--- AJUDA.LUA — Manual Interativo e Tutorial do Sistema Bosano
+-- AJUDA.LUA — Manual Interativo do Aventureiro (The Bosana Tales 24x24)
 -- =========================================================================
 local Ajuda = {}
-
 local ativo = false
 local abaAtual = 1
 
 local ABAS = {
-    { id = 1, titulo = "1. Controles & Mapa" },
+    { id = 1, titulo = "1. Vila & Controles" },
     { id = 2, titulo = "2. Combate & Dados" },
     { id = 3, titulo = "3. Feats & Magia" },
-    { id = 4, titulo = "4. Itens & Lojas" }
+    { id = 4, titulo = "4. Itens, Anéis & Buffs" },
 }
 
-function Ajuda.toggle()
-    ativo = not ativo
-end
-
-function Ajuda.abrir()
-    ativo = true
-end
-
-function Ajuda.fechar()
-    ativo = false
-end
-
-function Ajuda.estaAtivo()
-    return ativo
-end
+function Ajuda.toggle() ativo = not ativo end
+function Ajuda.abrir() ativo = true end
+function Ajuda.fechar() ativo = false end
+function Ajuda.estaAtivo() return ativo end
 
 function Ajuda.keypressed(key)
     if not ativo then return false end
-
-    if key == "escape" or key == "f1" or key == "h" then
-        ativo = false
-        return true
-    elseif key == "tab" or key == "right" then
-        abaAtual = (abaAtual % #ABAS) + 1
-        return true
-    elseif key == "left" then
-        abaAtual = abaAtual - 1
-        if abaAtual < 1 then abaAtual = #ABAS end
-        return true
-    elseif key == "1" then abaAtual = 1; return true
-    elseif key == "2" then abaAtual = 2; return true
-    elseif key == "3" then abaAtual = 3; return true
-    elseif key == "4" then abaAtual = 4; return true
-    end
-
+    if key == "escape" or key == "f1" or key == "h" then ativo = false; return true
+    elseif key == "tab" or key == "right" then abaAtual = (abaAtual % #ABAS) + 1; return true
+    elseif key == "left" then abaAtual = ((abaAtual - 2) % #ABAS) + 1; return true
+    elseif tonumber(key) and ABAS[tonumber(key)] then abaAtual = tonumber(key); return true end
     return true
 end
 
 function Ajuda.mousepressed(mx, my, button)
     if not ativo or button ~= 1 then return false end
-
     local w, h = love.graphics.getDimensions()
-    local pw, ph = 680, 480
-    local px = (w - pw) / 2
-    local py = (h - ph) / 2
-
-    -- Botão Fechar [X]
+    local pw, ph = 700, 470
+    local px, py = (w - pw) / 2, (h - ph) / 2
     if mx >= px + pw - 42 and mx <= px + pw - 12 and my >= py + 12 and my <= py + 40 then
-        ativo = false
-        return true
+        ativo = false; return true
     end
-
-    -- Abas superiores
     local tabW = (pw - 40) / #ABAS
     for i = 1, #ABAS do
         local tx = px + 20 + (i - 1) * tabW
-        if mx >= tx and mx <= tx + tabW - 4 and my >= py + 55 and my <= py + 85 then
-            abaAtual = i
-            return true
+        if mx >= tx and mx <= tx + tabW - 4 and my >= py + 54 and my <= py + 84 then
+            abaAtual = i; return true
         end
     end
-
     return true
 end
 
 function Ajuda.draw()
     if not ativo then return end
-
+    local UI = require("ui_wizardry")
+    local P = UI.PALETA
     local w, h = love.graphics.getDimensions()
-    local pw, ph = 680, 480
-    local px = (w - pw) / 2
-    local py = (h - ph) / 2
+    local pw, ph = 700, 470
+    local px, py = (w - pw) / 2, (h - ph) / 2
 
-    -- Cortina de fundo
     love.graphics.setColor(0, 0, 0, 0.78)
     love.graphics.rectangle("fill", 0, 0, w, h)
+    UI.painel(px, py, pw, ph, P.painelEscuro, true)
 
-    -- Janela Principal
-    love.graphics.setColor(0.08, 0.10, 0.14, 0.98)
-    love.graphics.rectangle("fill", px, py, pw, ph, 8, 8)
-    love.graphics.setColor(0.35, 0.65, 0.85, 1.0)
-    love.graphics.rectangle("line", px, py, pw, ph, 8, 8)
+    UI.printSombra("MANUAL DO AVENTUREIRO — THE BOSANA TALES", px + 20, py + 16, nil, nil, P.ouro)
+    UI.botao(px + pw - 40, py + 14, 28, 26, "X", P.btnVoltar)
 
-    -- Cabeçalho
-    love.graphics.setColor(1, 0.85, 0.25, 1)
-    love.graphics.printf("MANUAL DO AVENTUREIRO — SISTEMA BOSANO", px + 20, py + 16, pw - 70, "left")
-
-    -- Botão [X] Fechar
-    love.graphics.setColor(0.85, 0.20, 0.20, 1)
-    love.graphics.rectangle("fill", px + pw - 40, py + 14, 28, 26, 4, 4)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.printf("X", px + pw - 40, py + 18, 28, "center")
-
-    -- Botões das Abas
     local tabW = (pw - 40) / #ABAS
     for i, aba in ipairs(ABAS) do
         local tx = px + 20 + (i - 1) * tabW
-        local selecionada = (abaAtual == i)
-
-        if selecionada then
-            love.graphics.setColor(0.20, 0.45, 0.75, 1)
-        else
-            love.graphics.setColor(0.12, 0.15, 0.20, 0.9)
-        end
-        love.graphics.rectangle("fill", tx, py + 55, tabW - 4, 30, 4, 4)
-
-        love.graphics.setColor(selecionada and 1 or 0.6, selecionada and 1 or 0.6, selecionada and 1 or 0.6, 1)
-        love.graphics.printf(aba.titulo, tx, py + 62, tabW - 4, "center")
+        local sel = (abaAtual == i)
+        UI.botao(tx, py + 54, tabW - 4, 30, aba.titulo, sel and P.btnCriar or P.btnNeutro)
     end
 
-    -- Caixa de Conteúdo da Aba
-    local cx = px + 20
-    local cy = py + 95
-    local cw = pw - 40
-    local ch = ph - 145
+    local cx, cy, cw, ch = px + 20, py + 94, pw - 40, ph - 140
+    UI.painel(cx, cy, cw, ch, { 0.08, 0.07, 0.10, 0.96 }, false)
 
-    love.graphics.setColor(0.05, 0.06, 0.09, 0.95)
-    love.graphics.rectangle("fill", cx, cy, cw, ch, 6, 6)
-    love.graphics.setColor(0.20, 0.25, 0.32, 1)
-    love.graphics.rectangle("line", cx, cy, cw, ch, 6, 6)
-
-    love.graphics.setColor(0.9, 0.95, 1.0, 1)
-
-    -- CONTEÚDO DAS ABAS
-    if abaAtual == 1 then
-        local t = {
-            "MOVIMENTAÇÃO E EXPLORAÇÃO",
-            "• [W, A, S, D] ou Setas: Movimenta o herói pelas coordenadas do losango isométrico.",
-            "• [Clique do Mouse]: Também movimenta se clicar na casa vizinha ao personagem.",
-            "• [ESPAÇO] ou [E]: Interage com Mercadores/NPCs adjacentes e abre Baús de tesouro.",
-            "• [ESCADA v]: Pise na escada do mapa para avançar ao andar seguinte (do 1 ao 36).",
+    local conteudos = {
+        [1] = {
+            "VILA DE PEASANTBULIL (ANDAR 0)",
+            "• Você começa na vila! Fale com o Velhinho de Preto perto da fonte central.",
+            "• Visite as 3 lojas: Armas (noroeste), Armaduras & Anéis (nordeste) e Poções (sudoeste).",
+            "• Interaja com a Fonte [E / ESPAÇO] para restaurar 100% de HP, Mana e Feats grátis.",
+            "• Siga pela estrada a sudeste para entrar nas Ruínas de Peasantbulil.",
             "",
-            "GERENCIAMENTO E ATALHOS",
-            "• [I] ou [MOCHILA]: Abre/fecha o inventário expandido na lateral direita.",
-            "• [1 a 12]: Atalho rápido no teclado para consumir poções ou equipar armas da barra.",
-            "• [F5]: Salva a aventura imediatamente no disco rígido.",
-            "• [F9]: Carrega o último save gravado.",
-            "• [F1] ou [H]: Abre e fecha este manual a qualquer momento."
+            "CONTROLES PRINCIPAIS",
+            "• [WASD / Setas] ou Clique vizinho: Movimenta no mapa isométrico.",
+            "• [E / ESPAÇO / ENTER]: Falar com NPCs, abrir Lojas, beber da Fonte e pegar itens.",
+            "• [I]: Abre/fecha a Mochila (14 slots)  |  [C]: Abre Corpo, Equipamentos & Atributos.",
+            "• Arraste itens da mochila ou do corpo para fora da janela para jogar no chão.",
+            "• [F5] Salvar  |  [F9] Carregar  |  [F1 / H] Ajuda"
+        },
+        [2] = {
+            "SISTEMA DE DADOS (D6)",
+            "• Ataque: 1d6 + PODANZA + Bônus da Arma (+ Buffs de Podanza/Fúria).",
+            "• Defesa: 1d6 + ARMANZA + Defesa da Armadura (+ Escudos/Absorção).",
+            "• Dano mínimo de acerto: 1 (reduzido por Resistência e Escudos).",
+            "",
+            "TETO DE DADOS & CHEFES",
+            "• Heróis e monstros comuns têm teto de 3d6 por rolagem.",
+            "• Chefes NÃO têm teto de 3d6 e não permitem fuga!",
+            "• Inimigos derrotados concedem XP, Ouro e chances de Espólio (armas, anéis, poções)."
+        },
+        [3] = {
+            "FEATS & MAGIAS",
+            "• Em batalha, [2] Feat gasta 1 ponto de Feat para somar +1d6 ao ataque.",
+            "• Seus Feats são totalmente recuperados na Fonte da Vila ou ao descer escadas.",
+            "• Magos (ou heróis com a vantagem Mago) desbloqueiam 16 magias do Nv. 1 ao 20.",
+            "• Magias de área (Nuvem, Tentacolayn, Blizzardayn, Meteorayn) atingem TODO o bando!",
+            "• Use [4] Poções & Buffs durante a batalha para se curar ou ativar bônus temporários."
+        },
+        [4] = {
+            "ARMAS, ARMADURAS, ANÉIS, POÇÕES & BUFFS",
+            "• Equipamentos: você possui 3 slots ativos — Arma, Armadura e Anel!",
+            "• Anéis dão bônus passivos permanentes enquanto equipados (+POD, +HAZ, +ARM, +HP, +Regen).",
+            "• Poções de Buff (Podanza, Armanza, Fúria, Pedra de Amolar, Óleo de Regeneração)",
+            "  duram vários turnos em combate e são exibidas abaixo do seu herói na arena.",
+            "• Você pode vender itens da mochila ou equipados por 1/3 do valor nos mercadores."
         }
-        for idx, linha in ipairs(t) do
-            if idx == 1 or idx == 7 then love.graphics.setColor(1, 0.85, 0.3, 1)
-            else love.graphics.setColor(0.85, 0.90, 0.95, 1) end
-            love.graphics.printf(linha, cx + 16, cy + 14 + (idx - 1) * 20, cw - 32, "left")
-        end
+    }
 
-    elseif abaAtual == 2 then
-        local t = {
-            "MECÂNICA DE ROLAGEM DE DADOS",
-            "• Ataque Físico: Rola 1d6 (base) + PODANZA (POD) do herói + Bônus da Arma equipada.",
-            "• Defesa: Rola 1d6 (base) + ARMANZA (ARM) do defensor + Bônus da Armadura.",
-            "• Resolução de Dano: Dano = Total do Ataque - Total da Defesa (mínimo 0).",
-            "",
-            "LIMITES DE DADOS E CHEFES",
-            "• Teto Mortal (Máximo 3d6): Jogadores e monstros comuns nunca ultrapassam 3 dados",
-            "  na rolagem, somando itens, armas e habilidades.",
-            "• Chefes Ilimitados: Chefes (andares 3, 6, 9... e 36) NÃO possuem teto de dados!",
-            "  Eles podem rolar 4d6, 5d6 ou mais dependendo da sua fúria.",
-            "",
-            "FUGA DE COMBATE",
-            "• Opção [4] Fugir depende do atributo HAZANZA (HAZ).",
-            "• Criaturas Chefe NUNCA permitem fuga da batalha!"
-        }
-        for idx, linha in ipairs(t) do
-            if idx == 1 or idx == 5 or idx == 11 then love.graphics.setColor(1, 0.85, 0.3, 1)
-            else love.graphics.setColor(0.85, 0.90, 0.95, 1) end
-            love.graphics.printf(linha, cx + 16, cy + 14 + (idx - 1) * 20, cw - 32, "left")
-        end
-
-    elseif abaAtual == 3 then
-        local t = {
-            "O QUE SÃO FEATS (PROEZAS HEROICAS)?",
-            "• Cada herói possui pontos de Feat por andar (ex: 2/2, 4/4).",
-            "• Na batalha, selecione [2] Atacar com Feat para queimar 1 ponto e somar +1d6 no ataque!",
-            "• O bônus respeita o teto de 3d6 para mortais. Use contra inimigos de alta armadura.",
-            "• Todos os pontos de Feat são TOTALMENTE recuperados ao descer para o próximo andar.",
-            "",
-            "RESTRIÇÃO DE CLASSES E MAGIA",
-            "• Conjuradores (Magos): Têm afinidade arcana e gastam Mana (MP) no menu [3] Magias.",
-            "• Bárbaros e Guerreiros: Classes marciais puras NÃO conjuram feitiços.",
-            "• Se um bárbaro tentar acessar magia, a opção estará bloqueada com a mensagem:",
-            "  'Sem Magia — confie no seu aço!'. Sua força reside no machado, armadura e nos Feats."
-        }
-        for idx, linha in ipairs(t) do
-            if idx == 1 or idx == 6 then love.graphics.setColor(1, 0.85, 0.3, 1)
-            else love.graphics.setColor(0.85, 0.90, 0.95, 1) end
-            love.graphics.printf(linha, cx + 16, cy + 14 + (idx - 1) * 20, cw - 32, "left")
-        end
-
-    elseif abaAtual == 4 then
-        local t = {
-            "MERCADORES E PROGRESSÃO (17 LOJAS)",
-            "• Há 17 Mercadores temáticos espalhados do Piso 1 ao 35 (Ruínas, Esgoto, Lava, Cripta...).",
-            "• Aproxime-se e pressione [ESPAÇO] ou [E] para abrir a loja e comprar com Ouro.",
-            "• O poder do equipamento sobe por Ato: Madeira/Pedra (+1), Bronze/Ferro (+2), Aço/Prata (+3)",
-            "  e Titânio/Adamante (+4).",
-            "",
-            "EQUIPAMENTOS BOSANOS LENDÁRIOS",
-            "• O teto padrão é +4, mas as raríssimas Armas Bosanas concedem impressionantes +6 de dano!",
-            "",
-            "POÇÕES ESPECIAIS DO SISTEMA",
-            "• Poção de Podanza: Ferve o sangue do guerreiro, concedendo +5 POD por 3 turnos.",
-            "• Poção de Armanza: Cria uma película de pedra mágica que absorve 5 de dano por 3 turnos.",
-            "• DaliBosilBosana: Poção suprema que regenera 100% da vida máxima do personagem."
-        }
-        for idx, linha in ipairs(t) do
-            if idx == 1 or idx == 7 or idx == 9 then love.graphics.setColor(1, 0.85, 0.3, 1)
-            else love.graphics.setColor(0.85, 0.90, 0.95, 1) end
-            love.graphics.printf(linha, cx + 16, cy + 14 + (idx - 1) * 20, cw - 32, "left")
-        end
+    for idx, linha in ipairs(conteudos[abaAtual]) do
+        local ehTitulo = (linha == linha:upper() and #linha > 3)
+        UI.printSombra(linha, cx + 16, cy + 14 + (idx - 1) * 21, cw - 32, "left", ehTitulo and P.ouro or P.pergaminho)
     end
 
-    -- Rodapé explicativo
-    love.graphics.setColor(0.6, 0.65, 0.7, 1)
-    love.graphics.printf("[TAB / 1-4] Alternar Abas   |   [F1 / H / ESC] Fechar Manual", px + 20, py + ph - 35, pw - 40, "center")
+    UI.printSombra("[TAB / 1-4] Alternar Abas   |   [F1 / H / ESC] Fechar", px + 20, py + ph - 32, pw - 40, "center", P.cinza)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 return Ajuda

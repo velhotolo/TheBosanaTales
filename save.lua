@@ -1,3 +1,6 @@
+-- =========================================================================
+-- SAVE.LUA — Persistência Blindada (Sandbox setfenv, sem funções no disco)
+-- =========================================================================
 local Save = {}
 local ARQUIVO = "savegame.lua"
 local compilar = loadstring or load
@@ -11,10 +14,12 @@ local function serializar(val)
     elseif t == "table" then
         local partes = {}
         for k, v in pairs(val) do
-            local chave = type(k) == "number"
-                and ("[" .. k .. "]")
-                or  ("[" .. string.format("%q", tostring(k)) .. "]")
-            table.insert(partes, chave .. "=" .. serializar(v))
+            if type(v) ~= "function" and type(v) ~= "userdata" then
+                local chave = type(k) == "number"
+                    and ("[" .. k .. "]")
+                    or  ("[" .. string.format("%q", tostring(k)) .. "]")
+                table.insert(partes, chave .. "=" .. serializar(v))
+            end
         end
         return "{" .. table.concat(partes, ",") .. "}"
     end
@@ -26,45 +31,56 @@ function Save.existe()
 end
 
 function Save.salvar(heroi, andarAtual)
+    if not heroi then return false, "Nenhum herói ativo." end
     local dados = {
-        andarAtual     = andarAtual,
-        currentFloor   = andarAtual, -- Salva as duas chaves para não ter erro de leitura
-        x              = heroi.x,
-        y              = heroi.y,
-        nome           = heroi.nome,
-        podanza        = heroi.podanza,
-        hazanza        = heroi.hazanza,
-        armanza        = heroi.armanza,
-        vantagens      = heroi.vantagens,
-        desvantagens   = heroi.desvantagens,
-        nivel          = heroi.nivel,
-        xp             = heroi.xp,
-        xpProximo      = heroi.xpProximo,
-        pontosAtributo = heroi.pontosAtributo,
-        hp             = heroi.hp,
-        maxHp          = heroi.maxHp,
-        mana           = heroi.mana,
-        maxMana        = heroi.maxMana,
-        feats          = heroi.feats,
-        maxFeats       = heroi.maxFeats,
-        ouro           = heroi.ouro,
-        turnosArmadura = heroi.turnosArmadura,
-        turnosRegen    = heroi.turnosRegen,
-        arma           = heroi.arma,
-        armadura       = heroi.armadura,
-        inventario     = heroi.inventario,
+        versao           = 2,
+        andarAtual       = andarAtual or 0,
+        x                = heroi.x,
+        y                = heroi.y,
+        nome             = heroi.nome,
+        sprite           = heroi.sprite,
+        classe           = heroi.classe,
+        podeMagia        = heroi.podeMagia,
+        podanza          = heroi.podanza,
+        hazanza          = heroi.hazanza,
+        armanza          = heroi.armanza,
+        vantagens        = heroi.vantagens,
+        desvantagens     = heroi.desvantagens,
+        nivel            = heroi.nivel,
+        xp               = heroi.xp,
+        xpProximo        = heroi.xpProximo,
+        pontosAtributo   = heroi.pontosAtributo,
+        hp               = heroi.hp,
+        maxHp            = heroi.maxHp,
+        mana             = heroi.mana,
+        maxMana          = heroi.maxMana,
+        feats            = heroi.feats,
+        maxFeats         = heroi.maxFeats,
+        ouro             = heroi.ouro,
+        buffPodanza      = heroi.buffPodanza,
+        turnosPodanza    = heroi.turnosPodanza,
+        turnosArmadura   = heroi.turnosArmadura,
+        absorcaoArmadura = heroi.absorcaoArmadura,
+        buffRegen        = heroi.buffRegen,
+        turnosRegen      = heroi.turnosRegen,
+        arma             = heroi.arma,
+        armadura         = heroi.armadura,
+        anel             = heroi.anel,
+        inventario       = heroi.inventario,
+        flags            = heroi.flags,
     }
-    local conteudo = "return " .. serializar(dados)
-    return love.filesystem.write(ARQUIVO, conteudo)
+    return love.filesystem.write(ARQUIVO, "return " .. serializar(dados))
 end
 
 function Save.carregar()
     if not Save.existe() then return nil, "Nenhum save encontrado." end
     local conteudo, err = love.filesystem.read(ARQUIVO)
     if not conteudo then return nil, err end
+    if conteudo:byte(1) == 27 then return nil, "Save inválido (bytecode recusado)." end
 
     local chunk, errComp = compilar(conteudo)
     if not chunk then return nil, errComp end
+    if setfenv then setfenv(chunk, {}) end
 
     local ok, dados = pcall(chunk)
     if not ok or type(dados) ~= "table" then

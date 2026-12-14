@@ -1,13 +1,28 @@
 -- =========================================================================
--- INVENTARIO.LUA — Gestor de Mochila, Equipamentos e Atalhos (Sistema Bosano)
+-- INVENTARIO.LUA — Mochila (14 slots), Equipamentos (Arma/Armadura/Anel)
 -- =========================================================================
+local Itens = require("itens")
+
 local Inventario = {}
+Inventario.MAX_SLOTS = 14
 
-Inventario.MAX_SLOTS = 12
+function Inventario.layout(screenWidth)
+    local w = screenWidth or love.graphics.getWidth()
+    local invW = 292
+    local invX = w - invW - 15
+    local invY = 52
+    return {
+        invX = invX, invY = invY, invW = invW,
+        toggleH = 34,
+        openH = 330,
+        colW = 131,
+        slotH = 34,
+        gapX = 10,
+        gapY = 6,
+        startY = invY + 42
+    }
+end
 
--- -------------------------------------------------------------------------
--- CONSULTA E VALIDAÇÃO
--- -------------------------------------------------------------------------
 function Inventario.obterItem(heroi, slotIdx)
     if not heroi or not heroi.inventario then return nil end
     return heroi.inventario[slotIdx]
@@ -17,23 +32,16 @@ function Inventario.contar(heroi, itemId)
     if not heroi or not heroi.inventario or not itemId then return 0 end
     local total = 0
     for _, it in ipairs(heroi.inventario) do
-        if it.id == itemId then
-            total = total + (it.qtd or 1)
-        end
+        if it.id == itemId then total = total + (it.qtd or 1) end
     end
     return total
 end
 
--- -------------------------------------------------------------------------
--- ADIÇÃO E EMPILHAMENTO DE ITENS
--- -------------------------------------------------------------------------
 function Inventario.adicionar(heroi, item, qtd)
-    if not heroi then return false, "Herói inválido." end
-    if not item then return false, "Item inválido." end
+    if not heroi or not item then return false, "Item inválido." end
     heroi.inventario = heroi.inventario or {}
     qtd = math.max(1, qtd or item.qtd or 1)
 
-    -- 1. Tenta empilhar em slots existentes se o item for empilhável
     if item.empilhavel then
         local maxPilha = item.maxPilha or 12
         for _, it in ipairs(heroi.inventario) do
@@ -49,18 +57,19 @@ function Inventario.adicionar(heroi, item, qtd)
         end
     end
 
-    -- 2. Aloca sobras ou itens únicos em novos slots vazios
     while qtd > 0 do
         if #heroi.inventario >= Inventario.MAX_SLOTS then
-            return false, "Mochila cheia! Limite de 12 slots atingido."
+            return false, "Mochila cheia (14/14 slots)!"
         end
-
-        local novoItem = {}
-        for k, v in pairs(item) do novoItem[k] = v end
-
-        local maxPilha = item.maxPilha or 12
-        local qtdSlot = item.empilhavel and math.min(maxPilha, qtd) or 1
-
+        local novoItem = Itens.criar(item.id)
+        if not novoItem then
+            novoItem = {}
+            for k, v in pairs(item) do
+                if type(v) ~= "function" then novoItem[k] = v end
+            end
+        end
+        local maxPilha = novoItem.maxPilha or 12
+        local qtdSlot = novoItem.empilhavel and math.min(maxPilha, qtd) or 1
         novoItem.qtd = qtdSlot
         table.insert(heroi.inventario, novoItem)
         qtd = qtd - qtdSlot
@@ -69,107 +78,100 @@ function Inventario.adicionar(heroi, item, qtd)
     return true, string.format("+%s guardado na mochila.", item.nome or item.id)
 end
 
--- -------------------------------------------------------------------------
--- USO, CONSUMO E TROCA DE EQUIPAMENTOS (SWAP)
--- -------------------------------------------------------------------------
 function Inventario.usarSlot(heroi, slotIdx)
-    if not heroi or not heroi.inventario then
-        return false, "Herói inválido."
-    end
-
+    if not heroi or not heroi.inventario then return false, "Herói inválido." end
     local item = heroi.inventario[slotIdx]
-    if not item then
-        return false, "Slot vazio!"
-    end
+    if not item then return false, "Slot vazio!" end
 
-    -- 1. EQUIPAR ARMA (Troca direta com a arma equipada)
     if item.tipo == "arma" then
-        local armaAntiga = heroi.arma or { nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 }
+        local antiga = heroi.arma
         heroi.arma = item
-        heroi.inventario[slotIdx] = armaAntiga
-
-        if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        local bonusAtk = item.bonus or item.dano or 0
-        return true, string.format("Empunhou: %s (+%d Ataque)", item.nome, bonusAtk)
-
-    -- 2. EQUIPAR ARMADURA (Troca direta com a armadura equipada)
-    elseif item.tipo == "armadura" then
-        local armaduraAntiga = heroi.armadura or { nome = "Trapos Rasgados", tipo = "armadura", defesa = 0, bonus = 0 }
-        heroi.armadura = item
-        heroi.inventario[slotIdx] = armaduraAntiga
-
-        if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        local bonusDef = item.defesa or item.bonus or 0
-        return true, string.format("Vestiu: %s (+%d Defesa)", item.nome, bonusDef)
-
-    -- 3. CONSUMÍVEL OU POÇÃO
-    elseif item.tipo == "pocao" or item.tipo == "consumivel" then
-        if item.usar then
-            local sucesso, msg = item:usar(heroi)
-            if sucesso then
-                if item.qtd and item.qtd > 1 then
-                    item.qtd = item.qtd - 1
-                else
-                    table.remove(heroi.inventario, slotIdx)
-                end
-                return true, msg
-            else
-                return false, msg
-            end
+        if antiga and antiga.id and antiga.id ~= "punhos" then
+            heroi.inventario[slotIdx] = antiga
+        else
+            table.remove(heroi.inventario, slotIdx)
         end
+        if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
+        return true, string.format("Empunhou: %s (+%d Dano)", item.nome, item.bonus or item.dano or 0)
+
+    elseif item.tipo == "armadura" then
+        local antiga = heroi.armadura
+        heroi.armadura = item
+        if antiga and antiga.id and antiga.id ~= "trapos" then
+            heroi.inventario[slotIdx] = antiga
+        else
+            table.remove(heroi.inventario, slotIdx)
+        end
+        if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
+        return true, string.format("Vestiu: %s (+%d Defesa)", item.nome, item.defesa or item.bonus or 0)
+
+    elseif item.tipo == "anel" then
+        local antigo = heroi.anel
+        heroi.anel = item
+        if antigo and antigo.id then
+            heroi.inventario[slotIdx] = antigo
+        else
+            table.remove(heroi.inventario, slotIdx)
+        end
+        if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
+        return true, string.format("Equipou anel: %s (%s)", item.nome, Itens.descrever(item))
+
+    elseif item.tipo == "pocao" or item.tipo == "buff" or item.tipo == "consumivel" then
+        local ok, msg = Itens.aplicarConsumivel(item, heroi)
+        if ok then
+            if item.qtd and item.qtd > 1 then
+                item.qtd = item.qtd - 1
+            else
+                table.remove(heroi.inventario, slotIdx)
+            end
+            return true, msg
+        end
+        return false, msg
     end
 
-    return false, "Este item não pode ser utilizado diretamente."
+    return false, "Este item não pode ser usado diretamente."
 end
 
--- -------------------------------------------------------------------------
--- REMOÇÃO MANUAL DE ITENS
--- -------------------------------------------------------------------------
 function Inventario.remover(heroi, slotIdx, qtd)
     if not heroi or not heroi.inventario or not heroi.inventario[slotIdx] then
         return false, "Slot inválido."
     end
-
     local item = heroi.inventario[slotIdx]
     qtd = qtd or 1
-
+    local removido = {}
+    for k, v in pairs(item) do
+        if type(v) ~= "function" then removido[k] = v end
+    end
     if item.qtd and item.qtd > qtd then
         item.qtd = item.qtd - qtd
-        return true, string.format("Removido(s) %d de %s.", qtd, item.nome or item.id)
+        removido.qtd = qtd
     else
+        removido.qtd = item.qtd or 1
         table.remove(heroi.inventario, slotIdx)
-        return true, string.format("%s descartado.", item.nome or item.id)
     end
+    return true, (removido.nome or "Item") .. " removido.", removido
 end
 
--- -------------------------------------------------------------------------
--- MAPEAMENTO DE CLIQUES E TOQUES NA TELA
--- -------------------------------------------------------------------------
-function Inventario.obterSlotPorToque(mx, my, screenWidth, inventarioAberto)
-    local w = screenWidth or love.graphics.getWidth()
+function Inventario.estaDentroPainel(mx, my, screenWidth, inventarioAberto)
+    local L = Inventario.layout(screenWidth)
+    local hTotal = inventarioAberto and L.openH or L.toggleH
+    return mx >= L.invX and mx <= L.invX + L.invW and my >= L.invY and my <= L.invY + hTotal
+end
 
-    -- Botão Mochila no topo direito da tela (X: w - 120 a w - 20, Y: 52 a 82)
-    if mx >= w - 120 and mx <= w - 20 and my >= 52 and my <= 82 then
+function Inventario.obterSlotPorToque(mx, my, screenWidth, inventarioAberto)
+    local L = Inventario.layout(screenWidth)
+
+    if mx >= L.invX and mx <= L.invX + L.invW and my >= L.invY and my <= L.invY + L.toggleH then
         return "toggle"
     end
 
-    -- Se o inventário lateral estiver aberto na tela
     if inventarioAberto then
-        local painelX = w - 240
-        local startY  = 130
-        local colW    = 100
-        local rowH    = 38
-        local gap     = 6
-
-        -- Grade com 2 colunas x 6 linhas (12 slots)
         for i = 1, Inventario.MAX_SLOTS do
-            local col = (i - 1) % 2
-            local lin = math.floor((i - 1) / 2)
-
-            local sx = painelX + 16 + col * (colW + gap)
-            local sy = startY + lin * (rowH + gap)
-
-            if mx >= sx and mx <= sx + colW and my >= sy and my <= sy + rowH then
+            local col = (i <= 7) and 1 or 2
+            local row = (i <= 7) and i or (i - 7)
+            local sx = L.invX + 10 + (col - 1) * (L.colW + L.gapX)
+            local sy = L.startY + (row - 1) * (L.slotH + L.gapY)
+            if mx >= sx and mx <= sx + L.colW and my >= sy and my <= sy + L.slotH then
                 return i
             end
         end

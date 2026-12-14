@@ -1,169 +1,135 @@
--- hud.lua
+-- =========================================================================
+-- HUD.LUA — Painel de Status, Equipamentos, Mochila (14 slots) e Minimapa
+--           Estilizado no padrão clássico Wizardry (ui_wizardry.lua)
+-- =========================================================================
+local Inventario = require("inventario")
+local UI         = require("ui_wizardry")
+local P          = UI.PALETA
+
 local HUD = {}
 
-local function drawBar(x, y, width, current, maxVal, color)
-    love.graphics.setColor(0.15, 0.15, 0.15, 0.85)
-    love.graphics.rectangle("fill", x - width / 2, y, width, 5)
-    love.graphics.setColor(color)
-    love.graphics.rectangle("fill", x - width / 2, y, width * math.max(0, (current or 0) / math.max(1, (maxVal or 1))), 5)
-end
-
-local function drawMinimap(w, h, map, hero, currentFloor, totalFloors)
-    if type(w) == "table" then
-        totalFloors  = hero
-        currentFloor = map
-        hero         = h
-        map          = w
-        w, h         = love.graphics.getDimensions()
-    else
-        w = w or love.graphics.getWidth()
-        h = h or love.graphics.getHeight()
-    end
-
-    local grid = (map and map.mapa) or map
-    if not grid or type(grid) ~= "table" or #grid == 0 or not grid[1] then return end
-
-    local rows = #grid
-    local cols = #grid[1]
-    if not cols or cols == 0 then return end
-
+local function drawMinimap(w, h, andar, hero, currentFloor, totalFloors)
+    local grid = andar and andar.mapa
+    if not grid or #grid == 0 or not grid[1] then return end
+    local rows, cols = #grid, #grid[1]
     local cell, pad = 10, 12
     local boxW = cols * cell + pad * 2
-    local boxH = rows * cell + pad * 2 + 22
+    local boxH = rows * cell + pad * 2 + 26
     local x0, y0 = w - boxW - 15, h - boxH - 15
 
-    love.graphics.setColor(0.08, 0.09, 0.13, 0.90)
-    love.graphics.rectangle("fill", x0, y0, boxW, boxH, 6, 6)
-    love.graphics.setColor(0.30, 0.35, 0.45)
-    love.graphics.rectangle("line", x0, y0, boxW, boxH, 6, 6)
+    UI.painel(x0, y0, boxW, boxH, P.painelEscuro, true)
 
-    love.graphics.setColor(0.45, 0.90, 1)
-    local curF = currentFloor or 1
-    local totF = totalFloors or 1
-    local title = (curF < totF) and "MAPA (Ciano = Escada)" or "MAPA (Sala do Chefe!)"
-    love.graphics.print(title, x0 + pad, y0 + 6)
+    local title = (currentFloor == 0) and "VILA (Ciano = Ruínas)"
+        or (currentFloor < totalFloors and "MAPA (Ciano = Escada)" or "MAPA (Chefe do Ato)")
+    UI.printSombra(title, x0 + pad, y0 + 6, nil, nil, P.ouro)
 
-    local ox, oy = x0 + pad, y0 + 26
+    local ox, oy = x0 + pad, y0 + 28
     local pulse = (math.floor(love.timer.getTime() * 4) % 2 == 0)
+    local ehEsgoto = (andar.tema == "lodo")
 
     for gy = 1, rows do
         for gx = 1, cols do
             local tile = grid[gy][gx]
             local px, py = ox + (gx - 1) * cell, oy + (gy - 1) * cell
-
-            if tile == 3 then 
-                love.graphics.setColor(0.28, 0.30, 0.36)
-            elseif tile == 4 then 
+            if tile == 3 then
+                love.graphics.setColor(ehEsgoto and { 0.24, 0.23, 0.19 } or { 0.34, 0.31, 0.28 })
+            elseif tile == 4 or tile == 6 then
                 love.graphics.setColor(pulse and { 0.2, 1, 1 } or { 0.1, 0.55, 0.65 })
-            elseif tile == 2 then 
-                love.graphics.setColor(0.18, 0.20, 0.24)
-            else 
-                love.graphics.setColor(0.12, 0.18, 0.14) 
+            elseif tile == 5 then
+                love.graphics.setColor(0.25, 0.72, 0.98)
+            elseif tile == 2 then
+                love.graphics.setColor(ehEsgoto and { 0.18, 0.19, 0.12 } or { 0.32, 0.27, 0.20 })
+            else
+                love.graphics.setColor(ehEsgoto and { 0.13, 0.15, 0.10 } or { 0.15, 0.22, 0.15 })
             end
             love.graphics.rectangle("fill", px, py, cell - 1, cell - 1)
 
             if hero and gx == hero.x and gy == hero.y and hero.vivo then
-                love.graphics.setColor(0.30, 0.75, 1)
+                love.graphics.setColor(1, 0.85, 0.25)
                 love.graphics.rectangle("fill", px + 1, py + 1, cell - 3, cell - 3)
             end
         end
     end
+
+    for _, n in ipairs(andar.npcs or {}) do
+        local px, py = ox + (n.x - 1) * cell, oy + (n.y - 1) * cell
+        love.graphics.setColor(n.ehLoja and { 0.35, 0.95, 0.45 } or { 0.95, 0.65, 1.0 })
+        love.graphics.rectangle("fill", px + 2, py + 2, cell - 5, cell - 5)
+    end
 end
 
-function HUD.draw(hero, floor, floors, currentFloor, combatLog, inventoryOpen)
+function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOpen)
     if not hero then return end
     local w, h = love.graphics.getDimensions()
 
-    -- 1. Painel de Status (Canto Superior Esquerdo)
-    love.graphics.setColor(0.10, 0.11, 0.15, 0.92)
-    love.graphics.rectangle("fill", 15, 15, 390, 158, 6, 6)
-    love.graphics.setColor(0.6, 0.9, 0.6)
-    love.graphics.print((hero.nome or "Herói") .. " (Lv." .. (hero.nivel or 1) .. ") | " .. (floor and floor.nome or ""), 26, 22)
-    love.graphics.setColor(0.95, 0.95, 0.95)
-    love.graphics.print(string.format("HP: %d/%d   Mana: %d/%d   Feats: %d/%d",
-        hero.hp or 10, hero.maxHp or 10,
-        hero.mana or 0, hero.maxMana or 0,
-        hero.feats or 0, hero.maxFeats or 0
-    ), 26, 44)
+    -- 1. Painel de Status (Topo Esquerdo)
+    UI.painel(15, 15, 434, 182, P.painel, true)
 
-    drawBar(210, 65, 360, hero.hp, hero.maxHp, { 0.85, 0.2, 0.25 })
-    love.graphics.print(string.format("Pod: %d | Haz: %d | Arm: %d | XP: %d/%d",
-        hero.podanza or 1, hero.hazanza or 1, hero.armanza or 1, hero.xp or 0, hero.xpProximo or 250), 26, 78)
+    UI.printSombra(string.format("%s (Nv.%d) | %s", hero.nome or "Herói", hero.nivel or 1, andar and andar.nome or ""),
+        26, 22, nil, nil, P.ouro)
 
-    local arma = hero.arma or { nome = "Desarmado", bonus = 0 }
-    love.graphics.setColor(0.95, 0.85, 0.45)
-    love.graphics.print("Weapon: " .. (arma.nome or "Desarmado") .. " (+" .. (arma.bonus or 0) .. " Pod)", 26, 102)
-    love.graphics.setColor(0.65, 0.72, 0.82)
-    love.graphics.print("[F5] Salvar  |  [F9] Carregar  |  [M] Menu", 26, 124)
+    UI.printSombra(string.format("HP: %d/%d   MP: %d/%d   Feats: %d/%d   Ouro: %dG",
+        hero.hp or 0, hero.maxHp or 1, hero.mana or 0, hero.maxMana or 0,
+        hero.feats or 0, hero.maxFeats or 1, hero.ouro or 0), 26, 44, nil, nil, P.pergaminho)
 
-    -- 2. Mochila / Inventário Touch (12 Slots em 2 Colunas de 6)
-    local invW = 280
-    local invX = w - invW - 15
-    local invY = 15
-    local invH = inventoryOpen and 280 or 40
+    UI.barra(26, 65, 410, 8, hero.hp, hero.maxHp, { 0.78, 0.22, 0.22 })
 
-    love.graphics.setColor(0.10, 0.11, 0.15, 0.92)
-    love.graphics.rectangle("fill", invX, invY, invW, invH, 6, 6)
-    love.graphics.setColor(0.24, 0.28, 0.38)
-    love.graphics.rectangle("line", invX, invY, invW, invH, 6, 6)
+    UI.printSombra(string.format("Pod: %d  |  Haz: %d  |  Arm: %d  |  XP: %d/%d",
+        hero:getPodanza(), hero:getHazanza(), hero:getArmanza(), hero.xp or 0, hero.xpProximo or 250),
+        26, 79, nil, nil, P.pergaminho)
 
-    -- Botão/Título de toque para abrir e fechar a mochila
-    love.graphics.setColor(0.5, 0.9, 0.5)
-    love.graphics.print(inventoryOpen and "MOCHILA (12 SLOTS) [-]" or "MOCHILA [I] [+]", invX + 14, invY + 12)
+    local arma     = hero.arma or { nome = "Desarmado", bonus = 0 }
+    local armadura = hero.armadura or { nome = "Trapos", defesa = 0 }
+    local anelNome = (hero.anel and hero.anel.nome) or "Nenhum"
+    UI.printSombra(string.format("Arma: %s (+%d)  |  Arm: %s (+%d)",
+        arma.nome or "Desarmado", arma.bonus or 0, armadura.nome or "Trapos", armadura.defesa or armadura.bonus or 0),
+        26, 101, nil, nil, P.ouroBrilho)
+    UI.printSombra("Anel: " .. anelNome, 26, 121, nil, nil, P.ciano)
+
+    UI.printSombra("[F5] Salvar  |  [F9] Carregar  |  [M] Menu  |  [E/Espaço] Interagir", 26, 173, nil, nil, P.cinza)
+
+    -- 2. Mochila (14 slots)
+    local L = Inventario.layout(w)
+    local invH = inventoryOpen and L.openH or L.toggleH
+    UI.painel(L.invX, L.invY, L.invW, invH, P.painel, true)
+    UI.printSombra(inventoryOpen and "MOCHILA (14 SLOTS) [-]" or "MOCHILA [I] [+]", L.invX + 12, L.invY + 10, nil, nil, P.ouro)
 
     if inventoryOpen then
         local invList = hero.inventario or {}
-        local colW = 125
-        local slotH = 32
-        local startY = invY + 44
         local mx, my = love.mouse.getPosition()
-
-        for i = 1, 12 do
-            local col = (i <= 6) and 1 or 2
-            local row = (i <= 6) and i or (i - 6)
-            local sx = invX + 10 + (col - 1) * (colW + 10)
-            local sy = startY + (row - 1) * (slotH + 6)
+        for i = 1, Inventario.MAX_SLOTS do
+            local col = (i <= 7) and 1 or 2
+            local row = (i <= 7) and i or (i - 7)
+            local sx = L.invX + 10 + (col - 1) * (L.colW + L.gapX)
+            local sy = L.startY + (row - 1) * (L.slotH + L.gapY)
             local item = invList[i]
+            local hover = (mx >= sx and mx <= sx + L.colW and my >= sy and my <= sy + L.slotH)
 
-            -- Efeito de hover / toque sobre o botão
-            local emCima = (mx >= sx and mx <= sx + colW and my >= sy and my <= sy + slotH)
-            if emCima then
-                love.graphics.setColor(0.25, 0.32, 0.42, 0.95)
-            else
-                love.graphics.setColor(0.16, 0.18, 0.24, 0.90)
-            end
-            love.graphics.rectangle("fill", sx, sy, colW, slotH, 4, 4)
-
-            -- Borda do slot
-            love.graphics.setColor(emCima and { 0.4, 0.8, 0.5 } or { 0.25, 0.28, 0.36 })
-            love.graphics.rectangle("line", sx, sy, colW, slotH, 4, 4)
+            love.graphics.setColor(hover and { 0.24, 0.22, 0.28 } or { 0.10, 0.09, 0.12 })
+            love.graphics.rectangle("fill", sx, sy, L.colW, L.slotH)
+            love.graphics.setColor(hover and P.ouro or { 0.36, 0.32, 0.26 })
+            love.graphics.rectangle("line", sx, sy, L.colW, L.slotH)
 
             if item then
                 local qtdStr = (item.qtd and item.qtd > 1) and (" x" .. item.qtd) or ""
-                local nomeCurto = item.nome or "Item"
-                if #nomeCurto > 10 then nomeCurto = nomeCurto:sub(1, 9) .. "." end
-
-                love.graphics.setColor(0.95, 0.95, 0.95)
-                love.graphics.print(string.format("[%d] %s%s", i, nomeCurto, qtdStr), sx + 6, sy + 8)
+                local nome = item.nome or "Item"
+                if #nome > 11 then nome = nome:sub(1, 10) .. "." end
+                UI.printSombra(string.format("[%d] %s%s", i, nome, qtdStr), sx + 6, sy + 9, nil, nil, P.pergaminho)
             else
-                love.graphics.setColor(0.35, 0.38, 0.45)
-                love.graphics.print(string.format("[%d] ---", i), sx + 6, sy + 8)
+                UI.printSombra(string.format("[%d] ---", i), sx + 6, sy + 9, nil, nil, P.cinzaDesat)
             end
         end
     end
 
-    -- 3. Combat Log (Canto Inferior Esquerdo)
-    love.graphics.setColor(0.10, 0.11, 0.15, 0.88)
-    love.graphics.rectangle("fill", 15, h - 142, 580, 128, 6, 6)
+    -- 3. Log de Aventura (Canto Inferior Esquerdo)
+    UI.painel(15, h - 140, 600, 125, P.painelEscuro, true)
     for i, msg in ipairs(combatLog or {}) do
-        love.graphics.setColor(0.85, 0.92, 0.85)
-        love.graphics.print(msg, 26, h - 134 + (i - 1) * 20)
+        UI.printSombra(msg, 26, h - 131 + (i - 1) * 19, nil, nil, P.pergaminho)
     end
 
     -- 4. Minimapa (Canto Inferior Direito)
-    if floor and floor.mapa then
-        drawMinimap(w, h, floor.mapa, hero, currentFloor, #floors)
-    end
+    drawMinimap(w, h, andar, hero, currentFloor, totalFloors)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 return HUD

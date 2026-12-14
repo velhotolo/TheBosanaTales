@@ -1,258 +1,332 @@
 -- =========================================================================
--- ANDARES.LUA — Gerador de Andares e Mapeamento
+-- ANDARES.LUA — Vila de Peasantbulil (Andar 0) + 36 Andares da Masmorra
+-- Tiles:
+--   1 = Chão do bioma (na vila: grama)
+--   2 = Estrada / calçamento
+--   3 = Parede / muro
+--   4 = Escada / Portal para o próximo andar
+--   5 = Fonte central da vila (interativa: cura 100%!)
+--   6 = Escada de volta à Vila (no Andar 1, perto do spawn)
 -- =========================================================================
-local Entidade  = require("entidade")
 local Bestiario = require("bestiario")
-local NpcsLoja  = require("npcs_loja")
-
-local statusItens, Itens = pcall(require, "itens")
-if not statusItens then Itens = nil end
+local Npcs      = require("dados.npcs")
+local Itens     = require("itens")
 
 local Andares = {}
-local TOTAL_ANDARES = 36
+Andares.TOTAL_ANDARES = 36
 
 local BIOMAS = {
-    [1] = { id = "floresta", nome = "Ruínas de Pedra", cor = { 1.0, 1.0, 1.0 } },
-    [2] = { id = "lodo",     nome = "Esgotos de Lodo",  cor = { 0.5, 0.9, 0.4 } },
-    [3] = { id = "lava",     nome = "Forja de Lava",    cor = { 1.0, 0.4, 0.2 } },
-    [4] = { id = "cripta",   nome = "Cripta Gélida",    cor = { 0.5, 0.8, 1.0 } },
-    [5] = { id = "hightech", nome = "Setor High-Tech",  cor = { 0.3, 0.9, 0.9 } },
-    [6] = { id = "abismo",   nome = "Núcleo do Abismo", cor = { 0.8, 0.3, 0.9 } },
+    [0] = { id = "vila",     nome = "Vila de Peasantbulil", cor = { 1.0, 1.0, 1.0 } },
+    [1] = { id = "floresta", nome = "Ruínas de Pedra",      cor = { 0.95, 0.95, 0.92 } },
+    -- Esgoto sujo e escuro (sem verde-limão radioativo!)
+    [2] = { id = "lodo",     nome = "Esgotos de Lodo",      cor = { 0.52, 0.54, 0.44 } },
+    [3] = { id = "lava",     nome = "Forja de Lava",        cor = { 1.0, 0.55, 0.35 } },
+    [4] = { id = "cripta",   nome = "Cripta Gélida",        cor = { 0.65, 0.82, 0.98 } },
+    [5] = { id = "hightech", nome = "Setor High-Tech",      cor = { 0.45, 0.85, 0.92 } },
+    [6] = { id = "abismo",   nome = "Núcleo do Abismo",     cor = { 0.78, 0.42, 0.92 } },
 }
 
--- Gera a matriz sem NENHUM valor nil
-local function gerarMapa(largura, altura, pisoBase, pisoEstrada, temEscada)
-    pisoBase = pisoBase or 1
-    pisoEstrada = pisoEstrada or 2
+-- -------------------------------------------------------------------------
+-- ANDAR 0: VILA DE PEASANTBULIL (3 Lojas, Fonte Central, Velhinho de Preto)
+-- -------------------------------------------------------------------------
+local function gerarVilaInicial()
+    local larg, alt = 15, 12
+    local mapa = {}
+    for y = 1, alt do
+        mapa[y] = {}
+        for x = 1, larg do
+            if x == 1 or y == 1 or x == larg or y == alt then
+                mapa[y][x] = 3 -- Muro da vila
+            else
+                mapa[y][x] = 1 -- Grama da vila
+            end
+        end
+    end
 
+    -- Praça central pavimentada em volta da fonte (8, 6)
+    for y = 4, 8 do
+        for x = 6, 10 do
+            mapa[y][x] = 2
+        end
+    end
+
+    -- Caminhos ligando as 3 lojas à praça e à entrada das ruínas (14, 11)
+    for x = 3, 12 do mapa[4][x] = 2 end -- Caminho norte (Armas <-> Armaduras)
+    for y = 3, 9 do mapa[y][4] = 2 end  -- Caminho oeste (Armas <-> Poções)
+    for x = 3, 8 do mapa[8][x] = 2 end  -- Caminho sul-oeste (Poções <-> Praça)
+    for x = 8, 14 do mapa[6][x] = 2 end -- Estrada leste
+    for y = 6, 11 do mapa[y][14] = 2 end -- Estrada até o portão das ruínas
+
+    -- Pequenas fachadas decorativas atrás das 3 lojas (deixando a frente aberta)
+    mapa[2][2] = 3; mapa[2][3] = 3; mapa[2][4] = 3   -- Loja de Armas (noroeste)
+    mapa[2][11] = 3; mapa[2][12] = 3; mapa[2][13] = 3 -- Loja de Armaduras (nordeste)
+    mapa[10][2] = 3; mapa[10][3] = 3; mapa[10][4] = 3 -- Loja de Poções (sudoeste)
+
+    -- Fonte de pedra no centro exato da vila
+    mapa[6][8] = 5
+
+    -- Saída para o Andar 1 (Ruínas de Peasantbulil)
+    mapa[11][14] = 4
+
+    -- Copia NPCs da vila definidos em dados/npcs.lua
+    local npcs = {}
+    for _, n in ipairs(Npcs.vila) do
+        local copia = {}
+        for k, v in pairs(n) do copia[k] = v end
+        table.insert(npcs, copia)
+    end
+
+    -- Baú de boas-vindas com anel inicial escondido no jardim leste
+    local baus = {
+        {
+            x = 13, y = 9, aberto = false,
+            item = Itens.criar("pocao_cura_leve")
+        }
+    }
+
+    return {
+        numero   = 0,
+        ehVila   = true,
+        nome     = "Vila de Peasantbulil",
+        spawnX   = 6,
+        spawnY   = 6,
+        fonteX   = 8,
+        fonteY   = 6,
+        mapa     = mapa,
+        npcs     = npcs,
+        inimigos = {},
+        baus       = baus,
+        itensChao  = {},
+        tema       = "vila",
+        corTema  = BIOMAS[0].cor,
+    }
+end
+
+-- -------------------------------------------------------------------------
+-- GERADOR DE ANDARES DA MASMORRA (1 a 36)
+-- -------------------------------------------------------------------------
+local function gerarMapa(largura, altura, temEscada)
     local mapa = {}
     for y = 1, altura do
         mapa[y] = {}
         for x = 1, largura do
-            if x == 1 or y == 1 or x == largura or y == altura then
-                mapa[y][x] = 3 -- Parede externa
-            else
-                mapa[y][x] = pisoBase -- Chão sólido garantido (Tile 1)
-            end
+            mapa[y][x] = (x == 1 or y == 1 or x == largura or y == altura) and 3 or 1
         end
     end
 
-    -- Pilares internos
+    -- Pilares internos (nunca invade a área inicial 2..5 x 2..4 nem o canto da escada)
     for y = 3, altura - 2 do
         for x = 3, largura - 2 do
-            if (x > 4 or y > 4) and (x < largura - 3 or y < altura - 3) then
-                if math.random() < 0.14 then
-                    mapa[y][x] = 3
-                end
+            if (x > 5 or y > 4) and (x < largura - 3 or y < altura - 3) then
+                if math.random() < 0.14 then mapa[y][x] = 3 end
             end
         end
     end
 
-    -- Trilha garantida do spawn (2, 2) até a saída (Tile 2)
-    local cx, cy = 2, 2
-    mapa[cy][cx] = pisoEstrada
+    -- Trilha garantida do ponto inicial (3, 3) até a escada de descida
+    local cx, cy = 3, 3
+    mapa[cy][cx] = 2
     while cx < largura - 1 or cy < altura - 1 do
         if cx < largura - 1 and (cy == altura - 1 or math.random() < 0.55) then
             cx = cx + 1
         else
             cy = cy + 1
         end
-        mapa[cy][cx] = pisoEstrada
+        mapa[cy][cx] = 2
+    end
+
+    -- Garante saguão inicial sempre livre ao redor do spawn (3, 3)
+    for y = 2, 4 do
+        for x = 2, 5 do
+            if mapa[y][x] == 3 then mapa[y][x] = 1 end
+        end
     end
 
     if temEscada then
         mapa[altura - 1][largura - 1] = 4
     end
-
     return mapa
 end
 
--- Encontra célula livre real no chão
 local function acharPosicaoLivre(mapa, ocupados, minX, minY)
-    local altura = #mapa
-    local largura = #mapa[1]
-
+    local alt, larg = #mapa, #mapa[1]
     for _ = 1, 200 do
-        local x = math.random(minX or 2, math.max(2, largura - 1))
-        local y = math.random(minY or 2, math.max(2, altura - 1))
+        local x = math.random(minX or 2, math.max(2, larg - 1))
+        local y = math.random(minY or 2, math.max(2, alt - 1))
         local chave = x .. "," .. y
         local t = mapa[y] and mapa[y][x]
-        if t and t ~= 3 and t ~= 4 and not ocupados[chave] then
+        if t and t ~= 3 and t ~= 4 and t ~= 5 and t ~= 6 and not ocupados[chave] then
             ocupados[chave] = true
             return x, y
         end
     end
-
-    -- Varredura de segurança caso o random colida
-    for y = 2, altura - 1 do
-        for x = 2, largura - 1 do
+    for y = 2, alt - 1 do
+        for x = 2, larg - 1 do
             local chave = x .. "," .. y
             local t = mapa[y] and mapa[y][x]
-            if t and t ~= 3 and t ~= 4 and not ocupados[chave] then
+            if t and t ~= 3 and t ~= 4 and t ~= 5 and t ~= 6 and not ocupados[chave] then
                 ocupados[chave] = true
                 return x, y
             end
         end
     end
-
     return 2, 2
 end
 
+-- Todos os 36 andares populados com os 32 monstros originais + 20 NOVOS monstros!
 local CONFIG_ANDARES = {
     -- ATO I: Ruínas de Pedra
-    [1]  = { nome = "Andar 1: Ruínas Antigas",      piso = 1, estrada = 2, npc = true,  qtd = 3, mobs = { "slime", "goblin" } },
-    [2]  = { nome = "Andar 2: Pátio Esquecido",     piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "slime", "goblin", "rato_lama" } },
-    [3]  = { nome = "Andar 3: Trono do Lodo",       piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "slime" }, boss = "boss_slime" },
-    [4]  = { nome = "Andar 4: Ninho das Harpias",   piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "goblin", "rato_lama", "harpia" } },
-    [5]  = { nome = "Andar 5: Posto Avançado",      piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "goblin", "harpia" } },
-    [6]  = { nome = "Andar 6: Salão do Chefe",      piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "goblin" }, boss = "boss_goblin" },
+    [1]  = { nome = "Andar 1: Ruínas Antigas",       qtd = 3, mobs = { "slime", "goblin", "kobold_saqueador" } },
+    [2]  = { nome = "Andar 2: Pátio Esquecido",      qtd = 4, mobs = { "slime", "goblin", "rato_lama", "aranha_musgo" } },
+    [3]  = { nome = "Andar 3: Trono do Lodo",        qtd = 2, mobs = { "slime", "aranha_musgo" }, boss = "boss_slime" },
+    [4]  = { nome = "Andar 4: Ninho das Harpias",    qtd = 4, mobs = { "goblin", "rato_lama", "harpia", "besouro_couraca" } },
+    [5]  = { nome = "Andar 5: Posto Avançado",       qtd = 5, mobs = { "goblin", "harpia", "bandido_ruinas", "diabretedechifres" } },
+    [6]  = { nome = "Andar 6: Salão do Chefe",       qtd = 2, mobs = { "goblin", "bandido_ruinas" }, boss = "boss_goblin" },
 
-    -- ATO II: Esgotos de Lodo
-    [7]  = { nome = "Andar 7: Entrada dos Esgotos", piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "zumbi", "morcego" } },
-    [8]  = { nome = "Andar 8: Aqueduto Fétido",     piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "zumbi", "morcego", "sapo_lodo" } },
-    [9]  = { nome = "Andar 9: Covil do Bolor",      piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "sapo_lodo" }, boss = "boss_bolor" },
-    [10] = { nome = "Andar 10: Canal Subterrâneo",  piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "morcego", "sapo_lodo", "sahagin" } },
-    [11] = { nome = "Andar 11: Reservatório",       piso = 1, estrada = 2, npc = true,  qtd = 6, mobs = { "zumbi", "sahagin" } },
-    [12] = { nome = "Andar 12: Trono da Banha",     piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "sahagin" }, boss = "boss_banha" },
+    -- ATO II: Esgotos de Lodo (paleta escura e viscosa!)
+    [7]  = { nome = "Andar 7: Entrada dos Esgotos",  qtd = 4, mobs = { "zumbi", "morcego", "sanguessuga_gigante" } },
+    [8]  = { nome = "Andar 8: Aqueduto Fétido",      qtd = 5, mobs = { "zumbi", "sapo_lodo", "verme_esgoto", "sanguessuga_gigante" } },
+    [9]  = { nome = "Andar 9: Covil do Bolor",       qtd = 2, mobs = { "sapo_lodo", "cogumelo_toxico" }, boss = "boss_bolor" },
+    [10] = { nome = "Andar 10: Canal Subterrâneo",   qtd = 5, mobs = { "morcego", "sapo_lodo", "sahagin", "cogumelo_toxico" } },
+    [11] = { nome = "Andar 11: Reservatório",        qtd = 6, mobs = { "zumbi", "sahagin", "crocodilo_lodo", "verme_esgoto" } },
+    [12] = { nome = "Andar 12: Trono da Banha",      qtd = 2, mobs = { "sahagin", "crocodilo_lodo" }, boss = "boss_banha" },
 
     -- ATO III: Forja de Lava
-    [13] = { nome = "Andar 13: Garganta de Fogo",   piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "elemental_lava" } },
-    [14] = { nome = "Andar 14: Fundição Antiga",    piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "elemental_lava", "golem_ferro" } },
-    [15] = { nome = "Andar 15: Fornalha Quimérica", piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "elemental_lava" }, boss = "boss_quimera" },
-    [16] = { nome = "Andar 16: Arsenal Ardente",    piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "golem_ferro", "armadura_viva" } },
-    [17] = { nome = "Andar 17: Caldera Profunda",   piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "elemental_lava", "armadura_viva" } },
-    [18] = { nome = "Andar 18: Ninho do Dragão",    piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "armadura_viva" }, boss = "boss_wyvern" },
+    [13] = { nome = "Andar 13: Garganta de Fogo",    qtd = 4, mobs = { "elemental_lava", "salamandra_ignea" } },
+    [14] = { nome = "Andar 14: Fundição Antiga",     qtd = 4, mobs = { "elemental_lava", "golem_ferro", "cao_infernal" } },
+    [15] = { nome = "Andar 15: Fornalha Quimérica",  qtd = 2, mobs = { "elemental_lava", "salamandra_ignea" }, boss = "boss_quimera" },
+    [16] = { nome = "Andar 16: Arsenal Ardente",     qtd = 5, mobs = { "golem_ferro", "armadura_viva", "cao_infernal" } },
+    [17] = { nome = "Andar 17: Caldeira Profunda",   qtd = 5, mobs = { "elemental_lava", "armadura_viva", "diabo_cinzas" } },
+    [18] = { nome = "Andar 18: Ninho do Dragão",     qtd = 2, mobs = { "armadura_viva", "diabo_cinzas" }, boss = "boss_wyvern" },
 
     -- ATO IV: Cripta Gélida
-    [19] = { nome = "Andar 19: Catacumbas Frias",   piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "esqueleto", "fantasma" } },
-    [20] = { nome = "Andar 20: Tumba Esquecida",    piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "esqueleto", "fantasma", "mumia" } },
-    [21] = { nome = "Andar 21: Câmara Espectral",   piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "fantasma" }, boss = "boss_manticora" },
-    [22] = { nome = "Andar 22: Mausoléu de Pedra",  piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "mumia", "gargula" } },
-    [23] = { nome = "Andar 23: Cripta Glacial",     piso = 1, estrada = 2, npc = false, qtd = 6, mobs = { "esqueleto", "gargula" } },
-    [24] = { nome = "Andar 24: Trono Congelado",    piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "gargula" }, boss = "boss_gigante" },
+    [19] = { nome = "Andar 19: Catacumbas Frias",    qtd = 5, mobs = { "esqueleto", "fantasma", "vampiro_menor" } },
+    [20] = { nome = "Andar 20: Tumba Esquecida",     qtd = 5, mobs = { "esqueleto", "fantasma", "mumia", "banshee_gelida" } },
+    [21] = { nome = "Andar 21: Câmara Espectral",    qtd = 2, mobs = { "fantasma", "banshee_gelida" }, boss = "boss_manticora" },
+    [22] = { nome = "Andar 22: Mausoléu de Pedra",   qtd = 5, mobs = { "mumia", "gargula", "vampiro_menor" } },
+    [23] = { nome = "Andar 23: Cripta Glacial",      qtd = 6, mobs = { "esqueleto", "gargula", "cavaleiro_morte" } },
+    [24] = { nome = "Andar 24: Trono Congelado",     qtd = 2, mobs = { "gargula", "cavaleiro_morte" }, boss = "boss_gigante" },
 
     -- ATO V: Setor High-Tech
-    [25] = { nome = "Andar 25: Corredor Neon",      piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "robo_neon" } },
-    [26] = { nome = "Andar 26: Linha de Montagem",  piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "robo_neon", "ciborgue" } },
-    [27] = { nome = "Andar 27: Hangar Mecanizado",  piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "robo_neon" }, boss = "boss_behemoth" },
-    [28] = { nome = "Andar 28: Laboratório Alfa",   piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "ciborgue", "torreta" } },
-    [29] = { nome = "Andar 29: Câmara Bioquímica",  piso = 1, estrada = 2, npc = false, qtd = 6, mobs = { "robo_neon", "torreta" } },
-    [30] = { nome = "Andar 30: Ringue do Cientista",piso = 1, estrada = 2, npc = false, qtd = 1, mobs = { "torreta" }, boss = "boss_benzac" },
+    [25] = { nome = "Andar 25: Corredor Neon",       qtd = 4, mobs = { "robo_neon", "sentinela_laser" } },
+    [26] = { nome = "Andar 26: Linha de Montagem",   qtd = 5, mobs = { "robo_neon", "ciborgue", "drone_medico" } },
+    [27] = { nome = "Andar 27: Hangar Mecanizado",   qtd = 2, mobs = { "robo_neon", "drone_medico" }, boss = "boss_behemoth" },
+    [28] = { nome = "Andar 28: Laboratório Alfa",    qtd = 5, mobs = { "ciborgue", "torreta", "mutante_quimico" } },
+    [29] = { nome = "Andar 29: Câmara Bioquímica",   qtd = 6, mobs = { "sentinela_laser", "torreta", "mutante_quimico", "drone_medico" } },
+    [30] = { nome = "Andar 30: Ringue do Cientista", qtd = 1, mobs = { "torreta", "drone_medico" }, boss = "boss_benzac" },
 
     -- ATO VI: Núcleo do Abismo
-    [31] = { nome = "Andar 31: Borda do Vazio",     piso = 1, estrada = 2, npc = false, qtd = 4, mobs = { "abismal" } },
-    [32] = { nome = "Andar 32: Fenda da Loucura",   piso = 1, estrada = 2, npc = false, qtd = 5, mobs = { "abismal", "devorador" } },
-    [33] = { nome = "Andar 33: Ninho do Caos",      piso = 1, estrada = 2, npc = false, qtd = 2, mobs = { "abismal" }, boss = "boss_hidra" },
-    [34] = { nome = "Andar 34: Abismo Absoluto",    piso = 1, estrada = 2, npc = false, qtd = 6, mobs = { "abismal", "devorador" } },
-    [35] = { nome = "Andar 35: Antesala do Fim",    piso = 1, estrada = 2, npc = false, qtd = 6, mobs = { "devorador" } },
-    [36] = { nome = "Andar 36: Trono Primordial",   piso = 1, estrada = 2, npc = false, qtd = 1, mobs = {}, boss = "boss_final_benzac" }
+    [31] = { nome = "Andar 31: Borda do Vazio",      qtd = 4, mobs = { "abismal", "olho_vazio" } },
+    [32] = { nome = "Andar 32: Fenda da Loucura",    qtd = 5, mobs = { "abismal", "devorador", "arauto_caos" } },
+    [33] = { nome = "Andar 33: Ninho do Caos",       qtd = 2, mobs = { "abismal", "olho_vazio" }, boss = "boss_hidra" },
+    [34] = { nome = "Andar 34: Abismo Absoluto",     qtd = 6, mobs = { "abismal", "devorador", "arauto_caos", "titan_sombrio" } },
+    [35] = { nome = "Andar 35: Antessala do Fim",    qtd = 6, mobs = { "devorador", "olho_vazio", "titan_sombrio" } },
+    [36] = { nome = "Andar 36: Trono Primordial",    qtd = 1, mobs = { "arauto_caos" }, boss = "boss_final_benzac" }
 }
 
 local function gerarAndarIndividual(num)
-    local cfg = CONFIG_ANDARES[num] or {
-        nome = "Andar " .. num,
-        piso = 1, estrada = 2,
-        npc = false, qtd = 4,
-        mobs = { "slime" }
-    }
-
+    local cfg = CONFIG_ANDARES[num] or { nome = "Andar " .. num, qtd = 4, mobs = { "slime" } }
     local larg = (num % 3 == 0) and 13 or 14
     local alt  = (num % 3 == 0) and 10 or 11
     local bioma = BIOMAS[math.ceil(num / 6)] or BIOMAS[1]
-    local mapa = gerarMapa(larg, alt, cfg.piso or 1, cfg.estrada or 2, num < TOTAL_ANDARES)
+    local mapa = gerarMapa(larg, alt, num < Andares.TOTAL_ANDARES)
 
-    local ocupados = { ["2,2"] = true }
+    -- Saguão seguro: herói nasce em (3, 3) com todas as 4 direções livres!
+    local ocupados = {
+        ["3,3"] = true, ["2,3"] = true, ["4,3"] = true, ["3,2"] = true, ["3,4"] = true
+    }
     local npcs, inimigos, baus = {}, {}, {}
 
-    -- NPC
-   local dadosMercador = NpcsLoja.obterPorAndar(num)
-    if dadosMercador then
-        local nx, ny = 3, 2
-        mapa[ny][nx] = cfg.estrada or 2
+    -- No Andar 1, coloca saída de volta para a Vila no canto (2, 2), fora do caminho!
+    if num == 1 then
+        mapa[2][2] = 6
+        ocupados["2,2"] = true
+    end
+
+    if Npcs.obterPorAndar then
+        for idxNpc, nExtra in ipairs(Npcs.obterPorAndar(num)) do
+            local nx = nExtra.x or (4 + idxNpc)
+            local ny = nExtra.y or 2
+            if not mapa[ny] or not mapa[ny][nx] or mapa[ny][nx] == 3 or mapa[ny][nx] == 4 or ocupados[nx .. "," .. ny] then
+                nx, ny = acharPosicaoLivre(mapa, ocupados, 3, 2)
+            else
+                mapa[ny][nx] = 2
+                ocupados[nx .. "," .. ny] = true
+            end
+            local copia = {}
+            for k, v in pairs(nExtra) do copia[k] = v end
+            copia.x, copia.y = nx, ny
+            table.insert(npcs, copia)
+        end
+    end
+    -- Mercador do andar posicionado em (5, 2), sem jamais prender nem sobrepor o herói!
+    local mercador = Npcs.obterMercadorPorAndar(num)
+    if mercador then
+        local nx, ny = 5, 2
+        mapa[ny][nx] = 2
         ocupados[nx .. "," .. ny] = true
         table.insert(npcs, {
-            nome      = dadosMercador.nome,
-            titulo    = dadosMercador.titulo,
-            fala      = dadosMercador.fala,
-            itens     = dadosMercador.itens,
-            ehLoja    = true,
-            x         = nx,
-            y         = ny
+            nome   = mercador.nome,
+            titulo = mercador.titulo,
+            sprite = mercador.sprite or "npc",
+            fala   = mercador.fala,
+            itens  = mercador.itens,
+            ehLoja = true,
+            x      = nx,
+            y      = ny
         })
     end
-    if NpcsLoja and NpcsLoja.obterPorAndar then
-        local dadosMercador = NpcsLoja.obterPorAndar(num)
-        if dadosMercador then
-            local nx, ny = 3, 2
-            mapa[ny][nx] = cfg.estrada or 2
-            ocupados[nx .. "," .. ny] = true
-            table.insert(npcs, {
-                nome      = dadosMercador.nome,
-                titulo    = dadosMercador.titulo,
-                fala      = dadosMercador.fala,
-                itens     = dadosMercador.itens,
-                ehLoja    = true,
-                x         = nx,
-                y         = ny
-            })
-        end
-    end
 
-  -- Inimigos comuns com checagem de retorno seguro
+    -- Inimigos comuns
     local listaMobs = cfg.mobs or { "slime" }
-    local qtdMobs = cfg.qtd or 3
-    for _ = 1, qtdMobs do
+    for _ = 1, (cfg.qtd or 3) do
         if #listaMobs > 0 then
             local ex, ey = acharPosicaoLivre(mapa, ocupados, 4, 3)
-            local idSorteado = listaMobs[math.random(#listaMobs)]
-            local novoMob = Bestiario.criar(idSorteado, ex, ey, 0)
-            
-            -- Só insere se a entidade for válida (evita passar 1 argumento ao table.insert)
-            if novoMob then
-                table.insert(inimigos, novoMob)
-            end
+            local idMob = listaMobs[math.random(#listaMobs)]
+            local mob = Bestiario.criar(idMob, ex, ey, 0)
+            if mob then table.insert(inimigos, mob) end
         end
     end
 
-    -- Boss com checagem de retorno seguro
+    -- Chefe
     if cfg.boss then
         local bx, by = acharPosicaoLivre(mapa, ocupados, math.floor(larg / 2), math.floor(alt / 2))
         local chefe = Bestiario.criar(cfg.boss, bx, by, 0)
         if chefe then
             chefe.ehBoss = true
-            chefe.ehBossFinal = (num == 36)
+            chefe.ehBossFinal = (num == Andares.TOTAL_ANDARES)
             table.insert(inimigos, chefe)
         end
     end
 
-    -- Baú
+    -- Baú do andar
     local px, py = acharPosicaoLivre(mapa, ocupados, 3, 2)
-    local itemBau = nil
-    if Itens and Itens.sortearItem then
-        itemBau = Itens.sortearItem(num)
-    else
-        itemBau = { id = "pocao_vida", nome = "Poção de Vida", tipo = "pocao", cura = 20 }
-    end
-    table.insert(baus, { x = px, y = py, aberto = false, item = itemBau, conteudo = itemBau })
+    local itemBau = Itens.sortearItem(num)
+    table.insert(baus, { x = px, y = py, aberto = false, item = itemBau })
 
     return {
-        nome = cfg.nome,
-        spawnX = 2,
-        spawnY = 2,
-        mapa = mapa,
-        npcs = npcs,
+        numero   = num,
+        ehVila   = false,
+        nome     = cfg.nome,
+        spawnX   = 3,
+        spawnY   = 3,
+        mapa     = mapa,
+        npcs     = npcs,
         inimigos = inimigos,
-        baus = baus,
-        tema = bioma.id,
-        corTema = bioma.cor or { 1, 1, 1 },
+        baus       = baus,
+        itensChao  = {},
+        mobsPool = listaMobs,
+        tema     = bioma.id,
+        corTema  = bioma.cor,
     }
 end
 
 Andares.cache = {}
 
-function Andares.criar(arg)
+function Andares.criar()
     local lista = {}
-    for num = 1, TOTAL_ANDARES do
+    lista[0] = gerarVilaInicial()
+    for num = 1, Andares.TOTAL_ANDARES do
         lista[num] = gerarAndarIndividual(num)
     end
     Andares.cache = lista
@@ -260,10 +334,10 @@ function Andares.criar(arg)
 end
 
 function Andares.obter(num)
-    if not Andares.cache or not Andares.cache[1] then
+    if not Andares.cache or not Andares.cache[0] then
         Andares.criar()
     end
-    return Andares.cache[num or 1] or Andares.cache[1]
+    return Andares.cache[num] or Andares.cache[0]
 end
 
 return Andares
