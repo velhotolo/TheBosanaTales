@@ -2,10 +2,10 @@
 -- MAIN.LUA — Orquestrador Principal Blindado (The Bosana Tales 24x24)
 -- =========================================================================
 local Sprites    = require("sprites")
+local Efeitos    = require("efeitos")
 local Entidade   = require("entidade")
 local Andares    = require("andares")
 local Menu       = require("menu")
-local Efeitos    = require("efeitos")
 local Save       = require("save")
 local Bestiario  = require("bestiario")
 local Itens      = require("itens")
@@ -18,6 +18,7 @@ local Dialogos   = require("dialogos")
 local DadosIntro = (pcall(require, "dados.intro") and require("dados.intro")) or nil
 local Ajuda      = require("ajuda")
 local UI         = require("ui_wizardry")
+local Pericias   = require("pericias")
 
 local estadoJogo       = "menu"
 local sprites          = {}
@@ -28,15 +29,10 @@ local logCombate       = {}
 local inventarioAberto = false
 local itemArrastando   = nil
 local introFonte       = nil
+local introTituloFonte = nil
 local introBgImg       = nil
-
-local function calcularPowerLevelBoss(ini, andarNum)
-    local pod = (ini and ini.getPodanza and ini:getPodanza()) or (ini and ini.podanza) or 5
-    local haz = (ini and ini.getHazanza and ini:getHazanza()) or (ini and ini.hazanza) or 3
-    local arm = (ini and ini.getArmanza and ini:getArmanza()) or (ini and ini.armanza) or 3
-    local hpFactor = math.floor(((ini and ini.maxHp) or 100) / 35)
-    return (pod * 3) + (haz * 2) + (arm * 2) + hpFactor + ((andarNum or 1) * 2)
-end
+local introTimer       = 0
+local introBrasas      = {}
 
 local function adicionarLog(msg)
     if not msg then return end
@@ -90,8 +86,6 @@ local function lojaAtiva() return Loja.estaAtiva() end
 local function ajudaAtiva() return Ajuda.estaAtivo() end
 local function obterAndar() return andares[andarAtual] end
 
-
-
 local function mostrarAviso(msg, dur)
     mensagemAcao = msg
     timerMensagem = dur or 2.8
@@ -133,13 +127,6 @@ local function iniciarCombate(inimigoPrincipal)
                 totalXp = totalXp + (ini.xpRecompensa or 25)
                 local faixa = ini.ouroDrop or { 6, 14 }
                 totalOuro = totalOuro + math.random(faixa[1], faixa[2])
-
-                if ini.ehBoss then
-                    local pwr = calcularPowerLevelBoss(ini, andarAtual)
-                    local bonusGold = math.max(15, math.floor(pwr * 1.6))
-                    heroi.ouro = (heroi.ouro or 0) + bonusGold
-                    adicionarLog(string.format("Bônus de Chefe (Pwr %d): +%d Ouro!", pwr, bonusGold))
-                end
 
                 if ini.loot and (ini.ehBoss or math.random(100) <= (ini.loot.chance or 40)) then
                     local itemObj = Itens.obter(ini.loot.item)
@@ -202,7 +189,7 @@ local function iniciarAventura(ficha)
     }
     local spriteEscolhido = aliasSprites[ficha.sprite] or ficha.sprite or "guerreiro_1"
     local classeNome = ficha.classe or "Guerreiro"
-    local ehConjurador = (classeNome == "Mago") or (ficha.podeMagia == true) or (ficha.vantagens and ficha.vantagens.mago)
+    local ehConjurador = (ficha.podeMagia == true) or (ficha.vantagens and ficha.vantagens.mago)
 
     heroi = Entidade:new({
         nome             = ficha.nome or "Herói da Forja",
@@ -238,6 +225,8 @@ local function iniciarAventura(ficha)
         absorcaoArmadura = ficha.absorcaoArmadura or 0,
         buffRegen        = ficha.buffRegen or 0,
         turnosRegen      = ficha.turnosRegen or 0,
+        pericias         = ficha.pericias or {},
+        ultimoUsoCura    = ficha.ultimoUsoCura or 0,
         flags            = ficha.flags or {},
     })
 
@@ -246,7 +235,12 @@ local function iniciarAventura(ficha)
     end
 
     Camera.centralizarAgora(heroi.x, heroi.y)
-    estadoJogo = "jogo"
+    if ficha.pularIntro or (heroi.flags and heroi.flags.viuIntro) or andarAtual ~= 0 then
+        estadoJogo = "jogo"
+    else
+        heroi.flags.viuIntro = true
+        estadoJogo = "intro"
+    end
 
     if andarAtual == 0 then
         adicionarLog("Bem-vindo à Vila de Peasantbulil! Fale com o Velhinho perto da fonte [E].")
@@ -258,6 +252,7 @@ end
 local function carregarAventura()
     local dados, err = Save.carregar()
     if dados then
+        dados.pularIntro = true
         iniciarAventura(dados)
         adicionarLog("Jogo carregado com sucesso!")
         Efeitos.texto(heroi.x, heroi.y, "CARREGADO!", { 0.3, 1, 0.5 })
@@ -306,6 +301,23 @@ local function abrirBau(c)
     if c.aberto then
         mostrarAviso("O baú já está vazio.", 1.8)
         return
+    end
+    if c.trancado then
+        if Pericias.tem(heroi, "arrombamento") then
+            if (heroi.henzanza + math.random(1, 6) + math.random(1, 6)) > 12 then
+                c.trancado = false
+                adicionarLog("Você destrancou o baú usando Arrombamento!")
+                Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })
+            elseif (heroi.henzanza + math.random(1, 6)) > 12 then
+                c.trancado = false
+                adicionarLog("Você destrancou o baú usando Arrombamento!")
+                Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })
+            else
+                mostrarAviso("Baú trancado! Requer a perícia Arrombamento.", 2.6)
+                adicionarLog("Este baú está trancado (requer perícia Arrombamento).")
+                return
+            end
+        end
     end
     local item = c.item
     if not item then c.aberto = true; return end
@@ -438,11 +450,25 @@ end
 function love.load()
     math.randomseed(os.time())
     love.graphics.setDefaultFilter("nearest", "nearest")
+    love.graphics.setNewFont(15)
     sprites = Sprites.carregar()
     Menu.abrir()
 end
 
 function love.update(dt)
+    if estadoJogo == "intro" then
+        introTimer = introTimer + dt
+        local w, h = love.graphics.getDimensions()
+        for _, b in ipairs(introBrasas) do
+            b.y = b.y + b.vy * dt
+            b.x = b.x + (b.vx + math.sin(introTimer * 2 + b.fase) * 10) * dt
+            if b.y < -10 then
+                b.y = h + 10
+                b.x = math.random(0, w)
+            end
+        end
+        return
+    end
     if _G.AvisoLevelUp and _G.AvisoLevelUp.timer > 0 then
         _G.AvisoLevelUp.timer = _G.AvisoLevelUp.timer - dt
         if _G.AvisoLevelUp.timer <= 0 then _G.AvisoLevelUp = nil end
@@ -466,6 +492,12 @@ function love.update(dt)
 end
 
 function love.keypressed(key)
+    if estadoJogo == "intro" then
+        if key == "return" or key == "kpenter" or key == "space" or key == "escape" then
+            estadoJogo = "jogo"
+        end
+        return
+    end
     if key == "f1" or key == "h" then
         Ajuda.toggle(); return
     end
@@ -515,6 +547,13 @@ function love.keypressed(key)
 
     if estadoJogo == "jogo" and heroi and heroi.vivo then
         if key == "c" then fichaAberta = not fichaAberta
+        elseif key == "k" then
+            local ok, msg, ganho = Pericias.usarCura(heroi)
+            adicionarLog(msg)
+            mostrarAviso(msg, 2.8)
+            if ok and ganho and ganho > 0 then
+                Efeitos.texto(heroi.x, heroi.y, "+" .. ganho .. " HP", { 0.35, 1.0, 0.55 })
+            end
         elseif key == "space" or key == "e" or key == "return" then tentarInteracao()
         elseif key == "f5" then
             Save.salvar(heroi, andarAtual)
@@ -547,13 +586,27 @@ function love.mousepressed(mx, my, button)
     if estadoJogo ~= "jogo" or not heroi then return end
 
     -- Botão [C] Ficha
-    if mx >= 320 and mx <= 435 and my >= 136 and my <= 162 then
+    if mx >= 362 and mx <= 496 and my >= 140 and my <= 170 then
         fichaAberta = not fichaAberta; return
     end
 
     if fichaAberta then
-        local pw, ph = 660, 410
+        local pw, ph = 720, 480
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
+
+        -- Botão [Usar] da perícia Cura dentro da Ficha
+        if Pericias.tem(heroi, "cura") then
+            local cx, cy = px + pw - 104, py + 394
+            if mx >= cx and mx <= cx + 78 and my >= cy and my <= cy + 26 then
+                local ok, msg, ganho = Pericias.usarCura(heroi)
+                adicionarLog(msg)
+                mostrarAviso(msg, 2.8)
+                if ok and ganho and ganho > 0 then
+                    Efeitos.texto(heroi.x, heroi.y, "+" .. ganho .. " HP", { 0.35, 1.0, 0.55 })
+                end
+                return
+            end
+        end
 
         local equipBoxes = {
             { slot = "arma",     item = (heroi.arma and heroi.arma.id ~= "punhos") and heroi.arma or nil,         x = px + 24, y = py + 225, w = 220, h = 34 },
@@ -720,38 +773,67 @@ function love.draw()
     end
 
     if estadoJogo == "intro" then
-        if not introFonte then introFonte = love.graphics.newFont(22) end
+        if not introFonte then introFonte = love.graphics.newFont(20) end
+        if not introTituloFonte then introTituloFonte = love.graphics.newFont(30) end
         if not introBgImg and love.filesystem.getInfo("assets/benzac_peasantbulil.png") then
             introBgImg = love.graphics.newImage("assets/benzac_peasantbulil.png")
             if introBgImg then introBgImg:setFilter("nearest", "nearest") end
         end
 
-        love.graphics.clear(0, 0, 0, 1)
+        -- Fundo noturno sombrio com brasas flutuando
+        love.graphics.clear(0.04, 0.03, 0.06, 1)
 
         if introBgImg then
             local bw, bh = introBgImg:getDimensions()
-            local metadeW = w * 0.50
+            local metadeW = w * 0.48
             local scale = math.max(metadeW / bw, h / bh)
-            love.graphics.setColor(1, 1, 1, 0.30)
+            love.graphics.setColor(1, 0.92, 0.85, 0.28)
             love.graphics.draw(introBgImg, w - bw * scale, (h - bh * scale) * 0.5, 0, scale, scale)
         end
 
+        -- Brasas / fagulhas subindo ao fundo
+        for _, b in ipairs(introBrasas) do
+            local alfa = 0.25 + 0.45 * math.abs(math.sin(introTimer * 3 + b.fase))
+            love.graphics.setColor(1.0, 0.45 + (b.tam * 0.08), 0.14, alfa)
+            love.graphics.rectangle("fill", math.floor(b.x), math.floor(b.y), b.tam, b.tam)
+        end
+
+        -- Moldura clássica Wizardry para o pergaminho da narrativa
+        local boxX, boxY = 48, 52
+        local boxW, boxH = math.min(w - 96, 860), h - 116
+        UI.painel(boxX, boxY, boxW, boxH, { 0.08, 0.07, 0.11, 0.90 }, true)
+
         local prevFont = love.graphics.getFont()
-        love.graphics.setFont(introFonte)
-
         local cfgIntro = DadosIntro or { titulo = "A QUEDA DE PEASANTBULIL", linhas = {} }
-        love.graphics.setColor(1.0, 0.85, 0.25, 1)
-        love.graphics.printf(cfgIntro.titulo or "INTRODUÇÃO", 56, h * 0.14, w * 0.68, "left")
 
-        love.graphics.setColor(0.95, 0.95, 0.97, 1)
-        local startY = h * 0.26
+        -- Título dourado com linha ornamental
+        love.graphics.setFont(introTituloFonte)
+        UI.printSombra(cfgIntro.titulo or "INTRODUÇÃO", boxX + 32, boxY + 26, boxW - 64, "left", UI.PALETA.ouro)
+        love.graphics.setColor(0.82, 0.68, 0.28, 0.75)
+        love.graphics.rectangle("fill", boxX + 32, boxY + 68, boxW - 64, 2)
+
+        -- Parágrafos com fade-in progressivo e quebra automática limpa
+        love.graphics.setFont(introFonte)
+        local curY = boxY + 90
+        local maxW = boxW - 64
         for i, linha in ipairs(cfgIntro.linhas or {}) do
-            love.graphics.printf(linha, 56, startY + (i - 1) * 40, w * 0.68, "left")
+            local delay = (i - 1) * 1.05
+            local alpha = math.max(0, math.min(1, (introTimer - delay) / 0.85))
+            if alpha > 0 then
+                local _, wrapped = introFonte:getWrap(linha, maxW)
+                love.graphics.setColor(0, 0, 0, alpha * 0.85)
+                love.graphics.printf(linha, boxX + 34, curY + 2, maxW, "left")
+                love.graphics.setColor(0.95, 0.93, 0.86, alpha)
+                love.graphics.printf(linha, boxX + 32, curY, maxW, "left")
+                curY = curY + (#wrapped * (introFonte:getHeight() + 4)) + 18
+            end
         end
 
         if prevFont then love.graphics.setFont(prevFont) end
-        love.graphics.setColor(0.75, 0.80, 0.88, 0.92)
-        love.graphics.printf("(pular [enter])", 0, h - 36, w - 24, "right")
+        local pulso = 0.60 + 0.40 * math.sin(introTimer * 4)
+        love.graphics.setColor(0.95, 0.82, 0.36, pulso)
+        love.graphics.printf("[ENTER / ESPAÇO] Continuar    |    [ESC] Pular", boxX, boxY + boxH - 34, boxW - 28, "right")
+        love.graphics.setColor(1, 1, 1, 1)
         return
     end
 
@@ -810,8 +892,8 @@ function love.draw()
 
                 -- 1. Piso isométrico (24x12 @ 3x = 72x36)
                 local imgPiso = (tile == 2) and sprEstrada
-                             or ((tile == 4 or tile == 6) and sprites.escada)
-                             or sprChao
+                or ((tile == 4 or tile == 6) and sprites.escada)
+                or sprChao
                 if imgPiso then
                     love.graphics.setColor(1, 1, 1, 1)
                     love.graphics.draw(imgPiso, px - halfW, py, 0, sc, sc)
@@ -919,9 +1001,9 @@ function love.draw()
     -- Botão [C] Ficha dentro do painel superior (estilo Wizardry)
     if heroi then
         local temPts = (heroi.pontosAtributo or 0) > 0
-        UI.botao(320, 136, 115, 26,
-            temPts and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha",
-            temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
+        UI.botao(362, 140, 134, 30,
+        temPts and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha",
+        temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
     end
 
     -- Botão [F1] Ajuda (estilo Wizardry)
@@ -941,22 +1023,22 @@ function love.draw()
     end
 
     if fichaAberta and heroi then
-        local pw, ph = 660, 410
+        local pw, ph = 720, 480
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
         love.graphics.setColor(0, 0, 0, 0.78)
         love.graphics.rectangle("fill", 0, 0, w, h)
         UI.painel(px, py, pw, ph, UI.PALETA.painelEscuro, true)
 
-        UI.printSombra("CORPO, EQUIPAMENTOS & ATRIBUTOS DO HERÓI", px, py + 16, pw, "center", UI.PALETA.ouro)
+        UI.printSombra("FICHA DO PERSONAGEM — EQUIPAMENTOS, ATRIBUTOS & PERÍCIAS", px, py + 16, pw, "center", UI.PALETA.ouro)
 
-        UI.painel(px + 18, py + 48, 232, 344, UI.PALETA.painel, false)
+        UI.painel(px + 18, py + 48, 232, 412, UI.PALETA.painel, false)
 
         local sprCorpo = sprites[heroi.sprite] or sprites.guerreiro_1
         if sprCorpo then
             love.graphics.setColor(1, 1, 1, 1)
             love.graphics.draw(sprCorpo, px + 86, py + 62, 0, 4, 4)
         end
-        UI.printSombra("Clique: guardar | Arraste fora: chão", px + 22, py + 196, 224, "center", UI.PALETA.cinza)
+        UI.printSombra("Clique: guardar | Arraste fora: chão", px + 22, py + 186, 224, "center", UI.PALETA.cinza)
 
         local equips = {
             { lbl = "Arma",     item = heroi.arma,     y = py + 225 },
@@ -969,21 +1051,20 @@ function love.draw()
             love.graphics.setColor(0.45, 0.40, 0.32)
             love.graphics.rectangle("line", px + 24, eq.y, 220, 34)
             local nomeEq = (eq.item and eq.item.nome) or "Vazio"
-            UI.printSombra(eq.lbl .. ": " .. nomeEq, px + 32, eq.y + 10, nil, nil, UI.PALETA.ouro)
+            UI.printSombra(eq.lbl .. ": " .. nomeEq, px + 30, eq.y + 8, 208, "left", UI.PALETA.ouro)
         end
 
         local rx = px + 266
         local rw = pw - 284
-        UI.printSombra(string.format("%s — Nível %d (%s)", heroi.nome, heroi.nivel, heroi.classe), rx, py + 50, nil, nil, UI.PALETA.pergaminho)
-        UI.printSombra(string.format("XP: %d / %d", heroi.xp, heroi.xpProximo), rx, py + 72, nil, nil, UI.PALETA.cinza)
+        UI.printSombra(string.format("%s — Nível %d", heroi.nome, heroi.nivel), rx, py + 48, nil, nil, UI.PALETA.pergaminho)
+        UI.printSombra(string.format("XP: %d / %d   |   Pontos: %d", heroi.xp, heroi.xpProximo, heroi.pontosAtributo or 0),
+        rx, py + 72, nil, nil, (heroi.pontosAtributo or 0) > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
 
         local pts = heroi.pontosAtributo or 0
-        UI.printSombra("Pontos Disponíveis: " .. pts, rx, py + 94, nil, nil, pts > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
-
         local attrs = {
-            { nome = "Podanza", val = heroi:getPodanza(), base = heroi.podanza, desc = "Ataque físico",      y = py + 120, t = "[1]" },
-            { nome = "Hazanza", val = heroi:getHazanza(), base = heroi.hazanza, desc = "Mana, Fuga e Feats", y = py + 160, t = "[2]" },
-            { nome = "Armanza", val = heroi:getArmanza(), base = heroi.armanza, desc = "Defesa e HP",        y = py + 200, t = "[3]" },
+            { nome = "Podanza", val = heroi:getPodanza(), base = heroi.podanza, desc = "Ataque físico",      y = py + 102, t = "[1]" },
+            { nome = "Hazanza", val = heroi:getHazanza(), base = heroi.hazanza, desc = "Mana, Fuga e Feats", y = py + 140, t = "[2]" },
+            { nome = "Armanza", val = heroi:getArmanza(), base = heroi.armanza, desc = "Defesa e HP",        y = py + 178, t = "[3]" },
         }
         for _, at in ipairs(attrs) do
             love.graphics.setColor(0.11, 0.10, 0.14)
@@ -991,17 +1072,35 @@ function love.draw()
             love.graphics.setColor(0.36, 0.32, 0.26)
             love.graphics.rectangle("line", rx, at.y, rw, 32)
             local extra = (at.val ~= at.base) and string.format(" (%d)", at.val) or ""
-            UI.printSombra(string.format("%s: %d%s", at.nome, at.base, extra), rx + 10, at.y + 8, nil, nil, UI.PALETA.pergaminho)
-            UI.printSombra(at.desc, rx + 135, at.y + 8, nil, nil, UI.PALETA.cinza)
+            UI.printSombra(string.format("%s: %d%s", at.nome, at.base, extra), rx + 10, at.y + 7, nil, nil, UI.PALETA.pergaminho)
+            UI.printSombra(at.desc, rx + 145, at.y + 7, nil, nil, UI.PALETA.cinza)
             if pts > 0 then
                 UI.botao(px + pw - 74, at.y + 4, 42, 24, "+" .. at.t, UI.PALETA.btnJogar)
             end
         end
 
         UI.printSombra(string.format("HP %d/%d  |  Mana %d/%d  |  Feats %d/%d",
-            heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats), rx, py + 256, rw, "center", UI.PALETA.pergaminho)
+        heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats),
+        rx, py + 224, rw, "center", UI.PALETA.pergaminho)
 
-        UI.botao(px + pw - 110, py + ph - 44, 86, 30, "Fechar [C]", UI.PALETA.btnVoltar)
+        -- SEÇÃO DE PERÍCIAS NA FICHA
+        UI.printSombra("PERÍCIAS", rx, py + 258, nil, nil, UI.PALETA.ciano)
+        for i, p in ipairs(Pericias.LISTA) do
+            local pyRow = py + 282 + (i - 1) * 36
+            local tem = Pericias.tem(heroi, p.id)
+            love.graphics.setColor(tem and { 0.12, 0.16, 0.20 } or { 0.09, 0.09, 0.11 })
+            love.graphics.rectangle("fill", rx, pyRow, rw, 30)
+            love.graphics.setColor(tem and UI.PALETA.ciano or { 0.28, 0.26, 0.24 })
+            love.graphics.rectangle("line", rx, pyRow, rw, 30)
+            local tag = tem and "[OK] " or "[--] "
+            UI.printSombra(tag .. p.nome .. " — " .. p.desc, rx + 8, pyRow + 6, rw - 92, "left",
+            tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
+            if p.id == "cura" and tem then
+                UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Usar [K]", UI.PALETA.btnJogar)
+            end
+        end
+
+        UI.botao(px + pw - 122, py + ph - 42, 102, 30, "Fechar [C]", UI.PALETA.btnVoltar)
     end
 
     if itemArrastando and itemArrastando.arrastou then

@@ -62,31 +62,32 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
     if not hero then return end
     local w, h = love.graphics.getDimensions()
 
-    -- 1. Painel de Status (Topo Esquerdo)
-    UI.painel(15, 15, 434, 182, P.painel, true)
+    -- 1. Painel de Status (Topo Esquerdo — rediagramado para fonte 15px)
+    UI.painel(15, 15, 495, 206, P.painel, true)
 
     UI.printSombra(string.format("%s (Nv.%d) | %s", hero.nome or "Herói", hero.nivel or 1, andar and andar.nome or ""),
-        26, 22, nil, nil, P.ouro)
+        26, 22, 472, "left", P.ouro)
 
-    UI.printSombra(string.format("HP: %d/%d   MP: %d/%d   Feats: %d/%d   Ouro: %dG",
+    UI.printSombra(string.format("HP: %d/%d  |  MP: %d/%d  |  Feats: %d/%d  |  %dG",
         hero.hp or 0, hero.maxHp or 1, hero.mana or 0, hero.maxMana or 0,
-        hero.feats or 0, hero.maxFeats or 1, hero.ouro or 0), 26, 44, nil, nil, P.pergaminho)
+        hero.feats or 0, hero.maxFeats or 1, hero.ouro or 0), 26, 46, 472, "left", P.pergaminho)
 
-    UI.barra(26, 65, 410, 8, hero.hp, hero.maxHp, { 0.78, 0.22, 0.22 })
+    UI.barra(26, 70, 472, 10, hero.hp, hero.maxHp, { 0.78, 0.22, 0.22 })
 
     UI.printSombra(string.format("Pod: %d  |  Haz: %d  |  Arm: %d  |  XP: %d/%d",
         hero:getPodanza(), hero:getHazanza(), hero:getArmanza(), hero.xp or 0, hero.xpProximo or 250),
-        26, 79, nil, nil, P.pergaminho)
+        26, 88, 472, "left", P.pergaminho)
 
     local arma     = hero.arma or { nome = "Desarmado", bonus = 0 }
     local armadura = hero.armadura or { nome = "Trapos", defesa = 0 }
     local anelNome = (hero.anel and hero.anel.nome) or "Nenhum"
-    UI.printSombra(string.format("Arma: %s (+%d)  |  Arm: %s (+%d)",
-        arma.nome or "Desarmado", arma.bonus or 0, armadura.nome or "Trapos", armadura.defesa or armadura.bonus or 0),
-        26, 101, nil, nil, P.ouroBrilho)
-    UI.printSombra("Anel: " .. anelNome, 26, 121, nil, nil, P.ciano)
+    UI.printSombra(string.format("Arma: %s (+%d)", arma.nome or "Desarmado", arma.bonus or 0),
+        26, 112, 325, "left", P.ouroBrilho)
+    UI.printSombra(string.format("Armadura: %s (+%d)", armadura.nome or "Trapos", armadura.defesa or armadura.bonus or 0),
+        26, 134, 325, "left", P.ouroBrilho)
+    UI.printSombra("Anel: " .. anelNome, 26, 156, 325, "left", P.ciano)
 
-    UI.printSombra("[F5] Salvar  |  [F9] Carregar  |  [M] Menu  |  [E/Espaço] Interagir", 26, 173, nil, nil, P.cinza)
+    UI.printSombra("[F5] Salvar | [F9] Carregar | [M] Menu | [E] Interagir", 26, 188, 472, "left", P.cinza)
 
     -- 2. Mochila (14 slots)
     local L = Inventario.layout(w)
@@ -122,9 +123,9 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
     end
 
     -- 3. Log de Aventura (Canto Inferior Esquerdo)
-    UI.painel(15, h - 140, 600, 125, P.painelEscuro, true)
+    UI.painel(15, h - 156, 650, 141, P.painelEscuro, true)
     for i, msg in ipairs(combatLog or {}) do
-        UI.printSombra(msg, 26, h - 131 + (i - 1) * 19, nil, nil, P.pergaminho)
+        UI.printSombra(msg, 26, h - 147 + (i - 1) * 21, 628, "left", P.pergaminho)
     end
 
     -- 4. Minimapa (Canto Inferior Direito)

@@ -8,18 +8,18 @@ Inventario.MAX_SLOTS = 14
 
 function Inventario.layout(screenWidth)
     local w = screenWidth or love.graphics.getWidth()
-    local invW = 292
+    local invW = 336
     local invX = w - invW - 15
-    local invY = 52
+    local invY = 54
     return {
         invX = invX, invY = invY, invW = invW,
-        toggleH = 34,
-        openH = 330,
-        colW = 131,
-        slotH = 34,
+        toggleH = 36,
+        openH = 356,
+        colW = 153,
+        slotH = 36,
         gapX = 10,
-        gapY = 6,
-        startY = invY + 42
+        gapY = 7,
+        startY = invY + 44
     }
 end
 

@@ -355,13 +355,13 @@ function Batalha.mousepressed(mx, my, button, heroi)
             { x = 36,  y = barY + 18, w = 135, h = 46, fn = function() heroiAtacar(false) end },
             { x = 180, y = barY + 18, w = 145, h = 46, fn = function() heroiAtacar(true) end },
             { x = 334, y = barY + 18, w = 125, h = 46, fn = function()
-                if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then Batalha.menuAberto = "magias"
-                else adicionarLog("Sem Magia — confie no seu aço!") end
-            end },
+                    if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then Batalha.menuAberto = "magias"
+                    else adicionarLog("Sem Magia — confie no seu aço!") end
+                end },
             { x = 36,  y = barY + 74, w = 210, h = 46, fn = function()
-                if #listarConsumiveisBatalha() == 0 then adicionarLog("Nenhuma poção/buff na mochila!")
-                else Batalha.menuAberto = "itens" end
-            end },
+                    if #listarConsumiveisBatalha() == 0 then adicionarLog("Nenhuma poção/buff na mochila!")
+                    else Batalha.menuAberto = "itens" end
+                end },
             { x = 254, y = barY + 74, w = 205, h = 46, fn = tentarFugir },
         }
         for _, b in ipairs(btns) do
@@ -444,14 +444,14 @@ function Batalha.draw(w, h, heroi, sprites)
         love.graphics.draw(sprH, hx - 48, hy - 68, 0, 4, 4)
     end
 
-    UI.printSombra(heroi.nome .. " (" .. (heroi.classe or "Herói") .. ")", hx - 130, hy + 36, 260, "center", P.ouro)
+    UI.printSombra(heroi.nome, hx - 130, hy + 36, 260, "center", P.ouro)
 
     UI.barra(hx - 90, hy + 58, 180, 10, heroi.hp, heroi.maxHp, { 0.24, 0.76, 0.32 })
 
     UI.printSombra(string.format("HP: %d/%d  |  MP: %d/%d", heroi.hp or 0, heroi.maxHp or 1, heroi.mana or 0, heroi.maxMana or 0),
-        hx - 130, hy + 74, 260, "center", P.pergaminho)
+    hx - 130, hy + 74, 260, "center", P.pergaminho)
     UI.printSombra(string.format("FEATS: %d/%d", heroi.feats or 0, heroi.maxFeats or 1),
-        hx - 130, hy + 94, 260, "center", P.ouro)
+    hx - 130, hy + 94, 260, "center", P.ouro)
 
     local buffs = {}
     if (heroi.turnosPodanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffPodanza .. " POD(" .. heroi.turnosPodanza .. "t)") end
@@ -469,12 +469,12 @@ function Batalha.draw(w, h, heroi, sprites)
     if Batalha.menuAberto == "principal" then
         UI.botao(36,  barY + 18, 135, 46, "[1] Atacar", P.btnCriar)
         UI.botao(180, barY + 18, 145, 46, string.format("[2] Feat (%d)", heroi.feats or 0),
-            (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
+        (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
         local podeM = heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago)
         UI.botao(334, barY + 18, 125, 46, "[3] Magias", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
         UI.botao(36,  barY + 74, 210, 46, "[4] Poções & Buffs", P.btnJogar)
         UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Chefe (Sem Fuga)" or "[5] Fugir",
-            temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
+        temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
     elseif Batalha.menuAberto == "magias" then
         UI.printSombra("MAGIAS [1-6 ou Clique]  (ESC volta):", 38, barY + 12, nil, nil, P.ouro)
         for i, m in ipairs(listarMagiasHeroi(heroi)) do
@@ -483,7 +483,7 @@ function Batalha.draw(w, h, heroi, sprites)
                 local row = (i <= 3) and i or (i - 3)
                 local temMp = (heroi.mana or 0) >= m.custo
                 UI.printSombra(string.format("[%d] %s (%d MP)", i, m.nome, m.custo),
-                    38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, temMp and P.ciano or P.cinzaDesat)
+                38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, temMp and P.ciano or P.cinzaDesat)
             end
         end
     elseif Batalha.menuAberto == "itens" then
@@ -493,7 +493,7 @@ function Batalha.draw(w, h, heroi, sprites)
                 local col = (i <= 3) and 1 or 2
                 local row = (i <= 3) and i or (i - 3)
                 UI.printSombra(string.format("[%d] %s x%d", i, it.item.nome, it.item.qtd or 1),
-                    38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, P.pergaminho)
+                38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, P.pergaminho)
             end
         end
     end

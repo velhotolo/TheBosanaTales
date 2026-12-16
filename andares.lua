@@ -302,7 +302,14 @@ local function gerarAndarIndividual(num)
     -- Baú do andar
     local px, py = acharPosicaoLivre(mapa, ocupados, 3, 2)
     local itemBau = Itens.sortearItem(num)
-    table.insert(baus, { x = px, y = py, aberto = false, item = itemBau })
+    table.insert(baus, { x = px, y = py, aberto = false, trancado = false, item = itemBau })
+
+    -- Baú trancado extra (45% de chance) — requer perícia Arrombamento
+    if math.random(100) <= 45 then
+        local tx, ty = acharPosicaoLivre(mapa, ocupados, 4, 3)
+        local itemRaro = Itens.sortearItem(math.min(Andares.TOTAL_ANDARES, num + 3))
+        table.insert(baus, { x = tx, y = ty, aberto = false, trancado = true, item = itemRaro })
+    end
 
     return {
         numero   = num,

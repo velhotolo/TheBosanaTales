@@ -93,7 +93,8 @@ function UI.botao(x, y, w, h, label, cor, hover, desabilitado, align)
     love.graphics.rectangle("line", x, y, w, h)
 
     local corTexto = desabilitado and UI.PALETA.cinzaDesat or (hover and UI.PALETA.ouro or UI.PALETA.pergaminho)
-    UI.printSombra(label or "", x + 6, y + math.floor((h - 14) / 2), w - 12, align or "center", corTexto)
+    local fh = love.graphics.getFont():getHeight()
+    UI.printSombra(label or "", x + 6, y + math.floor((h - fh) / 2), w - 12, align or "center", corTexto)
 end
 
 function UI.barra(x, y, w, h, atual, maximo, corPreenchimento)

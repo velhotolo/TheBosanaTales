@@ -90,6 +90,8 @@ function Entidade:new(dados)
         ehBoss         = dados.ehBoss or false,
         ehBossFinal    = dados.ehBossFinal or false,
         loot           = dados.loot,
+        pericias       = dados.pericias or {},
+        ultimoUsoCura  = dados.ultimoUsoCura or 0,
         flags          = dados.flags or {},
     }, Entidade)
 
@@ -129,6 +131,7 @@ function Entidade:recalcularDerivados(recuperarTudo)
     if self.ehMonstro then return end
     local pod = self:getPodanza() - ((self.turnosPodanza or 0) > 0 and (self.buffPodanza or 0) or 0)
     local haz = self:getHazanza()
+    local bonusMagia = (self.pericias and self.pericias.magia) and math.random(1, 6) or 0
     local arm = self:getArmanza()
 
     local conjurador = self.podeMagia or (self.vantagens and self.vantagens.mago)
@@ -290,7 +293,7 @@ function Entidade:rolarDados(qtd)
 end
 
 function Entidade:atacar(alvo)
-    local dadosAtk = 1 + (self.featsArmados or 0) + (self.buffFuria or 0)
+    local dadosAtk = 1 + (self.featsArmados or 0) + (self.buffFuria or 0) + ((self.pericias and self.pericias.luta) and 1 or 0)
     if self.ehBoss then dadosAtk = dadosAtk + 1 end
     if self.desvantagens and self.desvantagens.fragil and self.hp <= math.floor(self.maxHp / 2) then
         dadosAtk = math.max(1, dadosAtk - 1)
@@ -358,9 +361,10 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     local target = alvoUnico or lista[1]
     local dado = math.random(1, 6)
     local haz = self:getHazanza()
+    local bonusMagia = (self.pericias and self.pericias.magia) and math.random(1, 6) or 0
 
     if info.tipo == "dano_unico" then
-        local dmg = math.max(2, (dado + haz + 8) - math.floor(target:getArmanza() / 4))
+        local dmg = math.max(2, (dado + bonusMagia + haz + 8) - math.floor(target:getArmanza() / 4))
         target:receberDano(dmg)
         return true, string.format("%s atingiu %s (-%d HP)!", info.nome, target.nome, dmg)
     elseif info.tipo == "cura" then
@@ -373,7 +377,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         local acertados = 0
         for _, mob in ipairs(lista) do
             if mob.vivo then
-                local dmg = math.max(3, baseDado + (haz*3) - math.floor(mob:getArmanza() / 3))
+                local dmg = math.max(3, baseDado + bonusMagia + (haz*3) - math.floor(mob:getArmanza() / 3))
                 mob:receberDano(dmg)
                 acertados = acertados + 1
             end
@@ -384,20 +388,20 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         self.absorcaoArmadura = math.max(self.absorcaoArmadura or 0, 4)
         return true, "Escudayn Arcano! Absorve 4 de dano por 5 turnos."
     elseif info.tipo == "dano_fogo" then
-        local dmg = math.max(4, math.random(1, 6) + math.random(1, 6) + 3 + (haz*4) - math.floor(target:getArmanza() / 6))
+        local dmg = math.max(4, math.random(1, 6) + math.random(1, 6) + bonusMagia + 3 + (haz*4) - math.floor(target:getArmanza() / 6))
         target:receberDano(dmg)
         if Efeitos and Efeitos.fogoPixelado and target.x and target.y and not target.emBatalhaTela then Efeitos.fogoPixelado(target.x, target.y, true) end
         if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then Efeitos.dano(target.x, target.y, dmg, true, { 1.0, 0.55, 0.15 }, true) end
         return true, string.format("%s incinerou %s (-%d HP)!", info.nome, target.nome, dmg)
     elseif info.tipo == "controle" then
-        local dmg = math.max(2, dado + haz*2)
+        local dmg = math.max(2, dado + bonusMagia + haz*2)
         target:receberDano(dmg)
         target.paralisado = true
         if Efeitos and Efeitos.geloPixelado and target.x and target.y and not target.emBatalhaTela then Efeitos.geloPixelado(target.x, target.y, true) end
         if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then Efeitos.dano(target.x, target.y, dmg, false, { 0.45, 0.88, 1.0 }, true) end
         return true, string.format("%s congelou %s (-%d HP e paralisado)!", info.nome, target.nome, dmg)
     elseif info.tipo == "cadeia" then
-        local dmgPrincipal = math.max(4, (dado + 4 + haz*2) - math.floor(target:getArmanza() / 4))
+        local dmgPrincipal = math.max(4, (dado + bonusMagia + 4 + haz*2) - math.floor(target:getArmanza() / 4))
         target:receberDano(dmgPrincipal)
         for _, mob in ipairs(lista) do
             if mob ~= target and mob.vivo then
@@ -406,7 +410,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         end
         return true, string.format("%s encadeou choque pelo bando (-%d HP no alvo)!", info.nome, dmgPrincipal)
     elseif info.tipo == "dreno" then
-        local dmg = math.max(3, dado + (haz*2) + 2 - math.floor(target:getArmanza() / 4))
+        local dmg = math.max(3, dado + bonusMagia + (haz*2) + 2 - math.floor(target:getArmanza() / 4))
         target:receberDano(dmg)
         local cura = math.max(2, math.floor(dmg * 0.6))
         self.hp = math.min(self.maxHp, self.hp + cura)
@@ -414,7 +418,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     elseif info.tipo == "debuff_area" then
         for _, mob in ipairs(lista) do
             if mob.vivo then
-                mob:receberDano(math.max(2, dado + math.floor(haz)))
+                mob:receberDano(math.max(2, dado + bonusMagia + math.floor(haz)))
                 mob.armanza = math.max(0, (mob.armanza or 1) - 3)
             end
         end
@@ -430,7 +434,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         target.confuso = true
         return true, string.format("%s confundiu %s!", info.nome, target.nome)
     elseif info.tipo == "dano_pesado" then
-        local base = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + (haz * 4)
+        local base = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 4)
         for _, mob in ipairs(lista) do
             if mob.vivo then mob:receberDano(math.max(6, base - math.floor(mob:getArmanza() / 6))) end
         end
@@ -439,14 +443,14 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         local totalDreno = 0
         for _, mob in ipairs(lista) do
             if mob.vivo then
-                mob:receberDano(math.max(4, dado + haz*4))
+                mob:receberDano(math.max(4, dado + bonusMagia + haz*4))
                 totalDreno = totalDreno + 4
             end
         end
         self.mana = math.min(self.maxMana, self.mana + totalDreno)
         return true, string.format("Buraconegrayn restaurou +%d de Mana!", totalDreno)
     elseif info.tipo == "suprema" then
-        local danoPuro = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + (haz * 6)
+        local danoPuro = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 6)
         for _, mob in ipairs(lista) do
             if mob.vivo then mob:receberDano(danoPuro) end
         end

@@ -9,6 +9,8 @@ local Efeitos = {
     shakeTimer = 0
 }
 
+local fonteDano = nil
+
 function Efeitos.shake(forca, duracao)
     Efeitos.shakeForca = math.max(Efeitos.shakeForca or 0, forca or 5)
     Efeitos.shakeTimer = math.max(Efeitos.shakeTimer or 0, duracao or 0.15)
@@ -30,21 +32,23 @@ function Efeitos.limpar()
     Efeitos.shakeTimer = 0
 end
 
--- Se noGrid=true, x,y são coordenadas de grade (convertidas via gridToScreen).
--- Se noGrid=false, x,y já são coordenadas de tela (ex.: posição exata do inimigo na batalha).
-function Efeitos.texto(x, y, msg, cor, noGrid)
+function Efeitos.texto(x, y, msg, cor, noGrid, ehDano)
     if noGrid == nil then noGrid = (x <= 40 and y <= 40) end
     table.insert(Efeitos.textos, {
         x = x, y = y, noGrid = noGrid,
-        msg = msg, cor = cor or { 1, 1, 1 },
-        tempo = 0, duracao = 1.05, vy = -40, offY = 0
+        msg = tostring(msg or ""), cor = cor or { 1, 1, 1 },
+        ehDano = ehDano or false,
+        tempo = 0,
+        duracao = ehDano and 2.2 or 1.45,
+        vy = ehDano and -20 or -28,
+        offY = 0
     })
 end
 
 function Efeitos.dano(x, y, valor, critico, corCustom, noGrid)
     local txt = (type(valor) == "number") and ("-" .. tostring(math.floor(valor))) or tostring(valor)
     local cor = corCustom or (critico and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
-    Efeitos.texto(x, y, txt, cor, noGrid)
+    Efeitos.texto(x, y, txt, cor, noGrid, true)
     Efeitos.spawnPixelBurst(x, y, cor, critico and 16 or 10, 95, noGrid)
 end
 
@@ -172,7 +176,12 @@ function Efeitos.update(dt)
 end
 
 function Efeitos.draw(gridToScreen)
+    if not fonteDano then
+        fonteDano = love.graphics.newFont(28)
+    end
+    local fonteAntiga = love.graphics.getFont()
     local r, g, b, a = love.graphics.getColor()
+
     for _, f in ipairs(Efeitos.flashes) do
         local sx, sy = f.x, f.y
         if f.noGrid and gridToScreen then sx, sy = gridToScreen(f.x, f.y) end
@@ -192,13 +201,23 @@ function Efeitos.draw(gridToScreen)
     for _, t in ipairs(Efeitos.textos) do
         local sx, sy = t.x, t.y
         if t.noGrid and gridToScreen then sx, sy = gridToScreen(t.x, t.y) end
-        sy = sy + t.offY - 18
-        local alpha = 1.0 - (t.tempo / t.duracao)
+        sy = sy + t.offY - 24
+        local prog = t.tempo / t.duracao
+        local alpha = (prog < 0.60) and 1.0 or (1.0 - (prog - 0.60) / 0.40)
+        if t.ehDano then
+            love.graphics.setFont(fonteDano)
+        elseif fonteAntiga then
+            love.graphics.setFont(fonteAntiga)
+        end
         love.graphics.setColor(0, 0, 0, alpha)
-        love.graphics.printf(t.msg, sx - 89, sy + 1, 180, "center")
+        love.graphics.printf(t.msg, sx - 112, sy + 2, 224, "center")
+        love.graphics.printf(t.msg, sx - 108, sy + 2, 224, "center")
+        love.graphics.printf(t.msg, sx - 110, sy - 1, 224, "center")
         love.graphics.setColor(t.cor[1], t.cor[2], t.cor[3], alpha)
-        love.graphics.printf(t.msg, sx - 90, sy, 180, "center")
+        love.graphics.printf(t.msg, sx - 110, sy, 224, "center")
     end
+
+    if fonteAntiga then love.graphics.setFont(fonteAntiga) end
     love.graphics.setColor(r, g, b, a)
 end
 

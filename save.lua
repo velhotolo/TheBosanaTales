@@ -67,6 +67,8 @@ function Save.salvar(heroi, andarAtual)
         armadura         = heroi.armadura,
         anel             = heroi.anel,
         inventario       = heroi.inventario,
+        pericias         = heroi.pericias,
+        ultimoUsoCura    = heroi.ultimoUsoCura,
         flags            = heroi.flags,
     }
     return love.filesystem.write(ARQUIVO, "return " .. serializar(dados))
