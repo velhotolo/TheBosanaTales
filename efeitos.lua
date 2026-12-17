@@ -19,7 +19,7 @@ end
 function Efeitos.getShakeOffset()
     if Efeitos.shakeTimer > 0 then
         return math.floor((math.random() * 2 - 1) * Efeitos.shakeForca),
-               math.floor((math.random() * 2 - 1) * Efeitos.shakeForca)
+        math.floor((math.random() * 2 - 1) * Efeitos.shakeForca)
     end
     return 0, 0
 end

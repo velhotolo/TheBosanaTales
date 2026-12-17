@@ -304,11 +304,11 @@ local function abrirBau(c)
     end
     if c.trancado then
         if Pericias.tem(heroi, "arrombamento") then
-            if (heroi.henzanza + math.random(1, 6) + math.random(1, 6)) > 12 then
+            if (heroi.hazanza + math.random(1, 6) + math.random(1, 6)) > 12 then
                 c.trancado = false
                 adicionarLog("Você destrancou o baú usando Arrombamento!")
                 Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })
-            elseif (heroi.henzanza + math.random(1, 6)) > 12 then
+            elseif (heroi.hazanza + math.random(1, 6)) > 12 then
                 c.trancado = false
                 adicionarLog("Você destrancou o baú usando Arrombamento!")
                 Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })

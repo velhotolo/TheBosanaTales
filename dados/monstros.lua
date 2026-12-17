@@ -75,7 +75,7 @@ return {
         nome = "Chefe Goblin Mamadillies", sprite = "boss_goblin", ehBoss = true,
         pod = 6, haz = 2, arm = 4, maxHp = 205, xp = 850, ouro = { 90, 130 },
         vantagens = { lutador = true, lutador = true, lutador = true },
-        loot = { item = "machado_ferro", chance = 100 }
+        loot = { item = "machado_ferro", chance = 50 }
     },
 
     -- =====================================================================
@@ -197,7 +197,7 @@ return {
     },
     fantasma = {
         nome = "Espectro Gélido", sprite = "fantasma",
-        pod = 7, haz = 5, arm = 3, maxHp = 68, mana = 30, maxMana = 30, xp = 335, ouro = { 28, 44 },
+        pod = 9, haz = 5, arm = 3, maxHp = 68, mana = 30, maxMana = 30, xp = 335, ouro = { 28, 44 },
         magias = { { nome = "Toque Congelante", custo = 10, tipo = "ataque", potencia = 18, chanceUso = 55 } }
     },
     mumia = {
@@ -340,10 +340,10 @@ return {
     },
     boss_final_benzac = {
         nome = "Benzac Primordial", sprite = "boss_final_benzac", ehBoss = true, ehBossFinal = true,
-        pod = 17, haz = 7, arm = 10, maxHp = 880, mana = 85, maxMana = 85, xp = 8000, ouro = { 900, 1200 },
+        pod = 24, haz = 15, arm = 18, maxHp = 3250, mana = 185, maxMana = 185, xp = 80000, ouro = { 900, 1200 },
         vantagens = { resistencia = true, lutador = true },
         magias = {
-            { nome = "Fusão Nuclear Orgânica",    custo = 24, tipo = "ataque", potencia = 44, chanceUso = 48 },
+            { nome = "Fusão Nuclear Orgânica",    custo = 24, tipo = "ataque", potencia = 44, chanceUso = 88 },
             { nome = "Regeneração Celular Total", custo = 24, tipo = "cura",   potencia = 65, chanceUso = 28 }
         },
         loot = { item = "trofeu_mestre_da_forja", chance = 100 }

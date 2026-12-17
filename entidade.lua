@@ -2,22 +2,23 @@
 -- ENTIDADE.LUA — Ficha, Anéis, Buffs, Progressão, Magias e Combate
 -- =========================================================================
 local Traits = require("traits")
+local Pericias = require("pericias")
 
 local Entidade = {}
 local Efeitos = (pcall(require, "efeitos") and require("efeitos")) or nil
 Entidade.__index = Entidade
 
 Entidade.MAGIAS_POR_NIVEL = {
-    fadudayn      = { nivel = 1,  custo = 1,  tipo = "dano_unico",  nome = "Fadudayn" },
-    curatorayn    = { nivel = 1,  custo = 2,  tipo = "cura",        nome = "Toque Curatorayn" },
+    fadudayn      = { nivel = 1,  custo = 2,  tipo = "dano_unico",  nome = "Fadudayn" },
+    curatorayn    = { nivel = 1,  custo = 3,  tipo = "cura",        nome = "Toque Curatorayn" },
     nuvemayn      = { nivel = 2,  custo = 3,  tipo = "dano_area",   nome = "Nuvem Estaticayn" },
-    escudayn      = { nivel = 3,  custo = 3,  tipo = "buff_arm",    nome = "Escudayn Arcano" },
+    escudayn      = { nivel = 3,  custo = 4,  tipo = "buff_arm",    nome = "Escudayn Arcano" },
     boladefogayn  = { nivel = 5,  custo = 5,  tipo = "dano_fogo",   nome = "Boladefogayn" },
-    congelayn     = { nivel = 6,  custo = 7,  tipo = "controle",    nome = "Sopro Congelayn" },
-    relampagayn   = { nivel = 7,  custo = 8,  tipo = "cadeia",      nome = "Relampagayn" },
+    congelayn     = { nivel = 6,  custo = 5,  tipo = "controle",    nome = "Sopro Congelayn" },
+    relampagayn   = { nivel = 7,  custo = 7,  tipo = "cadeia",      nome = "Relampagayn" },
     sanguessugayn = { nivel = 9,  custo = 9,  tipo = "dreno",       nome = "Sanguessugayn" },
     tentacolayn   = { nivel = 10, custo = 10, tipo = "debuff_area", nome = "Tentacolayn Abissal" },
-    blizzardayn   = { nivel = 11, custo = 11, tipo = "dano_area",   nome = "Ventania Blizzardayn" },
+    blizzardayn   = { nivel = 11, custo = 11, tipo = "dano_area",   nome = "Blizzardayn" },
     furiarcanayn  = { nivel = 13, custo = 12, tipo = "buff_furia",  nome = "Furiarcanayn" },
     pedrayn       = { nivel = 14, custo = 13, tipo = "buff_pedra",  nome = "Carapaça Pedrayn" },
     pesadelayn    = { nivel = 15, custo = 14, tipo = "confusao",    nome = "Névoa Pesadelayn" },
@@ -238,7 +239,7 @@ function Entidade:ganharXP(valor)
             subTexto = subTexto .. string.format("\n[+] %d Ponto(s) de Atributo! Pressione [C]", self.pontosAtributo)
         end
         _G.AvisoLevelUp = {
-            titulo = string.format("★ LEVEL UP! NÍVEL %d ALCANÇADO ★", self.nivel),
+            titulo = string.format("LEVEL UP! NÍVEL %d ALCANÇADO", self.nivel),
             subtitulo = subTexto,
             timer = 5.0
         }
@@ -331,6 +332,9 @@ function Entidade:atacar(alvo)
         if self.vantagens and self.vantagens.ambi then
             danoFinal = danoFinal + math.max(1, math.floor(danoFinal * 0.5))
         end
+        if Pericias.tem(self, "luta") then
+            danoFinal = danoFinal + math.random(1, 6)
+        end
     end
 
     alvo:receberDano(danoFinal)
@@ -345,118 +349,176 @@ end
 
 function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     if not self.podeMagia and not (self.vantagens and self.vantagens.mago) then
-        return false, "Sem Magia — confie no seu aço!"
+        return false, "Sem acesso a magia."
     end
+
     local info = Entidade.MAGIAS_POR_NIVEL[idMagia]
-    if not info then return false, "Magia inexistente!" end
+    if not info then
+        return false, "Magia inexistente."
+    end
     if (self.nivel or 1) < info.nivel then
-        return false, string.format("Nível insuficiente! Exige Nv. %d.", info.nivel)
+        return false, string.format("Nivel insuficiente (exige Nv. %d).", info.nivel)
     end
     if (self.mana or 0) < info.custo then
-        return false, string.format("Mana insuficiente! Custo: %d MP.", info.custo)
+        return false, string.format("Mana insuficiente (custo: %d MP).", info.custo)
     end
 
     self.mana = self.mana - info.custo
-    local lista = (type(alvos) == "table" and alvos) or { alvos }
+
+    local lista = {}
+    if type(alvos) == "table" then
+        for _, v in ipairs(alvos) do
+            table.insert(lista, v)
+        end
+    elseif alvos then
+        table.insert(lista, alvos)
+    end
+
     local target = alvoUnico or lista[1]
     local dado = math.random(1, 6)
     local haz = self:getHazanza()
-    local bonusMagia = (self.pericias and self.pericias.magia) and math.random(1, 6) or 0
+    local temMagia = Pericias.tem(self, "magia")
+    local bonusMagia = temMagia and (math.random(1, 6) + math.random(1, 6)) or 0
 
     if info.tipo == "dano_unico" then
-        local dmg = math.max(2, (dado + bonusMagia + haz + 8) - math.floor(target:getArmanza() / 4))
-        target:receberDano(dmg)
-        return true, string.format("%s atingiu %s (-%d HP)!", info.nome, target.nome, dmg)
+        local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
+        local dmg = math.max(2, (dado + bonusMagia + haz + 4) - defAlvo)
+        if target then target:receberDano(dmg) end
+        return true, string.format("%s atingiu %s (-%d HP).", info.nome, target and target.nome or "alvo", dmg)
+
     elseif info.tipo == "cura" then
-        local cura = 10 + (haz * 3)
-        local antes = self.hp
-        self.hp = math.min(self.maxHp, self.hp + cura)
-        return true, string.format("%s restaurou +%d HP!", info.nome, self.hp - antes)
+        local cura = 10 + (haz * 2) + bonusMagia
+        local antes = self.hp or 0
+        self.hp = math.min(self.maxHp, antes + cura)
+        return true, string.format("%s restaurou +%d HP.", info.nome, self.hp - antes)
+
     elseif info.tipo == "dano_area" then
-        local baseDado = (idMagia == "blizzardayn") and (math.random(1, 6) + math.random(1, 6)) or dado
+        local baseDado = (idMagia == "blizzardayn")
+        and (math.random(1, 6) + math.random(1, 6))
+        or dado
         local acertados = 0
         for _, mob in ipairs(lista) do
-            if mob.vivo then
-                local dmg = math.max(3, baseDado + bonusMagia + (haz*3) - math.floor(mob:getArmanza() / 3))
+            if mob and mob.vivo then
+                local defMob = math.floor((mob:getArmanza() or 0) / 2)
+                local dmg = math.max(3, baseDado + bonusMagia + (haz * 2) - defMob)
                 mob:receberDano(dmg)
                 acertados = acertados + 1
             end
         end
-        return true, string.format("%s atingiu %d inimigos em área!", info.nome, acertados)
+        return true, string.format("%s atingiu %d inimigos em area.", info.nome, acertados)
+
     elseif info.tipo == "buff_arm" then
         self.turnosArmadura = (self.turnosArmadura or 0) + 5
         self.absorcaoArmadura = math.max(self.absorcaoArmadura or 0, 4)
-        return true, "Escudayn Arcano! Absorve 4 de dano por 5 turnos."
+        return true, "Escudayn Arcano ativo (+4 absorcao por 5 turnos)."
+
     elseif info.tipo == "dano_fogo" then
-        local dmg = math.max(4, math.random(1, 6) + math.random(1, 6) + bonusMagia + 3 + (haz*4) - math.floor(target:getArmanza() / 6))
-        target:receberDano(dmg)
-        if Efeitos and Efeitos.fogoPixelado and target.x and target.y and not target.emBatalhaTela then Efeitos.fogoPixelado(target.x, target.y, true) end
-        if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then Efeitos.dano(target.x, target.y, dmg, true, { 1.0, 0.55, 0.15 }, true) end
-        return true, string.format("%s incinerou %s (-%d HP)!", info.nome, target.nome, dmg)
+        local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
+        local dmg = math.max(4, math.random(1, 6) + math.random(1, 6) + bonusMagia + 3 + (haz * 2) - defAlvo)
+        if target then
+            target:receberDano(dmg)
+            if Efeitos and Efeitos.fogoPixelado and target.x and target.y and not target.emBatalhaTela then
+                Efeitos.fogoPixelado(target.x, target.y, true)
+            end
+            if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then
+                Efeitos.dano(target.x, target.y, dmg, true, { 1.0, 0.55, 0.15 }, true)
+            end
+        end
+        return true, string.format("%s incinerou %s (-%d HP).", info.nome, target and target.nome or "alvo", dmg)
+
     elseif info.tipo == "controle" then
-        local dmg = math.max(2, dado + bonusMagia + haz*2)
-        target:receberDano(dmg)
-        target.paralisado = true
-        if Efeitos and Efeitos.geloPixelado and target.x and target.y and not target.emBatalhaTela then Efeitos.geloPixelado(target.x, target.y, true) end
-        if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then Efeitos.dano(target.x, target.y, dmg, false, { 0.45, 0.88, 1.0 }, true) end
-        return true, string.format("%s congelou %s (-%d HP e paralisado)!", info.nome, target.nome, dmg)
+        local dmg = math.max(2, dado + bonusMagia + (haz * 2))
+        if target then
+            target:receberDano(dmg)
+            target.paralisado = true
+            if Efeitos and Efeitos.geloPixelado and target.x and target.y and not target.emBatalhaTela then
+                Efeitos.geloPixelado(target.x, target.y, true)
+            end
+            if Efeitos and Efeitos.dano and target.x and target.y and not target.emBatalhaTela then
+                Efeitos.dano(target.x, target.y, dmg, false, { 0.45, 0.88, 1.0 }, true)
+            end
+        end
+        return true, string.format("%s congelou %s (-%d HP e paralisado).", info.nome, target and target.nome or "alvo", dmg)
+
     elseif info.tipo == "cadeia" then
-        local dmgPrincipal = math.max(4, (dado + bonusMagia + 4 + haz*2) - math.floor(target:getArmanza() / 4))
-        target:receberDano(dmgPrincipal)
+        local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
+        local dmgPrincipal = math.max(4, (dado + bonusMagia + 4 + (haz * 2)) - defAlvo)
+        if target then target:receberDano(dmgPrincipal) end
         for _, mob in ipairs(lista) do
-            if mob ~= target and mob.vivo then
+            if mob and mob ~= target and mob.vivo then
                 mob:receberDano(math.max(2, math.floor(dmgPrincipal * 0.6)))
             end
         end
-        return true, string.format("%s encadeou choque pelo bando (-%d HP no alvo)!", info.nome, dmgPrincipal)
+        return true, string.format("%s encadeou choque (-%d HP no alvo principal).", info.nome, dmgPrincipal)
+
     elseif info.tipo == "dreno" then
-        local dmg = math.max(3, dado + bonusMagia + (haz*2) + 2 - math.floor(target:getArmanza() / 4))
-        target:receberDano(dmg)
+        local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
+        local dmg = math.max(3, dado + bonusMagia + (haz * 2) + 2 - defAlvo)
+        if target then target:receberDano(dmg) end
         local cura = math.max(2, math.floor(dmg * 0.6))
-        self.hp = math.min(self.maxHp, self.hp + cura)
-        return true, string.format("%s drenou %d HP (+%d cura)!", info.nome, dmg, cura)
+        self.hp = math.min(self.maxHp, (self.hp or 0) + cura)
+        return true, string.format("%s drenou %d HP (+%d cura).", info.nome, dmg, cura)
+
     elseif info.tipo == "debuff_area" then
         for _, mob in ipairs(lista) do
-            if mob.vivo then
-                mob:receberDano(math.max(2, dado + bonusMagia + math.floor(haz)))
+            if mob and mob.vivo then
+                mob:receberDano(math.max(2, dado + bonusMagia + haz))
                 mob.armanza = math.max(0, (mob.armanza or 1) - 3)
             end
         end
-        return true, "Tentacolayn reduziu Armanza de todos os inimigos!"
+        return true, "Tentacolayn reduziu Armanza dos inimigos."
+
     elseif info.tipo == "buff_furia" then
         self.buffFuria = 2
         self.turnosFuria = 4
-        return true, "Furiarcanayn! +2d6 nos próximos 4 ataques."
+        return true, "Furiarcanayn ativo (+2 dados extras por 4 turnos)."
+
     elseif info.tipo == "buff_pedra" then
         self.turnosPedra = 5
-        return true, "Carapaça Pedrayn! -8 de dano por 5 rodadas."
+        return true, "Carapaca Pedrayn ativa (-8 dano por 5 rodadas)."
+
     elseif info.tipo == "confusao" then
-        target.confuso = true
-        return true, string.format("%s confundiu %s!", info.nome, target.nome)
+        if target then target.confuso = true end
+        return true, string.format("%s confundiu %s.", info.nome, target and target.nome or "alvo")
+
     elseif info.tipo == "dano_pesado" then
         local base = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 4)
         for _, mob in ipairs(lista) do
-            if mob.vivo then mob:receberDano(math.max(6, base - math.floor(mob:getArmanza() / 6))) end
+            if mob and mob.vivo then
+                local defMob = math.floor((mob:getArmanza() or 0) / 6)
+                mob:receberDano(math.max(6, base - defMob))
+            end
         end
-        return true, "Queda de Meteorayn devastou o bando!"
+        return true, "Queda de Meteorayn atingiu a area."
+
     elseif info.tipo == "vortice" then
         local totalDreno = 0
         for _, mob in ipairs(lista) do
-            if mob.vivo then
-                mob:receberDano(math.max(4, dado + bonusMagia + haz*4))
-                totalDreno = totalDreno + 4
+            if mob and mob.vivo then
+                local dmg = math.max(4, dado + bonusMagia + (haz * 4))
+                mob:receberDano(dmg)
+                totalDreno = totalDreno + math.max(1, math.floor(dmg * 0.25))
             end
         end
-        self.mana = math.min(self.maxMana, self.mana + totalDreno)
-        return true, string.format("Buraconegrayn restaurou +%d de Mana!", totalDreno)
+        self.mana = math.min(self.maxMana, (self.mana or 0) + totalDreno)
+        return true, string.format("Buraconegrayn restaurou +%d de Mana.", totalDreno)
+
     elseif info.tipo == "suprema" then
-        local danoPuro = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 6)
-        for _, mob in ipairs(lista) do
-            if mob.vivo then mob:receberDano(danoPuro) end
+        local qtdDados = temMagia and 6 or 4
+        local danoPuro = bonusMagia + (haz * 4)
+        for _ = 1, qtdDados do
+            danoPuro = danoPuro + math.random(1, 6)
         end
-        return true, string.format("Ira Apocalipsayn causou %d de dano absoluto!", danoPuro)
+        for _, mob in ipairs(lista) do
+            if mob and mob.vivo then
+                mob:receberDano(danoPuro)
+            end
+        end
+        return true, string.format("Ira Apocalipsayn causou %d de dano.", danoPuro)
     end
-    return true, "Magia conjurada!"
+
+    return true, "Magia conjurada."
 end
 
+-- No final do arquivo entidade.lua:
 return Entidade

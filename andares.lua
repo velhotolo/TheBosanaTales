@@ -11,6 +11,7 @@
 local Bestiario = require("bestiario")
 local Npcs      = require("dados.npcs")
 local Itens     = require("itens")
+local Pericias  = require("pericias")
 
 local Andares = {}
 Andares.TOTAL_ANDARES = 36
@@ -18,13 +19,21 @@ Andares.TOTAL_ANDARES = 36
 local BIOMAS = {
     [0] = { id = "vila",     nome = "Vila de Peasantbulil", cor = { 1.0, 1.0, 1.0 } },
     [1] = { id = "floresta", nome = "Ruínas de Pedra",      cor = { 0.95, 0.95, 0.92 } },
-    -- Esgoto sujo e escuro (sem verde-limão radioativo!)
     [2] = { id = "lodo",     nome = "Esgotos de Lodo",      cor = { 0.52, 0.54, 0.44 } },
     [3] = { id = "lava",     nome = "Forja de Lava",        cor = { 1.0, 0.55, 0.35 } },
     [4] = { id = "cripta",   nome = "Cripta Gélida",        cor = { 0.65, 0.82, 0.98 } },
     [5] = { id = "hightech", nome = "Setor High-Tech",      cor = { 0.45, 0.85, 0.92 } },
     [6] = { id = "abismo",   nome = "Núcleo do Abismo",     cor = { 0.78, 0.42, 0.92 } },
 }
+
+local function clonarTabelaSimples(orig)
+    if type(orig) ~= "table" then return orig end
+    local copia = {}
+    for k, v in pairs(orig) do
+        copia[k] = clonarTabelaSimples(v)
+    end
+    return copia
+end
 
 -- -------------------------------------------------------------------------
 -- ANDAR 0: VILA DE PEASANTBULIL (3 Lojas, Fonte Central, Velhinho de Preto)
@@ -71,34 +80,32 @@ local function gerarVilaInicial()
     -- Copia NPCs da vila definidos em dados/npcs.lua
     local npcs = {}
     for _, n in ipairs(Npcs.vila) do
-        local copia = {}
-        for k, v in pairs(n) do copia[k] = v end
-        table.insert(npcs, copia)
+        table.insert(npcs, clonarTabelaSimples(n))
     end
 
-    -- Baú de boas-vindas com anel inicial escondido no jardim leste
+    -- Baú de boas-vindas com poção inicial no jardim leste
     local baus = {
         {
-            x = 13, y = 9, aberto = false,
+            x = 13, y = 9, aberto = false, trancado = false,
             item = Itens.criar("pocao_cura_leve")
         }
     }
 
     return {
-        numero   = 0,
-        ehVila   = true,
-        nome     = "Vila de Peasantbulil",
-        spawnX   = 6,
-        spawnY   = 6,
-        fonteX   = 8,
-        fonteY   = 6,
-        mapa     = mapa,
-        npcs     = npcs,
-        inimigos = {},
+        numero     = 0,
+        ehVila     = true,
+        nome       = "Vila de Peasantbulil",
+        spawnX     = 6,
+        spawnY     = 6,
+        fonteX     = 8,
+        fonteY     = 6,
+        mapa       = mapa,
+        npcs       = npcs,
+        inimigos   = {},
         baus       = baus,
         itensChao  = {},
         tema       = "vila",
-        corTema  = BIOMAS[0].cor,
+        corTema    = BIOMAS[0].cor,
     }
 end
 
@@ -173,7 +180,213 @@ local function acharPosicaoLivre(mapa, ocupados, minX, minY)
     return 2, 2
 end
 
--- Todos os 36 andares populados com os 32 monstros originais + 20 NOVOS monstros!
+local function criarBauManual(opts)
+    opts = opts or {}
+    local andar = opts.andar or 1
+    local trancado = true
+    if opts.trancado ~= nil then
+        trancado = opts.trancado
+    end
+    local cd = opts.cd or (Pericias and Pericias.cdPorAndar and Pericias.cdPorAndar(andar) or 12)
+
+    local itemResolvido = opts.item
+    if not itemResolvido and opts.itemId and Itens and Itens.criar then
+        itemResolvido = Itens.criar(opts.itemId)
+    end
+    if not itemResolvido then
+        itemResolvido = {
+            id = opts.itemId or opts.icone or "item_manual",
+            nome = opts.nomeItem or opts.icone or "Item",
+            icone = opts.icone or "icone_padrao",
+            quantidade = opts.quantidade or 1,
+        }
+    end
+
+    return {
+        tipo = "bau",
+        andar = andar,
+        trancado = trancado,
+        aberto = false,
+        icone = opts.icone or itemResolvido.icone or "icone_padrao",
+        item = itemResolvido,
+        conteudo = opts.conteudo or {
+            icone = opts.icone or itemResolvido.icone or "icone_padrao",
+            nome = opts.nomeItem or itemResolvido.nome or "Item",
+            quantidade = opts.quantidade or 1,
+        },
+        teste = trancado and {
+            pericia = opts.pericia or "arrombamento",
+            cd = cd,
+            andar = andar,
+            resolvido = false,
+        } or nil,
+    }
+end
+
+-- Preencha aqui os baús fixos por andar (andar, trancado, cd, icone, itemId / nomeItem, pericia)
+local BAUS_MANUAIS = {
+    [6] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 14,
+        icone = "machado_ferro",
+        nomeItem = "Machado de Ferro",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [3] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 9,
+        icone = "pocao_vida",
+        nomeItem = "Poção de Vida",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [7] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 12,
+        icone = "pocao_hanzanabil",
+        nomeItem = "Poção Hanzaanabil",
+        quantidade = 3,
+        pericia = "arrombamento",
+    }),
+
+    [9] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 16,
+        icone = "pocao_fada",
+        nomeItem = "Fadas Bêbadas",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [11] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 14,
+        icone = "pocao_armanza",
+        nomeItem = "ArmanzaBuff",
+        quantidade = 3,
+        pericia = "arrombamento",
+    }),
+
+    [12] = criarBauManual({
+        andar = 12,
+        trancado = true,
+        cd = 19,
+        icone = "martelo_bosano",
+        nomeItem = "Martelo Bosano",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+    [14] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 12,
+        icone = "pedra_amolar",
+        nomeItem = "Amoladora",
+        quantidade = 2,
+        pericia = "arrombamento",
+    }),
+
+    [16] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 18,
+        icone = "elixir_eter",
+        nomeItem = "Elixir do Éter",
+        quantidade = 3,
+        pericia = "arrombamento",
+    }),
+
+
+    [18] = criarBauManual({
+        andar = 18,
+        trancado = true,
+        cd = 20,
+        icone = "coroa_abissal",
+        nomeItem = "Anel-Coroa",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [20] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 18,
+        icone = "pocao_bosana",
+        nomeItem = "Poção bosana",
+        quantidade = 6,
+        pericia = "arrombamento",
+    }),
+
+    [22] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 19,
+        icone = "tonico_proeza",
+        nomeItem = "Tônico de Proeza",
+        quantidade = 4,
+        pericia = "arrombamento",
+    }),
+
+    [24] = criarBauManual({
+        andar = 24,
+        trancado = true,
+        cd = 22,
+        icone = "trofeu_mestre_da_forja",
+        nomeItem = "Selo do Mestre",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [26] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 20,
+        icone = "pocao_dalibosilbosana",
+        nomeItem = "Poção DaliBosil",
+        quantidade = 3,
+        pericia = "arrombamento",
+    }),
+
+    [28] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 19,
+        icone = "oleo_regeneracao",
+        nomeItem = "Regenerador",
+        quantidade = 3,
+        pericia = "arrombamento",
+    }),
+
+    [30] = criarBauManual({
+        andar = 30,
+        trancado = true,
+        cd = 24,
+        icone = "espada_omandine",
+        nomeItem = "Lâmina Omandine",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+
+    [6] = criarBauManual({
+        andar = 6,
+        trancado = true,
+        cd = 28,
+        icone = "brutalismo",
+        nomeItem = "Brutalidade Total",
+        quantidade = 1,
+        pericia = "arrombamento",
+    }),
+}
+
+-- Todos os 36 andares populados
 local CONFIG_ANDARES = {
     -- ATO I: Ruínas de Pedra
     [1]  = { nome = "Andar 1: Ruínas Antigas",       qtd = 3, mobs = { "slime", "goblin", "kobold_saqueador" } },
@@ -183,7 +396,7 @@ local CONFIG_ANDARES = {
     [5]  = { nome = "Andar 5: Posto Avançado",       qtd = 5, mobs = { "goblin", "harpia", "bandido_ruinas", "diabretedechifres" } },
     [6]  = { nome = "Andar 6: Salão do Chefe",       qtd = 2, mobs = { "goblin", "bandido_ruinas" }, boss = "boss_goblin" },
 
-    -- ATO II: Esgotos de Lodo (paleta escura e viscosa!)
+    -- ATO II: Esgotos de Lodo
     [7]  = { nome = "Andar 7: Entrada dos Esgotos",  qtd = 4, mobs = { "zumbi", "morcego", "sanguessuga_gigante" } },
     [8]  = { nome = "Andar 8: Aqueduto Fétido",      qtd = 5, mobs = { "zumbi", "sapo_lodo", "verme_esgoto", "sanguessuga_gigante" } },
     [9]  = { nome = "Andar 9: Covil do Bolor",       qtd = 2, mobs = { "sapo_lodo", "cogumelo_toxico" }, boss = "boss_bolor" },
@@ -225,6 +438,7 @@ local CONFIG_ANDARES = {
 }
 
 local function gerarAndarIndividual(num)
+    local cd = Pericias and Pericias.cdPorAndar and Pericias.cdPorAndar(num) or 12
     local cfg = CONFIG_ANDARES[num] or { nome = "Andar " .. num, qtd = 4, mobs = { "slime" } }
     local larg = (num % 3 == 0) and 13 or 14
     local alt  = (num % 3 == 0) and 10 or 11
@@ -253,13 +467,13 @@ local function gerarAndarIndividual(num)
                 mapa[ny][nx] = 2
                 ocupados[nx .. "," .. ny] = true
             end
-            local copia = {}
-            for k, v in pairs(nExtra) do copia[k] = v end
+            local copia = clonarTabelaSimples(nExtra)
             copia.x, copia.y = nx, ny
             table.insert(npcs, copia)
         end
     end
-    -- Mercador do andar posicionado em (5, 2), sem jamais prender nem sobrepor o herói!
+
+    -- Mercador do andar posicionado em (5, 2)
     local mercador = Npcs.obterMercadorPorAndar(num)
     if mercador then
         local nx, ny = 5, 2
@@ -299,32 +513,66 @@ local function gerarAndarIndividual(num)
         end
     end
 
-    -- Baú do andar
+    -- Baú comum do andar
     local px, py = acharPosicaoLivre(mapa, ocupados, 3, 2)
     local itemBau = Itens.sortearItem(num)
-    table.insert(baus, { x = px, y = py, aberto = false, trancado = false, item = itemBau })
+    table.insert(baus, {
+        x = px,
+        y = py,
+        aberto = false,
+        trancado = false,
+        item = itemBau,
+        teste = {
+            pericia = "percepcao",
+            cd = cd,
+            andar = num,
+            resolvido = false,
+        }
+    })
+
+    -- Baú manual configurado para este andar
+    if BAUS_MANUAIS[num] then
+        local mx, my = acharPosicaoLivre(mapa, ocupados, 4, 3)
+        local bauManual = clonarTabelaSimples(BAUS_MANUAIS[num])
+        bauManual.x = mx
+        bauManual.y = my
+        bauManual.aberto = false
+        table.insert(baus, bauManual)
+    end
 
     -- Baú trancado extra (45% de chance) — requer perícia Arrombamento
     if math.random(100) <= 45 then
         local tx, ty = acharPosicaoLivre(mapa, ocupados, 4, 3)
         local itemRaro = Itens.sortearItem(math.min(Andares.TOTAL_ANDARES, num + 3))
-        table.insert(baus, { x = tx, y = ty, aberto = false, trancado = true, item = itemRaro })
+        table.insert(baus, {
+            x = tx,
+            y = ty,
+            aberto = false,
+            trancado = true,
+            item = itemRaro,
+            teste = {
+                pericia = "arrombamento",
+                cd = cd,
+                andar = num,
+                resolvido = false,
+            }
+        })
     end
 
     return {
-        numero   = num,
-        ehVila   = false,
-        nome     = cfg.nome,
-        spawnX   = 3,
-        spawnY   = 3,
-        mapa     = mapa,
-        npcs     = npcs,
-        inimigos = inimigos,
+        numero     = num,
+        ehVila     = false,
+        nome       = cfg.nome,
+        spawnX     = 3,
+        spawnY     = 3,
+        mapa       = mapa,
+        npcs       = npcs,
+        inimigos   = inimigos,
         baus       = baus,
         itensChao  = {},
-        mobsPool = listaMobs,
-        tema     = bioma.id,
-        corTema  = bioma.cor,
+        mobsPool   = listaMobs,
+        tema       = bioma.id,
+        corTema    = bioma.cor,
     }
 end
 

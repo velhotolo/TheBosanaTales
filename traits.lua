@@ -4,14 +4,14 @@
 local Traits = {}
 
 Traits.VANTAGENS = {
-    { id = "mago",        nome = "Mago",        custo = 2, desc = "Conjura magias por nível" },
+    { id = "mago",        nome = "Mago",        custo = 2, desc = "Conjura magias" },
     { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+5 Mana máxima",
         onCreate = function(h) h.maxMana = (h.maxMana or 0) + 5 end },
     { id = "mais_vida",   nome = "+ Vida",      custo = 1, desc = "+5 HP máximo",
         onCreate = function(h) h.maxHp = (h.maxHp or 15) + 5 end },
     { id = "resistencia", nome = "Resistência", custo = 2, desc = "-2 dano recebido",
         onDefense = function(_, dmg) return math.max(0, dmg - 2) end },
-    { id = "manadrainer", nome = "Drena-Mana",  custo = 2, desc = "+1 Mana a cada golpe recebido",
+    { id = "manadrainer", nome = "Drena-Mana",  custo = 3, desc = "+1 Mana a cada defesa",
         onHit = function(h, dmg) if dmg > 0 and (h.maxMana or 0) > 0 then h.mana = math.min(h.maxMana, (h.mana or 0) + 1) end end },
     { id = "pulo_duplo",  nome = "Golpe Firme", custo = 2, desc = "+2 dano físico",
         onAttack = function(_, dmg) return dmg > 0 and (dmg + 2) or 0 end },

@@ -16,19 +16,19 @@ Pericias.LISTA = {
         id    = "magia",
         nome  = "Magia",
         custo = 2,
-        desc  = "+1d6 em mágicos",
+        desc  = "+2d6 em mágicos",
     },
     {
         id    = "arrombamento",
         nome  = "Arrombamento",
-        custo = 1,
-        desc  = "Abre baús e portas trancadas",
+        custo = 2,
+        desc  = "Abre baús",
     },
     {
         id    = "cura",
         nome  = "Cura",
         custo = 1,
-        desc  = "Cura 1d6 de HP",
+        desc  = "Cura 2d6 de HP",
     },
 }
 
@@ -63,12 +63,41 @@ function Pericias.usarCura(heroi)
         return false, "Suas mãos ainda estão exaustas da última cura. Tente novamente mais tarde."
     end
 
-    local rolagem = math.random(1, 6)
+    local rolagem = math.random(1, 6) + math.random(1, 6)
     local antes = heroi.hp or 0
     heroi.hp = math.min(heroi.maxHp, antes + rolagem)
     heroi.ultimoUsoCura = agora
     local ganho = heroi.hp - antes
-    return true, string.format("Perícia Cura (1d6 = %d): +%d HP recuperado!", rolagem, ganho), ganho
+    return true, string.format("Perícia Cura (2d6 = %d): +%d HP recuperado!", rolagem, ganho), ganho
+end
+
+function Pericias.cdPorAndar(numAndar)
+    if numAndar <= 6 then return 6
+    elseif numAndar <= 12 then return 9
+    elseif numAndar <= 20 then return 12
+    elseif numAndar <= 30 then return 15
+    else return 18 end
+end
+
+function Pericias.testar(heroi, idPericia, cd, temEfeitoExtra)
+    local qtdDados = 1
+    if heroi.pericias and heroi.pericias[idPericia] then
+        qtdDados = qtdDados + 1
+    end
+    if temEfeitoExtra then
+        qtdDados = qtdDados + 1
+    end
+
+    local total, rolagens = 0, {}
+    for i = 1, qtdDados do
+        local v = math.random(1, 6)
+        total = total + v
+        rolagens[i] = tostring(v)
+    end
+
+    local sucesso = (total >= cd)
+    local resumo = string.format("Teste [%s] (%dd6: %s = %d vs CD %d) -> %s", idPericia, qtdDados, table.concat(rolagens, "+"), total, cd, sucesso and "SUCESSO!" or "FALHA!")
+    return sucesso, total, resumo
 end
 
 return Pericias
