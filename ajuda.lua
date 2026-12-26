@@ -1,15 +1,15 @@
 -- =========================================================================
--- AJUDA.LUA — Manual Interativo do Aventureiro (The Bosana Tales 24x24)
+-- AJUDA.LUA — Interactive Adventurer's Manual (The Bosana Tales 24x24)
 -- =========================================================================
 local Ajuda = {}
 local ativo = false
 local abaAtual = 1
 
 local ABAS = {
-    { id = 1, titulo = "1. Vila & Controles" },
-    { id = 2, titulo = "2. Combate & Dados" },
-    { id = 3, titulo = "3. Feats & Magia" },
-    { id = 4, titulo = "4. Itens, Anéis & Buffs" },
+    { id = 1, titulo = "1. Village & Controls" },
+    { id = 2, titulo = "2. Combat & Dice" },
+    { id = 3, titulo = "3. Feats & Magic" },
+    { id = 4, titulo = "4. Items, Rings & Buffs" },
 }
 
 function Ajuda.toggle() ativo = not ativo end
@@ -56,7 +56,7 @@ function Ajuda.draw()
     love.graphics.rectangle("fill", 0, 0, w, h)
     UI.painel(px, py, pw, ph, P.painelEscuro, true)
 
-    UI.printSombra("MANUAL DO AVENTUREIRO — THE BOSANA TALES", px + 20, py + 16, nil, nil, P.ouro)
+    UI.printSombra("ADVENTURER'S MANUAL — THE BOSANA TALES", px + 20, py + 16, nil, nil, P.ouro)
     UI.botao(px + pw - 40, py + 14, 28, 26, "X", P.btnVoltar)
 
     local tabW = (pw - 40) / #ABAS
@@ -71,45 +71,45 @@ function Ajuda.draw()
 
     local conteudos = {
         [1] = {
-            "VILA DE PEASANTBULIL (ANDAR 0)",
-            "• Você começa na vila! Fale com o Velhinho de Preto perto da fonte central.",
-            "• Visite as 3 lojas: Armas (noroeste), Armaduras & Anéis (nordeste) e Poções (sudoeste).",
-            "• Interaja com a Fonte [E / ESPAÇO] para restaurar 100% de HP, Mana e Feats grátis.",
-            "• Siga pela estrada a sudeste para entrar nas Ruínas de Peasantbulil.",
+            "VILLAGE OF PEASANTBULIL (FLOOR 0)",
+            "• You start in the village! Talk to the Old Man in Black near the central fountain.",
+            "• Visit the 3 shops: Weapons (northwest), Armor & Rings (northeast), and Potions (southwest).",
+            "• Interact with the Fountain [E / SPACE] to restore 100% HP, Mana, and Feats for free.",
+            "• Follow the road southeast to enter the Ruins of Peasantbulil.",
             "",
-            "CONTROLES PRINCIPAIS",
-            "• [WASD / Setas] ou Clique vizinho: Movimenta no mapa isométrico.",
-            "• [E / ESPAÇO / ENTER]: Falar com NPCs, abrir Lojas, beber da Fonte e pegar itens.",
-            "• [I]: Abre/fecha a Mochila (14 slots)  |  [C]: Abre Corpo, Equipamentos & Atributos.",
-            "• Arraste itens da mochila ou do corpo para fora da janela para jogar no chão.",
-            "• [F5] Salvar  |  [F9] Carregar  |  [F1 / H] Ajuda"
+            "MAIN CONTROLS",
+            "• [WASD / Arrows] or Click adjacent tile: Move on the isometric map.",
+            "• [E / SPACE / ENTER]: Talk to NPCs, open Shops, drink from the Fountain, and pick up items.",
+            "• [I]: Open/close Backpack (14 slots)  |  [C]: Open Character Sheet, Equipment & Stats.",
+            "• Drag items out of the backpack or character sheet window to drop them on the ground.",
+            "• [F5] Save  |  [F9] Load  |  [F1 / H] Help"
         },
         [2] = {
-            "SISTEMA DE DADOS (D6)",
-            "• Ataque: 1d6 + PODANZA + Bônus da Arma (+ Buffs de Podanza/Fúria).",
-            "• Defesa: 1d6 + ARMANZA + Defesa da Armadura (+ Escudos/Absorção).",
-            "• Dano mínimo de acerto: 1 (reduzido por Resistência e Escudos).",
+            "DICE SYSTEM (D6)",
+            "• Attack: 1d6 + PODANZA + Weapon Bonus (+ Podanza/Fury Buffs).",
+            "• Defense: 1d6 + ARMANZA + Armor Defense (+ Shields/Absorption).",
+            "• Minimum hit damage: 1 (reduced by Resistance and Shields).",
             "",
-            "TETO DE DADOS & CHEFES",
-            "• Heróis e monstros comuns têm teto de 3d6 por rolagem.",
-            "• Chefes NÃO têm teto de 3d6 e não permitem fuga!",
-            "• Inimigos derrotados concedem XP, Ouro e chances de Espólio (armas, anéis, poções)."
+            "DICE CAP & BOSSES",
+            "• Heroes and regular monsters have a 3d6 cap per roll.",
+            "• Bosses have NO 3d6 cap and do not allow fleeing!",
+            "• Defeated enemies grant XP, Gold, and a chance for Loot (weapons, rings, potions)."
         },
         [3] = {
-            "FEATS & MAGIAS",
-            "• Em batalha, [2] Feat gasta 1 ponto de Feat para somar +1d6 ao ataque.",
-            "• Seus Feats são totalmente recuperados na Fonte da Vila ou ao descer escadas.",
-            "• Magos (ou heróis com a vantagem Mago) desbloqueiam 16 magias do Nv. 1 ao 20.",
-            "• Magias de área (Nuvem, Tentacolayn, Blizzardayn, Meteorayn) atingem TODO o bando!",
-            "• Use [4] Poções & Buffs durante a batalha para se curar ou ativar bônus temporários."
+            "FEATS & SPELLS",
+            "• In battle, [2] Feat spends 1 Feat point to add +1d6 to your attack.",
+            "• Your Feats are fully restored at the Village Fountain or when descending stairs.",
+            "• Mages (or heroes with the Mage advantage) unlock 16 spells from Lv. 1 to 20.",
+            "• Area spells (Nuvem, Tentacolayn, Blizzardayn, Meteorayn) hit the ENTIRE group!",
+            "• Use [4] Potions & Buffs during battle to heal or activate temporary bonuses."
         },
         [4] = {
-            "ARMAS, ARMADURAS, ANÉIS, POÇÕES & BUFFS",
-            "• Equipamentos: você possui 3 slots ativos — Arma, Armadura e Anel!",
-            "• Anéis dão bônus passivos permanentes enquanto equipados (+POD, +HAZ, +ARM, +HP, +Regen).",
-            "• Poções de Buff (Podanza, Armanza, Fúria, Pedra de Amolar, Óleo de Regeneração)",
-            "  duram vários turnos em combate e são exibidas abaixo do seu herói na arena.",
-            "• Você pode vender itens da mochila ou equipados por 1/3 do valor nos mercadores."
+            "WEAPONS, ARMOR, RINGS, POTIONS & BUFFS",
+            "• Equipment: you have 3 active slots — Weapon, Armor, and Ring!",
+            "• Rings give permanent passive bonuses while equipped (+POD, +HAZ, +ARM, +HP, +Regen).",
+            "• Buff Potions (Podanza, Armanza, Fury, Whetstone, Regeneration Oil)",
+            "  last several turns in combat and are displayed below your hero in the arena.",
+            "• You can sell backpack or equipped items for 1/3 of their value at merchants."
         }
     }
 
@@ -118,7 +118,7 @@ function Ajuda.draw()
         UI.printSombra(linha, cx + 16, cy + 14 + (idx - 1) * 21, cw - 32, "left", ehTitulo and P.ouro or P.pergaminho)
     end
 
-    UI.printSombra("[TAB / 1-4] Alternar Abas   |   [F1 / H / ESC] Fechar", px + 20, py + ph - 32, pw - 40, "center", P.cinza)
+    UI.printSombra("[TAB / 1-4] Switch Tabs   |   [F1 / H / ESC] Close", px + 20, py + ph - 32, pw - 40, "center", P.cinza)
     love.graphics.setColor(1, 1, 1, 1)
 end
 

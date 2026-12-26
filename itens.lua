@@ -1,5 +1,5 @@
 -- =========================================================================
--- ITENS.LUA — Carregador Unificado de Armas, Armaduras, Anéis, Poções e Buffs
+-- ITENS.LUA — Unified Loader for Weapons, Armor, Rings, Potions, and Buffs
 -- Edite os itens diretamente em dados/armas.lua, dados/armaduras.lua,
 -- dados/aneis.lua, dados/pocoes.lua e dados/buffs.lua!
 -- =========================================================================
@@ -11,7 +11,7 @@ local Itens = {
 local function registrar(caminho, tipo)
     local tabela = require(caminho)
     for id, dados in pairs(tabela) do
-        assert(not Itens.catalogo[id], "ERRO: Item com id duplicado em dados/: " .. tostring(id))
+        assert(not Itens.catalogo[id], "ERROR: Duplicate item id in dados/: " .. tostring(id))
         local item = {}
         for k, v in pairs(dados) do item[k] = v end
         item.id   = id
@@ -42,46 +42,46 @@ registrar("dados.buffs",     "buff")
 
 -- Executa o efeito de uma poção ou buff sem precisar guardar funções na tabela do save!
 function Itens.aplicarConsumivel(item, alvo)
-    if not item or not alvo then return false, "Alvo ou item inválido." end
+    if not item or not alvo then return false, "Invalid target or item." end
     local molde = Itens.catalogo[item.id] or item
 
     if molde.curaTotal then
         if alvo.hp >= alvo.maxHp then
-            return false, alvo.nome .. " já está com a vida cheia!"
+            return false, alvo.nome .. " is already at full health!"
         end
         local curado = alvo.maxHp - alvo.hp
         alvo.hp = alvo.maxHp
-        return true, string.format("%s restaurou toda a vida (+%d HP)!", alvo.nome, curado)
+        return true, string.format("%s restored full health (+%d HP)!", alvo.nome, curado)
     end
 
     if molde.cura and molde.cura > 0 then
         if alvo.hp >= alvo.maxHp then
-            return false, alvo.nome .. " já está com a vida cheia!"
+            return false, alvo.nome .. " is already at full health!"
         end
         local antes = alvo.hp
         alvo.hp = math.min(alvo.maxHp, alvo.hp + molde.cura)
-        return true, string.format("%s recuperou +%d HP!", alvo.nome, alvo.hp - antes)
+        return true, string.format("%s recovered +%d HP!", alvo.nome, alvo.hp - antes)
     end
 
     if molde.mana and molde.mana > 0 then
         if (alvo.maxMana or 0) <= 0 then
-            return false, alvo.nome .. " não usa Mana!"
+            return false, alvo.nome .. " does not use Mana!"
         end
         if (alvo.mana or 0) >= alvo.maxMana then
-            return false, alvo.nome .. " já está com a Mana cheia!"
+            return false, alvo.nome .. " is already at full Mana!"
         end
         local antes = alvo.mana or 0
         alvo.mana = math.min(alvo.maxMana, antes + molde.mana)
-        return true, string.format("%s recuperou +%d Mana!", alvo.nome, alvo.mana - antes)
+        return true, string.format("%s recovered +%d Mana!", alvo.nome, alvo.mana - antes)
     end
 
     if molde.feats and molde.feats > 0 then
         if (alvo.feats or 0) >= (alvo.maxFeats or 1) then
-            return false, alvo.nome .. " já está com todos os Feats!"
+            return false, alvo.nome .. " already has full Feats!"
         end
         local antes = alvo.feats or 0
         alvo.feats = math.min(alvo.maxFeats, antes + molde.feats)
-        return true, string.format("%s recuperou +%d Feats!", alvo.nome, alvo.feats - antes)
+        return true, string.format("%s recovered +%d Feats!", alvo.nome, alvo.feats - antes)
     end
 
     if molde.buff then
@@ -89,31 +89,31 @@ function Itens.aplicarConsumivel(item, alvo)
         if b.tipo == "podanza" then
             alvo.buffPodanza   = math.max(alvo.buffPodanza or 0, b.valor)
             alvo.turnosPodanza = b.turnos
-            return true, string.format("%s recebeu +%d Podanza por %d turnos!", alvo.nome, b.valor, b.turnos)
+            return true, string.format("%s gained +%d Podanza for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "armanza" then
             alvo.absorcaoArmadura = math.max(alvo.absorcaoArmadura or 0, b.valor)
             alvo.turnosArmadura   = b.turnos
-            return true, string.format("%s absorve %d de dano por %d turnos!", alvo.nome, b.valor, b.turnos)
+            return true, string.format("%s absorbs %d damage for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "furia" then
             alvo.buffFuria      = math.max(alvo.buffFuria or 0, b.valor)
             alvo.turnosFuria    = b.turnos
-            return true, string.format("%s entrou em Fúria (+%dd6 por %d turnos)!", alvo.nome, b.valor, b.turnos)
+            return true, string.format("%s entered Fury (+%dd6 for %d turns)!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "regen" then
             alvo.buffRegen   = math.max(alvo.buffRegen or 0, b.valor)
             alvo.turnosRegen = b.turnos
-            return true, string.format("%s regenerará +%d HP/turno por %d turnos!", alvo.nome, b.valor, b.turnos)
+            return true, string.format("%s will regenerate +%d HP/turn for %d turns!", alvo.nome, b.valor, b.turnos)
         end
     end
 
-    return false, "Este item não tem efeito utilizável."
+    return false, "This item has no usable effect."
 end
 
 function Itens.descrever(item)
     if not item then return "" end
     local molde = Itens.catalogo[item.id] or item
     if molde.desc and molde.desc ~= "" then return molde.desc end
-    if molde.tipo == "arma" then return "+" .. (molde.bonus or 0) .. " Dano" end
-    if molde.tipo == "armadura" then return "+" .. (molde.defesa or 0) .. " Defesa" end
+    if molde.tipo == "arma" then return "+" .. (molde.bonus or 0) .. " Damage" end
+    if molde.tipo == "armadura" then return "+" .. (molde.defesa or 0) .. " Defense" end
     if molde.cura then return "+" .. molde.cura .. " HP" end
     if molde.mana then return "+" .. molde.mana .. " Mana" end
     return ""

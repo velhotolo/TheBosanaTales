@@ -1,5 +1,5 @@
 -- =========================================================================
--- INVENTARIO.LUA — Mochila (14 slots), Equipamentos (Arma/Armadura/Anel)
+-- INVENTARIO.LUA — Backpack (14 slots), Equipment (Weapon/Armor/Ring)
 -- =========================================================================
 local Itens = require("itens")
 
@@ -38,7 +38,7 @@ function Inventario.contar(heroi, itemId)
 end
 
 function Inventario.adicionar(heroi, item, qtd)
-    if not heroi or not item then return false, "Item inválido." end
+    if not heroi or not item then return false, "Invalid item." end
     heroi.inventario = heroi.inventario or {}
     qtd = math.max(1, qtd or item.qtd or 1)
 
@@ -51,7 +51,7 @@ function Inventario.adicionar(heroi, item, qtd)
                 it.qtd = (it.qtd or 1) + transferir
                 qtd = qtd - transferir
                 if qtd <= 0 then
-                    return true, string.format("+%s adicionado à pilha.", item.nome or item.id)
+                    return true, string.format("+%s added to stack.", item.nome or item.id)
                 end
             end
         end
@@ -59,7 +59,7 @@ function Inventario.adicionar(heroi, item, qtd)
 
     while qtd > 0 do
         if #heroi.inventario >= Inventario.MAX_SLOTS then
-            return false, "Mochila cheia (14/14 slots)!"
+            return false, "Backpack full (14/14 slots)!"
         end
         local novoItem = Itens.criar(item.id)
         if not novoItem then
@@ -75,13 +75,13 @@ function Inventario.adicionar(heroi, item, qtd)
         qtd = qtd - qtdSlot
     end
 
-    return true, string.format("+%s guardado na mochila.", item.nome or item.id)
+    return true, string.format("+%s stored in backpack.", item.nome or item.id)
 end
 
 function Inventario.usarSlot(heroi, slotIdx)
-    if not heroi or not heroi.inventario then return false, "Herói inválido." end
+    if not heroi or not heroi.inventario then return false, "Invalid hero." end
     local item = heroi.inventario[slotIdx]
-    if not item then return false, "Slot vazio!" end
+    if not item then return false, "Empty slot!" end
 
     if item.tipo == "arma" then
         local antiga = heroi.arma
@@ -92,7 +92,7 @@ function Inventario.usarSlot(heroi, slotIdx)
             table.remove(heroi.inventario, slotIdx)
         end
         if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        return true, string.format("Empunhou: %s (+%d Dano)", item.nome, item.bonus or item.dano or 0)
+        return true, string.format("Equipped weapon: %s (+%d Damage)", item.nome, item.bonus or item.dano or 0)
 
     elseif item.tipo == "armadura" then
         local antiga = heroi.armadura
@@ -103,7 +103,7 @@ function Inventario.usarSlot(heroi, slotIdx)
             table.remove(heroi.inventario, slotIdx)
         end
         if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        return true, string.format("Vestiu: %s (+%d Defesa)", item.nome, item.defesa or item.bonus or 0)
+        return true, string.format("Equipped armor: %s (+%d Defense)", item.nome, item.defesa or item.bonus or 0)
 
     elseif item.tipo == "anel" then
         local antigo = heroi.anel
@@ -114,7 +114,7 @@ function Inventario.usarSlot(heroi, slotIdx)
             table.remove(heroi.inventario, slotIdx)
         end
         if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        return true, string.format("Equipou anel: %s (%s)", item.nome, Itens.descrever(item))
+        return true, string.format("Equipped ring: %s (%s)", item.nome, Itens.descrever(item))
 
     elseif item.tipo == "pocao" or item.tipo == "buff" or item.tipo == "consumivel" then
         local ok, msg = Itens.aplicarConsumivel(item, heroi)
@@ -129,12 +129,12 @@ function Inventario.usarSlot(heroi, slotIdx)
         return false, msg
     end
 
-    return false, "Este item não pode ser usado diretamente."
+    return false, "This item cannot be used directly."
 end
 
 function Inventario.remover(heroi, slotIdx, qtd)
     if not heroi or not heroi.inventario or not heroi.inventario[slotIdx] then
-        return false, "Slot inválido."
+        return false, "Invalid slot."
     end
     local item = heroi.inventario[slotIdx]
     qtd = qtd or 1
@@ -149,7 +149,7 @@ function Inventario.remover(heroi, slotIdx, qtd)
         removido.qtd = item.qtd or 1
         table.remove(heroi.inventario, slotIdx)
     end
-    return true, (removido.nome or "Item") .. " removido.", removido
+    return true, (removido.nome or "Item") .. " removed.", removido
 end
 
 function Inventario.estaDentroPainel(mx, my, screenWidth, inventarioAberto)

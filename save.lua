@@ -1,5 +1,5 @@
 -- =========================================================================
--- SAVE.LUA — Persistência Blindada (Sandbox setfenv, sem funções no disco)
+-- SAVE.LUA — Hardened Persistence (setfenv sandbox, no functions written to disk)
 -- =========================================================================
 local Save = {}
 local ARQUIVO = "savegame.lua"
@@ -31,7 +31,7 @@ function Save.existe()
 end
 
 function Save.salvar(heroi, andarAtual)
-    if not heroi then return false, "Nenhum herói ativo." end
+    if not heroi then return false, "No active hero." end
     local dados = {
         versao           = 2,
         andarAtual       = andarAtual or 0,
@@ -75,10 +75,10 @@ function Save.salvar(heroi, andarAtual)
 end
 
 function Save.carregar()
-    if not Save.existe() then return nil, "Nenhum save encontrado." end
+    if not Save.existe() then return nil, "No save file found." end
     local conteudo, err = love.filesystem.read(ARQUIVO)
     if not conteudo then return nil, err end
-    if conteudo:byte(1) == 27 then return nil, "Save inválido (bytecode recusado)." end
+    if conteudo:byte(1) == 27 then return nil, "Invalid save (bytecode rejected)." end
 
     local chunk, errComp = compilar(conteudo)
     if not chunk then return nil, errComp end
@@ -86,7 +86,7 @@ function Save.carregar()
 
     local ok, dados = pcall(chunk)
     if not ok or type(dados) ~= "table" then
-        return nil, "Arquivo de save corrompido."
+        return nil, "Corrupted save file."
     end
     return dados
 end

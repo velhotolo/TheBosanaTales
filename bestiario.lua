@@ -1,5 +1,5 @@
 -- =========================================================================
--- BESTIARIO.LUA — Fábrica de Monstros (Lê dados/monstros.lua)
+-- BESTIARIO.LUA — Monster Factory (Reads dados/monstros.lua)
 -- =========================================================================
 local Entidade = require("entidade")
 local Monstros = require("dados.monstros")
@@ -26,7 +26,7 @@ function Bestiario.criar(id, x, y, bonusNivel)
     return Entidade:new({
         id           = id,
         ehMonstro    = true,
-        nome         = molde.nome or "Monstro",
+        nome         = molde.nome or "Monster",
         sprite       = molde.sprite or "slime",
         x            = x or 2,
         y            = y or 2,
@@ -45,8 +45,8 @@ function Bestiario.criar(id, x, y, bonusNivel)
         loot         = molde.loot,
         ehBoss       = molde.ehBoss or false,
         ehBossFinal  = molde.ehBossFinal or false,
-        arma         = { id = "garras", nome = "Garras", tipo = "arma", bonus = 0, dano = 0 },
-        armadura     = { id = "pele",   nome = "Couro",  tipo = "armadura", defesa = 0, bonus = 0 },
+        arma         = { id = "garras", nome = "Claws", tipo = "arma", bonus = 0, dano = 0 },
+        armadura     = { id = "pele",   nome = "Hide",  tipo = "armadura", defesa = 0, bonus = 0 },
     })
 end
 

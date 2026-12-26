@@ -1,5 +1,5 @@
 -- =========================================================================
--- MENU.LUA — Menu Principal e Criador de Personagens (Seletor Visual + Perícias)
+-- MENU.LUA — Main Menu & Character Creator (Visual Selector + Skills)
 -- =========================================================================
 local Traits   = require("traits")
 local Pericias = require("pericias")
@@ -15,12 +15,12 @@ local botoes = {}
 
 -- 6 visuais livres (o jogador escolhe o sprite e monta a ficha como quiser!)
 local VISUAIS_HEROI = {
-    { id = "guerreiro_1", titulo = "Visual I" },
-    { id = "guerreiro_2", titulo = "Visual II" },
-    { id = "ladino_1",    titulo = "Visual III" },
-    { id = "ladino_2",    titulo = "Visual IV" },
-    { id = "mago_1",      titulo = "Visual V" },
-    { id = "mago_2",      titulo = "Visual VI" },
+    { id = "guerreiro_1", titulo = "Look I" },
+    { id = "guerreiro_2", titulo = "Look II" },
+    { id = "ladino_1",    titulo = "Look III" },
+    { id = "ladino_2",    titulo = "Look IV" },
+    { id = "mago_1",      titulo = "Look V" },
+    { id = "mago_2",      titulo = "Look VI" },
 }
 local visualIndex = 1
 
@@ -106,7 +106,7 @@ local PRONTOS = {
         podanza = 3, hazanza = 1, armanza = 4,
         vantagens = { resistencia = true }, desvantagens = {},
         pericias = { luta = true },
-        desc = "Alta vitalidade, Resistência e perícia Luta."
+        desc = "High vitality, Resistance, and Combat skill."
     },
     {
         nome = "Lilazipa", sprite = "mago_1",
@@ -114,7 +114,7 @@ local PRONTOS = {
         vantagens = { mago = true, mais_mana = true, mais_vida = true },
         desvantagens = { medroso = true },
         pericias = { magia = true, cura = true },
-        desc = "Alta Mana, Magias arcanas e perícias Magia e Cura."
+        desc = "High Mana, arcane spells, and Magic & Healing skills."
     },
     {
         nome = "Vulto", sprite = "ladino_2",
@@ -122,7 +122,7 @@ local PRONTOS = {
         vantagens = { mais_vida = true },
         desvantagens = { ambi = true},
         pericias = { arrombamento = true, luta = true },
-        desc = "5 de Pod, Ambidestria, e perícia Arrombamento."
+        desc = "5 Podanza, Ambidexterity, and Lockpicking skill."
     },
     {
         nome = "Brutus Malditus", sprite = "guerreiro_2",
@@ -130,7 +130,7 @@ local PRONTOS = {
         vantagens = { regeneracao = true },
         desvantagens = { amaldicoado = true },
         pericias = { luta = true, cura = true },
-        desc = "Regenera HP ao explorar e domina Luta e Cura."
+        desc = "Regenerates HP while exploring and masters Combat & Healing."
     }
 }
 
@@ -139,7 +139,7 @@ local ficha = {}
 function Menu.resetarFicha()
     visualIndex = 1
     ficha = {
-        nome = "Herói da Forja",
+        nome = "Hero of the Forge",
         sprite = VISUAIS_HEROI[1].id,
         podanza = 1, hazanza = 1, armanza = 1,
         vantagens = {},
@@ -202,25 +202,25 @@ function Menu.draw(onIniciar, spritesLoaded)
         drawPainelRPG(px, py, pw, ph)
 
         printSombra("THE BOSANA TALES", px, py + 28, pw, "center", PALETA.ouro)
-        printSombra("RPG Isométrico em Turnos — Edição 24x24", px, py + 58, pw, "center", PALETA.cinza)
+        printSombra("Turn-Based Isometric RPG — 24x24 Edition", px, py + 58, pw, "center", PALETA.cinza)
 
         local bx = w / 2 - 180
-        addBotao(bx, py + 110, 360, 52, "JOGAR (Herói Aleatório)", PALETA.btnJogar, function()
+        addBotao(bx, py + 110, 360, 52, "PLAY (Random Hero)", PALETA.btnJogar, function()
             onIniciar(PRONTOS[math.random(1, #PRONTOS)])
         end, "center")
-        addBotao(bx, py + 176, 360, 52, "CRIAR PERSONAGEM", PALETA.btnCriar, function()
+        addBotao(bx, py + 176, 360, 52, "CREATE CHARACTER", PALETA.btnCriar, function()
             Menu.resetarFicha(); tela = "criar"
         end, "center")
-        addBotao(bx, py + 242, 360, 52, "ESCOLHER CAMPEÃO PRONTO", PALETA.btnEscolher, function()
+        addBotao(bx, py + 242, 360, 52, "CHOOSE PREMADE CHAMPION", PALETA.btnEscolher, function()
             tela = "escolher"
         end, "center")
-        addBotao(bx, py + 308, 360, 52, "SAIR", PALETA.btnVoltar, function()
+        addBotao(bx, py + 308, 360, 52, "QUIT", PALETA.btnVoltar, function()
             love.event.quit()
         end, "center")
-        printSombra("[F9] Carregar Save existente", px, py + 382, pw, "center", PALETA.cinza)
+        printSombra("[F9] Load existing Save", px, py + 382, pw, "center", PALETA.cinza)
 
     elseif tela == "escolher" then
-        printSombra("ESCOLHA SEU CAMPEÃO", 0, 26, w, "center", PALETA.ouro)
+        printSombra("CHOOSE YOUR CHAMPION", 0, 26, w, "center", PALETA.ouro)
         for i, p in ipairs(PRONTOS) do
             local col = (i - 1) % 2
             local row = math.floor((i - 1) / 2)
@@ -241,21 +241,21 @@ function Menu.draw(onIniciar, spritesLoaded)
             printSombra(string.format("HP: %d  |  Mana: %d", hp, mana), px + 18, py + 72)
             printSombra(p.desc, px + 18, py + 102, 330, "left", PALETA.cinza)
 
-            addBotao(px + 18, py + 168, 210, 38, "Jogar com este", PALETA.btnJogar, function()
+            addBotao(px + 18, py + 168, 210, 38, "Play as this hero", PALETA.btnJogar, function()
                 onIniciar(p)
             end, "center")
         end
-        addBotao(w / 2 - 110, h - 68, 220, 44, "Voltar", PALETA.btnVoltar, function() tela = "inicio" end, "center")
+        addBotao(w / 2 - 110, h - 68, 220, 44, "Back", PALETA.btnVoltar, function() tela = "inicio" end, "center")
 
     elseif tela == "criar" then
         local pts, ganhos = calcularPontos()
-        printSombra("CRIADOR DE PERSONAGEM", 28, 12, nil, nil, PALETA.ouro)
-        printSombra(string.format("Pontos Restantes: %d   (Desvantagens: +%d / máx +4)", pts, ganhos),
+        printSombra("CHARACTER CREATOR", 28, 12, nil, nil, PALETA.ouro)
+        printSombra(string.format("Remaining Points: %d   (Disadvantages: +%d / max +4)", pts, ganhos),
         28, 36, nil, nil, pts >= 0 and PALETA.verdeOk or PALETA.vermelhoErro)
 
         -- COLUNA ESQUERDA: SPRITES + ATRIBUTOS + RESUMO
         drawPainelRPG(28, 66, 364, 184)
-        printSombra("ESCOLHA O VISUAL (Clique ou A/D):", 40, 74, nil, nil, PALETA.ouro)
+        printSombra("CHOOSE LOOK (Click or A/D):", 40, 74, nil, nil, PALETA.ouro)
 
         for i, vis in ipairs(VISUAIS_HEROI) do
             local col = (i - 1) % 3
@@ -269,11 +269,11 @@ function Menu.draw(onIniciar, spritesLoaded)
             "center", imgs[vis.id], 1.65)
         end
 
-        printSombra("ATRIBUTOS (1 a 5)", 28, 260, nil, nil, PALETA.ouro)
+        printSombra("ATTRIBUTES (1 to 5)", 28, 260, nil, nil, PALETA.ouro)
         local attrs = {
-            { k = "podanza", nome = "Podanza (Ataque)" },
-            { k = "hazanza", nome = "Hazanza (Mana / Fuga/ Feats)" },
-            { k = "armanza", nome = "Armanza (Defesa / HP)" },
+            { k = "podanza", nome = "Podanza (Attack)" },
+            { k = "hazanza", nome = "Hazanza (Mana / Escape / Feats)" },
+            { k = "armanza", nome = "Armanza (Defense / HP)" },
         }
         for i, a in ipairs(attrs) do
             local ay = 286 + (i - 1) * 40
@@ -292,12 +292,12 @@ function Menu.draw(onIniciar, spritesLoaded)
         local feats = ficha.hazanza
 
         drawPainelRPG(28, 414, 364, 178)
-        printSombra("RESUMO DA FICHA", 42, 424, nil, nil, PALETA.ouro)
+        printSombra("CHARACTER SUMMARY", 42, 424, nil, nil, PALETA.ouro)
         printSombra(string.format("HP: %d  |  Mana: %d  |  Feats: %d", hp, mana, feats), 42, 452)
         if conj then
-            printSombra("MAGIAS HABILITADAS!", 42, 482, 225, "left", PALETA.magia)
+            printSombra("SPELLS ENABLED!", 42, 482, 225, "left", PALETA.magia)
         else
-            printSombra("Vantagem 'Mago' para conjurar magias.", 42, 482, 225, "left", PALETA.cinza)
+            printSombra("Requires 'Mage' advantage to cast spells.", 42, 482, 225, "left", PALETA.cinza)
         end
         local sprAtivo = imgs[ficha.sprite]
         if sprAtivo then
@@ -306,7 +306,7 @@ function Menu.draw(onIniciar, spritesLoaded)
         end
 
         -- COLUNA CENTRAL: VANTAGENS (topo) + PERÍCIAS (base)
-        printSombra("VANTAGENS", 408, 66, nil, nil, PALETA.verdeOk)
+        printSombra("ADVANTAGES", 408, 66, nil, nil, PALETA.verdeOk)
         for i, v in ipairs(VANTAGENS) do
             local vy = 90 + (i - 1) * 38
             local ativo = ficha.vantagens[v.id]
@@ -318,7 +318,7 @@ function Menu.draw(onIniciar, spritesLoaded)
             end)
         end
 
-        printSombra("PERÍCIAS", 408, 444, nil, nil, PALETA.ciano)
+        printSombra("SKILLS", 408, 444, nil, nil, PALETA.ciano)
         for i, p in ipairs(PERICIAS) do
             local py = 468 + (i - 1) * 38
             local ativo = ficha.pericias[p.id]
@@ -331,7 +331,7 @@ function Menu.draw(onIniciar, spritesLoaded)
         end
 
         -- COLUNA DIREITA: DESVANTAGENS
-        printSombra("DESVANTAGENS (+4 pts máx)", 846, 66, nil, nil, PALETA.vermelhoErro)
+        printSombra("DISADVANTAGES (+4 pts max)", 846, 66, nil, nil, PALETA.vermelhoErro)
         for i, d in ipairs(DESVANTAGENS) do
             local dy = 90 + (i - 1) * 40
             local ativo = ficha.desvantagens[d.id]
@@ -343,8 +343,8 @@ function Menu.draw(onIniciar, spritesLoaded)
             end)
         end
 
-        addBotao(28, h - 58, 170, 42, "Voltar", PALETA.btnVoltar, function() tela = "inicio" end, "center")
-        addBotao(w - 270, h - 58, 242, 42, "COMEÇAR NA VILA!", PALETA.btnJogar, function()
+        addBotao(28, h - 58, 170, 42, "Back", PALETA.btnVoltar, function() tela = "inicio" end, "center")
+        addBotao(w - 270, h - 58, 242, 42, "START IN VILLAGE!", PALETA.btnJogar, function()
             if pts >= 0 then onIniciar(ficha) end
         end, "center")
     end

@@ -1,5 +1,5 @@
 -- =========================================================================
--- MAIN.LUA — Orquestrador Principal Blindado (The Bosana Tales 24x24)
+-- MAIN.LUA — Hardened Main Orchestrator (The Bosana Tales 24x24)
 -- =========================================================================
 local Sprites    = require("sprites")
 local Efeitos    = require("efeitos")
@@ -56,10 +56,10 @@ local function pegarItensNoChao(andarObj, gx, gy)
             local ok, msg = Inventario.adicionar(heroi, drop.item, drop.item.qtd or 1)
             if ok then
                 table.remove(andarObj.itensChao, i)
-                adicionarLog("Pegou do chão: " .. (drop.item.nome or "Item"))
+                adicionarLog("Picked up from ground: " .. (drop.item.nome or "Item"))
                 Efeitos.texto(gx, gy, "+" .. (drop.item.nome or "Item"), { 0.45, 1.0, 0.55 })
             else
-                adicionarLog(msg or "Mochila cheia!")
+                adicionarLog(msg or "Backpack full!")
             end
         end
     end
@@ -133,10 +133,10 @@ local function iniciarCombate(inimigoPrincipal)
                     if itemObj then
                         local pegou = Inventario.adicionar(heroi, itemObj, 1)
                         if pegou then
-                            adicionarLog("Espólio obtido: " .. itemObj.nome)
+                            adicionarLog("Loot obtained: " .. itemObj.nome)
                         else
                             droparItemNoChao(andar, heroi.x, heroi.y, itemObj)
-                            adicionarLog("Mochila cheia — " .. itemObj.nome .. " caiu no chão!")
+                            adicionarLog("Backpack full — " .. itemObj.nome .. " dropped on the ground!")
                         end
                     end
                 end
@@ -145,7 +145,7 @@ local function iniciarCombate(inimigoPrincipal)
             heroi.ouro = (heroi.ouro or 0) + totalOuro
             heroi:ganharXP(totalXp)
 
-            local resumo = string.format("Vitória! +%d XP e +%d Ouro!", totalXp, totalOuro)
+            local resumo = string.format("Victory! +%d XP and +%d Gold!", totalXp, totalOuro)
             adicionarLog(resumo)
             mostrarAviso(resumo, 3.5)
             Efeitos.texto(heroi.x, heroi.y, string.format("+%d XP +%dG", totalXp, totalOuro), { 1, 0.85, 0.25 })
@@ -153,12 +153,12 @@ local function iniciarCombate(inimigoPrincipal)
 
         onDerrota = function()
             estadoJogo = "gameover"
-            adicionarLog("VOCÊ TOMBOU! Pressione [F9] para Carregar ou [M] para o Menu.")
+            adicionarLog("YOU FELL! Press [F9] to Load or [M] for the Menu.")
         end,
 
         onFuga = function()
             estadoJogo = "jogo"
-            adicionarLog("Você recuou e escapou do combate!")
+            adicionarLog("You retreated and escaped from combat!")
         end
     })
 end
@@ -188,11 +188,11 @@ local function iniciarAventura(ficha)
         mago_caucasiano      = "mago_1",      mago_preto      = "mago_2",
     }
     local spriteEscolhido = aliasSprites[ficha.sprite] or ficha.sprite or "guerreiro_1"
-    local classeNome = ficha.classe or "Guerreiro"
+    local classeNome = ficha.classe or "Warrior"
     local ehConjurador = (ficha.podeMagia == true) or (ficha.vantagens and ficha.vantagens.mago)
 
     heroi = Entidade:new({
-        nome             = ficha.nome or "Herói da Forja",
+        nome             = ficha.nome or "Hero of the Forge",
         sprite           = spriteEscolhido,
         classe           = classeNome,
         podeMagia        = ehConjurador,
@@ -243,9 +243,9 @@ local function iniciarAventura(ficha)
     end
 
     if andarAtual == 0 then
-        adicionarLog("Bem-vindo à Vila de Peasantbulil! Fale com o Velhinho perto da fonte [E].")
+        adicionarLog("Welcome to the Village of Peasantbulil! Talk to the Old Man near the fountain [E].")
     else
-        adicionarLog("Você está em: " .. dadosAndar.nome)
+        adicionarLog("You are in: " .. dadosAndar.nome)
     end
 end
 
@@ -254,10 +254,10 @@ local function carregarAventura()
     if dados then
         dados.pularIntro = true
         iniciarAventura(dados)
-        adicionarLog("Jogo carregado com sucesso!")
-        Efeitos.texto(heroi.x, heroi.y, "CARREGADO!", { 0.3, 1, 0.5 })
+        adicionarLog("Game loaded successfully!")
+        Efeitos.texto(heroi.x, heroi.y, "LOADED!", { 0.3, 1, 0.5 })
     else
-        adicionarLog(err or "Nenhum save encontrado.")
+        adicionarLog(err or "No save file found.")
     end
 end
 
@@ -268,7 +268,7 @@ local function atualizarInimigosMapa()
     if not heroi or not heroi.vivo or dialogoAtivo() or lojaAtiva() or ajudaAtiva() or fichaAberta then return end
 
     if heroi:tickTurno() then
-        adicionarLog("Regeneração: +1 HP recuperado!")
+        adicionarLog("Regeneration: +1 HP recovered!")
         Efeitos.texto(heroi.x, heroi.y, "+1 HP", { 0.3, 1, 0.45 })
     end
 
@@ -299,22 +299,22 @@ end
 
 local function abrirBau(c)
     if c.aberto then
-        mostrarAviso("O baú já está vazio.", 1.8)
+        mostrarAviso("The chest is already empty.", 1.8)
         return
     end
     if c.trancado then
         if Pericias.tem(heroi, "arrombamento") then
             if (heroi.hazanza + math.random(1, 6) + math.random(1, 6)) > 12 then
                 c.trancado = false
-                adicionarLog("Você destrancou o baú usando Arrombamento!")
-                Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })
+                adicionarLog("You unlocked the chest using Lockpicking!")
+                Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
             elseif (heroi.hazanza + math.random(1, 6)) > 12 then
                 c.trancado = false
-                adicionarLog("Você destrancou o baú usando Arrombamento!")
-                Efeitos.texto(c.x, c.y, "DESTRANCADO!", { 0.45, 0.92, 1.0 })
+                adicionarLog("You unlocked the chest using Lockpicking!")
+                Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
             else
-                mostrarAviso("Baú trancado! Requer a perícia Arrombamento.", 2.6)
-                adicionarLog("Este baú está trancado (requer perícia Arrombamento).")
+                mostrarAviso("Locked chest! Requires the Lockpicking skill.", 2.6)
+                adicionarLog("This chest is locked (requires Lockpicking skill).")
                 return
             end
         end
@@ -324,12 +324,12 @@ local function abrirBau(c)
     local pegou, motivo = Inventario.adicionar(heroi, item, item.qtd or 1)
     if pegou then
         c.aberto = true
-        adicionarLog("Você encontrou no baú: " .. item.nome)
-        mostrarAviso("Encontrou: " .. item.nome, 2.5)
+        adicionarLog("You found in the chest: " .. item.nome)
+        mostrarAviso("Found: " .. item.nome, 2.5)
         Efeitos.texto(c.x, c.y, item.nome, { 1, 0.9, 0.3 })
         atualizarInimigosMapa()
     else
-        adicionarLog(motivo or "Mochila cheia!")
+        adicionarLog(motivo or "Backpack full!")
     end
 end
 
@@ -362,7 +362,7 @@ local function tentarInteracao()
 
     -- 2. Fonte da Vila (tile 5)
     if andar.fonteX and math.abs(heroi.x - andar.fonteX) + math.abs(heroi.y - andar.fonteY) <= 1 then
-        Dialogos.abrir({ nome = "Fonte de Peasantbulil" }, heroi, adicionarLog, "fonte_vila")
+        Dialogos.abrir({ nome = "Peasantbulil Fountain" }, heroi, adicionarLog, "fonte_vila")
         return
     end
 
@@ -385,7 +385,7 @@ local function mudarAndar(novoNum, spawnCustomX, spawnCustomY)
     Efeitos.limpar()
     Camera.centralizarAgora(heroi.x, heroi.y)
     Save.salvar(heroi, andarAtual)
-    adicionarLog("Entrou em: " .. novoAndar.nome)
+    adicionarLog("Entered: " .. novoAndar.nome)
     mostrarAviso(novoAndar.nome, 2.6)
 end
 
@@ -404,7 +404,7 @@ local function acaoJogador(nx, ny)
 
     -- Esbarrar na Fonte da Vila abre diálogo da fonte
     if andar.fonteX and nx == andar.fonteX and ny == andar.fonteY then
-        Dialogos.abrir({ nome = "Fonte de Peasantbulil" }, heroi, adicionarLog, "fonte_vila")
+        Dialogos.abrir({ nome = "Peasantbulil Fountain" }, heroi, adicionarLog, "fonte_vila")
         return
     end
 
@@ -505,9 +505,9 @@ function love.keypressed(key)
     if lojaAtiva() then Loja.keypressed(key, adicionarLog); return end
 
     if fichaAberta and estadoJogo == "jogo" and heroi then
-        if key == "1" and heroi:alocarAtributo("podanza") then adicionarLog("+1 em Podanza!")
-        elseif key == "2" and heroi:alocarAtributo("hazanza") then adicionarLog("+1 em Hazanza!")
-        elseif key == "3" and heroi:alocarAtributo("armanza") then adicionarLog("+1 em Armanza!")
+        if key == "1" and heroi:alocarAtributo("podanza") then adicionarLog("+1 to Podanza!")
+        elseif key == "2" and heroi:alocarAtributo("hazanza") then adicionarLog("+1 to Hazanza!")
+        elseif key == "3" and heroi:alocarAtributo("armanza") then adicionarLog("+1 to Armanza!")
         elseif key == "c" or key == "escape" then fichaAberta = false end
         return
     end
@@ -518,7 +518,7 @@ function love.keypressed(key)
     if keySlot[key] and estadoJogo == "jogo" and heroi and heroi.vivo then
         local usou, msg = Inventario.usarSlot(heroi, keySlot[key])
         if msg then adicionarLog(msg) end
-        if usou then Efeitos.texto(heroi.x, heroi.y, "+USADO", { 0.35, 1, 0.45 }) end
+        if usou then Efeitos.texto(heroi.x, heroi.y, "+USED", { 0.35, 1, 0.45 }) end
         return
     end
 
@@ -557,8 +557,8 @@ function love.keypressed(key)
         elseif key == "space" or key == "e" or key == "return" then tentarInteracao()
         elseif key == "f5" then
             Save.salvar(heroi, andarAtual)
-            adicionarLog("Jogo salvo com sucesso!")
-            Efeitos.texto(heroi.x, heroi.y, "SALVO!", { 0.4, 0.9, 1 })
+            adicionarLog("Game saved successfully!")
+            Efeitos.texto(heroi.x, heroi.y, "SAVED!", { 0.4, 0.9, 1 })
         elseif key == "f9" then carregarAventura()
         elseif key == "m" then estadoJogo = "menu"; Menu.abrir()
         elseif key == "i" then inventarioAberto = not inventarioAberto
@@ -675,10 +675,10 @@ local function removerEquipadoHeroi(slotEquip)
     local retirado = nil
     if slotEquip == "arma" and heroi.arma and heroi.arma.id ~= "punhos" then
         retirado = heroi.arma
-        heroi.arma = { id = "punhos", nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 }
+        heroi.arma = { id = "punhos", nome = "Bare Fists", tipo = "arma", bonus = 0, dano = 0 }
     elseif slotEquip == "armadura" and heroi.armadura and heroi.armadura.id ~= "trapos" then
         retirado = heroi.armadura
-        heroi.armadura = { id = "trapos", nome = "Trapos", tipo = "armadura", defesa = 0, bonus = 0 }
+        heroi.armadura = { id = "trapos", nome = "Rags", tipo = "armadura", defesa = 0, bonus = 0 }
     elseif slotEquip == "anel" and heroi.anel and heroi.anel.id then
         retirado = heroi.anel
         heroi.anel = nil
@@ -703,7 +703,7 @@ function love.mousereleased(mx, my, button)
             if retirado then
                 local andar = obterAndar()
                 droparItemNoChao(andar, heroi.x, heroi.y, retirado)
-                adicionarLog("Jogou equipamento no chão: " .. (retirado.nome or "Item"))
+                adicionarLog("Dropped equipment on the ground: " .. (retirado.nome or "Item"))
                 Efeitos.texto(heroi.x, heroi.y, retirado.nome or "Item", { 1.0, 0.85, 0.35 })
             end
         else
@@ -711,13 +711,13 @@ function love.mousereleased(mx, my, button)
             if retirado then
                 local ok, msg = Inventario.adicionar(heroi, retirado, 1)
                 if ok then
-                    adicionarLog("Desequipou: " .. (retirado.nome or "Item"))
+                    adicionarLog("Unequipped: " .. (retirado.nome or "Item"))
                 else
                     if itemArrastando.slotEquip == "arma" then heroi.arma = retirado
                     elseif itemArrastando.slotEquip == "armadura" then heroi.armadura = retirado
                     elseif itemArrastando.slotEquip == "anel" then heroi.anel = retirado end
                     if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-                    adicionarLog(msg or "Mochila cheia!")
+                    adicionarLog(msg or "Backpack full!")
                 end
             end
         end
@@ -736,13 +736,13 @@ function love.mousereleased(mx, my, button)
                 gx, gy = heroi.x, heroi.y
             end
             droparItemNoChao(andar, gx, gy, removido)
-            adicionarLog("Soltou no chão: " .. (removido.nome or "Item"))
+            adicionarLog("Dropped on the ground: " .. (removido.nome or "Item"))
             Efeitos.texto(gx, gy, removido.nome or "Item", { 1.0, 0.85, 0.35 })
         end
     else
         local usou, msg = Inventario.usarSlot(heroi, itemArrastando.slot)
         if msg then adicionarLog(msg) end
-        if usou then Efeitos.texto(heroi.x, heroi.y, "+USADO", { 0.35, 1, 0.45 }) end
+        if usou then Efeitos.texto(heroi.x, heroi.y, "+USED", { 0.35, 1, 0.45 }) end
     end
     itemArrastando = nil
 end
@@ -767,7 +767,7 @@ function love.draw()
 
     if estadoJogo == "batalha" then
         Batalha.draw(w, h, heroi, sprites)
-        UI.botao(w - 120, 14, 105, 30, "[F1] Ajuda", UI.PALETA.btnCriar)
+        UI.botao(w - 120, 14, 105, 30, "[F1] Help", UI.PALETA.btnCriar)
         Ajuda.draw()
         return
     end
@@ -804,11 +804,11 @@ function love.draw()
         UI.painel(boxX, boxY, boxW, boxH, { 0.08, 0.07, 0.11, 0.90 }, true)
 
         local prevFont = love.graphics.getFont()
-        local cfgIntro = DadosIntro or { titulo = "A QUEDA DE PEASANTBULIL", linhas = {} }
+        local cfgIntro = DadosIntro or { titulo = "THE FALL OF PEASANTBULIL", linhas = {} }
 
         -- Título dourado com linha ornamental
         love.graphics.setFont(introTituloFonte)
-        UI.printSombra(cfgIntro.titulo or "INTRODUÇÃO", boxX + 32, boxY + 26, boxW - 64, "left", UI.PALETA.ouro)
+        UI.printSombra(cfgIntro.titulo or "INTRODUCTION", boxX + 32, boxY + 26, boxW - 64, "left", UI.PALETA.ouro)
         love.graphics.setColor(0.82, 0.68, 0.28, 0.75)
         love.graphics.rectangle("fill", boxX + 32, boxY + 68, boxW - 64, 2)
 
@@ -832,7 +832,7 @@ function love.draw()
         if prevFont then love.graphics.setFont(prevFont) end
         local pulso = 0.60 + 0.40 * math.sin(introTimer * 4)
         love.graphics.setColor(0.95, 0.82, 0.36, pulso)
-        love.graphics.printf("[ENTER / ESPAÇO] Continuar    |    [ESC] Pular", boxX, boxY + boxH - 34, boxW - 28, "right")
+        love.graphics.printf("[ENTER / SPACE] Continue    |    [ESC] Skip", boxX, boxY + boxH - 34, boxW - 28, "right")
         love.graphics.setColor(1, 1, 1, 1)
         return
     end
@@ -840,22 +840,22 @@ function love.draw()
     if estadoJogo == "vitoria" then
         love.graphics.clear(0.06, 0.08, 0.12)
         love.graphics.setColor(0.95, 0.85, 0.25)
-        love.graphics.printf("VITÓRIA SUPREMA!", 0, h * 0.36, w, "center")
+        love.graphics.printf("SUPREME VICTORY!", 0, h * 0.36, w, "center")
         love.graphics.setColor(1, 1, 1)
-        love.graphics.printf("Benzac Omandine foi derrotado e a Vila de Peasantbulil está a salvo!", 0, h * 0.44, w, "center")
+        love.graphics.printf("Benzac Omandine has been defeated and the Village of Peasantbulil is safe!", 0, h * 0.44, w, "center")
         love.graphics.setColor(0.45, 0.92, 0.50)
-        love.graphics.printf("[ENTER] ou [M] para o Menu Principal", 0, h * 0.54, w, "center")
+        love.graphics.printf("[ENTER] or [M] for Main Menu", 0, h * 0.54, w, "center")
         return
     end
 
     if estadoJogo == "gameover" then
         love.graphics.clear(0.05, 0.02, 0.02)
         love.graphics.setColor(0.88, 0.18, 0.18)
-        love.graphics.printf("VOCÊ TOMBOU", 0, h * 0.36, w, "center")
+        love.graphics.printf("YOU HAVE FALLEN", 0, h * 0.36, w, "center")
         love.graphics.setColor(0.9, 0.9, 0.9)
-        love.graphics.printf("As ruínas de Peasantbulil reclamaram mais um herói.", 0, h * 0.44, w, "center")
+        love.graphics.printf("The ruins of Peasantbulil have claimed another hero.", 0, h * 0.44, w, "center")
         love.graphics.setColor(0.95, 0.80, 0.30)
-        love.graphics.printf("[F9] Carregar Save     [M] Menu Principal", 0, h * 0.54, w, "center")
+        love.graphics.printf("[F9] Load Save     [M] Main Menu", 0, h * 0.54, w, "center")
         return
     end
 
@@ -904,11 +904,11 @@ function love.draw()
                     local alfa = 0.65 + 0.35 * math.sin(t * 4)
                     local flut = math.sin(t * 5) * 3
                     love.graphics.setColor(0.25, 0.95, 1.0, alfa)
-                    local lbl = (andarAtual == 0) and "[RUÍNAS v]" or "[ESCADA v]"
+                    local lbl = (andarAtual == 0) and "[RUINS v]" or "[STAIRS v]"
                     love.graphics.printf(lbl, px - 55, py - 24 + flut, 110, "center")
                 elseif tile == 6 then
                     love.graphics.setColor(0.45, 1.0, 0.60, 0.9)
-                    love.graphics.printf("[VILA ^]", px - 45, py - 22, 90, "center")
+                    love.graphics.printf("[VILLAGE ^]", px - 45, py - 22, 90, "center")
                 end
 
                 -- 2. Parede 3D isométrica (24x24 @ 3x = 72x72, erguida 36px)
@@ -922,7 +922,7 @@ function love.draw()
                     love.graphics.setColor(1, 1, 1, 1)
                     love.graphics.draw(sprites.fonte, px - halfW, py - Camera.TILE_H, 0, sc, sc)
                     love.graphics.setColor(0.40, 0.90, 1.0, 0.85)
-                    love.graphics.printf("Fonte", px - 40, py - 46, 80, "center")
+                    love.graphics.printf("Fountain", px - 40, py - 46, 80, "center")
                 end
 
                 -- 4. Baús (24x24 @ 3x, ancorados nos pés no centro do losango)
@@ -964,7 +964,7 @@ function love.draw()
                             love.graphics.setColor(0, 0, 0, 0.72)
                             love.graphics.rectangle("fill", px - 60, py - 56, 120, 16, 3, 3)
                             love.graphics.setColor(n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 })
-                            love.graphics.printf(n.ehLoja and n.titulo or "Velhinho [!]", px - 60, py - 55, 120, "center")
+                            love.graphics.printf(n.ehLoja and n.titulo or "Old Man [!]", px - 60, py - 55, 120, "center")
                         end
                     end
                 end
@@ -1002,12 +1002,12 @@ function love.draw()
     if heroi then
         local temPts = (heroi.pontosAtributo or 0) > 0
         UI.botao(362, 140, 134, 30,
-        temPts and string.format("[C] Ficha (%d)", heroi.pontosAtributo) or "[C] Ficha",
+        temPts and string.format("[C] Sheet (%d)", heroi.pontosAtributo) or "[C] Sheet",
         temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
     end
 
     -- Botão [F1] Ajuda (estilo Wizardry)
-    UI.botao(w - 120, 14, 105, 30, "[F1] Ajuda", UI.PALETA.btnCriar)
+    UI.botao(w - 120, 14, 105, 30, "[F1] Help", UI.PALETA.btnCriar)
 
     if mensagemAcao then
         UI.painel(w / 2 - 205, h - 84, 410, 38, UI.PALETA.painelEscuro, true)
@@ -1029,7 +1029,7 @@ function love.draw()
         love.graphics.rectangle("fill", 0, 0, w, h)
         UI.painel(px, py, pw, ph, UI.PALETA.painelEscuro, true)
 
-        UI.printSombra("FICHA DO PERSONAGEM — EQUIPAMENTOS, ATRIBUTOS & PERÍCIAS", px, py + 16, pw, "center", UI.PALETA.ouro)
+        UI.printSombra("CHARACTER SHEET — EQUIPMENT, ATTRIBUTES & SKILLS", px, py + 16, pw, "center", UI.PALETA.ouro)
 
         UI.painel(px + 18, py + 48, 232, 412, UI.PALETA.painel, false)
 
@@ -1038,33 +1038,33 @@ function love.draw()
             love.graphics.setColor(1, 1, 1, 1)
             love.graphics.draw(sprCorpo, px + 86, py + 62, 0, 4, 4)
         end
-        UI.printSombra("Clique: guardar | Arraste fora: chão", px + 22, py + 186, 224, "center", UI.PALETA.cinza)
+        UI.printSombra("Click: unequip | Drag out: drop", px + 22, py + 186, 224, "center", UI.PALETA.cinza)
 
         local equips = {
-            { lbl = "Arma",     item = heroi.arma,     y = py + 225 },
-            { lbl = "Armadura", item = heroi.armadura, y = py + 266 },
-            { lbl = "Anel",     item = heroi.anel,     y = py + 307 },
+            { lbl = "Weapon",     item = heroi.arma,     y = py + 225 },
+            { lbl = "Armor", item = heroi.armadura, y = py + 266 },
+            { lbl = "Ring",     item = heroi.anel,     y = py + 307 },
         }
         for _, eq in ipairs(equips) do
             love.graphics.setColor(0.10, 0.09, 0.12)
             love.graphics.rectangle("fill", px + 24, eq.y, 220, 34)
             love.graphics.setColor(0.45, 0.40, 0.32)
             love.graphics.rectangle("line", px + 24, eq.y, 220, 34)
-            local nomeEq = (eq.item and eq.item.nome) or "Vazio"
+            local nomeEq = (eq.item and eq.item.nome) or "Empty"
             UI.printSombra(eq.lbl .. ": " .. nomeEq, px + 30, eq.y + 8, 208, "left", UI.PALETA.ouro)
         end
 
         local rx = px + 266
         local rw = pw - 284
-        UI.printSombra(string.format("%s — Nível %d", heroi.nome, heroi.nivel), rx, py + 48, nil, nil, UI.PALETA.pergaminho)
-        UI.printSombra(string.format("XP: %d / %d   |   Pontos: %d", heroi.xp, heroi.xpProximo, heroi.pontosAtributo or 0),
+        UI.printSombra(string.format("%s — Level %d", heroi.nome, heroi.nivel), rx, py + 48, nil, nil, UI.PALETA.pergaminho)
+        UI.printSombra(string.format("XP: %d / %d   |   Points: %d", heroi.xp, heroi.xpProximo, heroi.pontosAtributo or 0),
         rx, py + 72, nil, nil, (heroi.pontosAtributo or 0) > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
 
         local pts = heroi.pontosAtributo or 0
         local attrs = {
-            { nome = "Podanza", val = heroi:getPodanza(), base = heroi.podanza, desc = "Ataque físico",      y = py + 102, t = "[1]" },
-            { nome = "Hazanza", val = heroi:getHazanza(), base = heroi.hazanza, desc = "Mana, Fuga e Feats", y = py + 140, t = "[2]" },
-            { nome = "Armanza", val = heroi:getArmanza(), base = heroi.armanza, desc = "Defesa e HP",        y = py + 178, t = "[3]" },
+            { nome = "Podanza", val = heroi:getPodanza(), base = heroi.podanza, desc = "Physical attack",      y = py + 102, t = "[1]" },
+            { nome = "Hazanza", val = heroi:getHazanza(), base = heroi.hazanza, desc = "Mana, Escape & Feats", y = py + 140, t = "[2]" },
+            { nome = "Armanza", val = heroi:getArmanza(), base = heroi.armanza, desc = "Defense & HP",        y = py + 178, t = "[3]" },
         }
         for _, at in ipairs(attrs) do
             love.graphics.setColor(0.11, 0.10, 0.14)
@@ -1084,7 +1084,7 @@ function love.draw()
         rx, py + 224, rw, "center", UI.PALETA.pergaminho)
 
         -- SEÇÃO DE PERÍCIAS NA FICHA
-        UI.printSombra("PERÍCIAS", rx, py + 258, nil, nil, UI.PALETA.ciano)
+        UI.printSombra("SKILLS", rx, py + 258, nil, nil, UI.PALETA.ciano)
         for i, p in ipairs(Pericias.LISTA) do
             local pyRow = py + 282 + (i - 1) * 36
             local tem = Pericias.tem(heroi, p.id)
@@ -1096,11 +1096,11 @@ function love.draw()
             UI.printSombra(tag .. p.nome .. " — " .. p.desc, rx + 8, pyRow + 6, rw - 92, "left",
             tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
             if p.id == "cura" and tem then
-                UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Usar [K]", UI.PALETA.btnJogar)
+                UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Use [K]", UI.PALETA.btnJogar)
             end
         end
 
-        UI.botao(px + pw - 122, py + ph - 42, 102, 30, "Fechar [C]", UI.PALETA.btnVoltar)
+        UI.botao(px + pw - 122, py + ph - 42, 102, 30, "Close [C]", UI.PALETA.btnVoltar)
     end
 
     if itemArrastando and itemArrastando.arrastou then

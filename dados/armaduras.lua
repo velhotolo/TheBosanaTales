@@ -1,17 +1,17 @@
 -- =========================================================================
--- DADOS/ARMADURAS.LUA — Catálogo de Armaduras (Fácil de editar e expandir)
--- Campos: nome, defesa (e bonus), preco, raridade (opcional), desc
+-- DATA/ARMADURAS.LUA — Armor Catalog (Easy to edit and expand)
+-- Fields: nome, defesa (and bonus), preco, raridade (optional), desc
 -- =========================================================================
 return {
-    armadura_couro_cru      = { nome = "Gibão",          defesa = 1, preco = 25,  desc = "Proteção leve e barata." },
-    armadura_couro_batido   = { nome = "Couro Batido",    defesa = 1, preco = 40,  desc = "Couro fervido com rebites de bronze." },
-    armadura_escamas_bronze = { nome = "Cota de Bronze",   defesa = 2, preco = 75,  desc = "Escamas sobrepostas resistentes." },
-    cota_malha_ferro        = { nome = "Cota de Malha",      defesa = 2, preco = 110, desc = "Anéis de ferro entrelaçados." },
-    peitoral_reforcado      = { nome = "Peitoral Reforçado",defesa = 3, preco = 150, desc = "Chapa grossa resistente a corrosão." },
-    placas_aco              = { nome = "Armadura de Placas",   defesa = 3, preco = 180, desc = "Placas articuladas de cavaleiro." },
-    armadura_prata          = { nome = "Peitoral de Prata",  defesa = 3, preco = 230, desc = "Brilho sagrado contra mortos-vivos." },
-    armadura_titanio        = { nome = "Couraça de Titânio",          defesa = 4, preco = 350, desc = "Blindagem de grau militar." },
-    blindagem_titanio       = { nome = "Blindagem Mecha", defesa = 5, preco = 450, raridade = "epica", desc = "Chassi reforçado de colosso." },
-    armadura_adamante       = { nome = "Placas de Adamante", defesa = 4, preco = 420, desc = "Quase impenetrável." },
-    armadura_bosana         = { nome = "Manto Bosano",        defesa = 6, preco = 1500, raridade = "bosana", desc = "A defesa suprema do Sistema Bosano." },
+    armadura_couro_cru      = { nome = "Jerkin",                 defesa = 1, preco = 25,  desc = "Light and cheap protection." },
+    armadura_couro_batido   = { nome = "Studded Leather",        defesa = 1, preco = 40,  desc = "Boiled leather with bronze rivets." },
+    armadura_escamas_bronze = { nome = "Bronze Scale Mail",      defesa = 2, preco = 75,  desc = "Sturdy overlapping scales." },
+    cota_malha_ferro        = { nome = "Chain Mail",             defesa = 2, preco = 110, desc = "Interlocking iron rings." },
+    peitoral_reforcado      = { nome = "Reinforced Breastplate", defesa = 3, preco = 150, desc = "Thick corrosion-resistant plating." },
+    placas_aco              = { nome = "Plate Armor",            defesa = 3, preco = 180, desc = "Articulated knight's plates." },
+    armadura_prata          = { nome = "Silver Breastplate",     defesa = 3, preco = 230, desc = "Sacred sheen against the undead." },
+    armadura_titanio        = { nome = "Titanium Cuirass",       defesa = 4, preco = 350, desc = "Military-grade plating." },
+    blindagem_titanio       = { nome = "Mecha Armor",            defesa = 5, preco = 450, raridade = "epica", desc = "Reinforced colossus chassis." },
+    armadura_adamante       = { nome = "Adamantine Plates",      defesa = 4, preco = 420, desc = "Nearly impenetrable." },
+    armadura_bosana         = { nome = "Bosano Mantle",          defesa = 6, preco = 1500, raridade = "bosana", desc = "The supreme defense of the Bosano System." },
 }

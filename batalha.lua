@@ -1,5 +1,5 @@
 -- =========================================================================
--- BATALHA.LUA — Combate em Turnos Blindado (Sprites 24x24, Itens, Buffs)
+-- BATALHA.LUA — Hardened Turn-Based Combat (24x24 Sprites, Items, Buffs)
 -- =========================================================================
 local Efeitos    = require("efeitos")
 local Inventario = require("inventario")
@@ -23,7 +23,7 @@ function Batalha.iniciar(heroi, tropaInimigos, callbacks)
     Batalha.callbacks  = callbacks or {}
     Batalha.alvoIndex  = 1
     Batalha.menuAberto = "principal"
-    Batalha.log        = { string.format("Batalha iniciada contra %d inimigo(s)!", #Batalha.inimigos) }
+    Batalha.log        = { string.format("Battle started against %d enemy(ies)!", #Batalha.inimigos) }
     Batalha.turnoHeroi = true
     Batalha.animTimer  = 0
 
@@ -123,12 +123,12 @@ local function finalizarTurnoHeroi()
         if ini.vivo and Batalha.heroi.vivo then
             if ini.paralisado then
                 ini.paralisado = false
-                adicionarLog(ini.nome .. " está congelado e perdeu o turno!")
+                adicionarLog(ini.nome .. " is frozen and lost their turn!")
             elseif ini.confuso and math.random(1, 2) == 1 then
                 ini.confuso = false
                 local autoDmg = math.max(2, math.floor(ini:getPodanza()))
                 ini:receberDano(autoDmg)
-                adicionarLog(string.format("%s confuso acertou a si mesmo (-%d HP)!", ini.nome, autoDmg))
+                adicionarLog(string.format("%s is confused and hit itself (-%d HP)!", ini.nome, autoDmg))
             else
                 ini.confuso = false
                 local usouMagia = false
@@ -138,7 +138,7 @@ local function finalizarTurnoHeroi()
                         ini.mana = ini.mana - mag.custo
                         if mag.tipo == "cura" then
                             ini.hp = math.min(ini.maxHp, ini.hp + mag.potencia)
-                            adicionarLog(string.format("%s usou %s (+%d HP)!", ini.nome, mag.nome, mag.potencia))
+                            adicionarLog(string.format("%s used %s (+%d HP)!", ini.nome, mag.nome, mag.potencia))
                         elseif mag.tipo == "cura_aliado" then
                             -- Cura o aliado mais ferido do bando
                             local ferido = ini
@@ -146,12 +146,12 @@ local function finalizarTurnoHeroi()
                                 if ali.vivo and (ali.hp / ali.maxHp) < (ferido.hp / ferido.maxHp) then ferido = ali end
                             end
                             ferido.hp = math.min(ferido.maxHp, ferido.hp + mag.potencia)
-                            adicionarLog(string.format("%s reparou %s (+%d HP)!", ini.nome, ferido.nome, mag.potencia))
+                            adicionarLog(string.format("%s repaired %s (+%d HP)!", ini.nome, ferido.nome, mag.potencia))
                         else
                             local dmg = math.max(1, mag.potencia - math.floor(Batalha.heroi:getArmanza() / 2))
                             Batalha.heroi:receberDano(dmg)
                             efeitoDanoNoAlvo(Batalha.heroi, dmg, false, { 1.0, 0.35, 0.30 })
-                            adicionarLog(string.format("%s conjurou %s (-%d HP)!", ini.nome, mag.nome, dmg))
+                            adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
                             if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
                         end
                         usouMagia = true
@@ -161,7 +161,7 @@ local function finalizarTurnoHeroi()
                 if not usouMagia then
                     local dano = ini:atacar(Batalha.heroi)
                     efeitoDanoNoAlvo(Batalha.heroi, dano, false, { 1.0, 0.28, 0.24 })
-                    adicionarLog(string.format("%s atacou (-%d HP)!", ini.nome, dano))
+                    adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
                     if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.14) end
                 end
             end
@@ -196,7 +196,7 @@ local function heroiAtacar(usarFeat)
 
     if usarFeat then
         if (Batalha.heroi.feats or 0) <= 0 then
-            adicionarLog("Sem Feats disponíveis!")
+            adicionarLog("No Feats available!")
             return
         end
         Batalha.heroi.feats = Batalha.heroi.feats - 1
@@ -205,13 +205,13 @@ local function heroiAtacar(usarFeat)
 
     local dano = Batalha.heroi:atacar(alvo)
     if dano == 0 then
-        adicionarLog("Seu golpe errou ou foi totalmente bloqueado!")
+        adicionarLog("Your strike missed or was completely blocked!")
     else
         efeitoDanoNoAlvo(alvo, dano, usarFeat, usarFeat and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
-        adicionarLog(string.format("Você acertou %s (-%d HP)!", alvo.nome, dano))
+        adicionarLog(string.format("You hit %s (-%d HP)!", alvo.nome, dano))
     end
     if not alvo.vivo then
-        adicionarLog(alvo.nome .. " foi derrotado!")
+        adicionarLog(alvo.nome .. " was defeated!")
         proximoAlvoValido(1)
     end
     Batalha.turnoHeroi = false
@@ -265,7 +265,7 @@ end
 
 local function tentarFugir()
     if temBossNaTropa() then
-        adicionarLog("Impossível fugir de um Chefe!")
+        adicionarLog("Cannot flee from a Boss!")
         return
     end
     local chance = math.min(85, 45 + (Batalha.heroi:getHazanza() * 8))
@@ -273,7 +273,7 @@ local function tentarFugir()
         Batalha.ativa = false
         if Batalha.callbacks.onFuga then Batalha.callbacks.onFuga() end
     else
-        adicionarLog("Falha ao tentar escapar!")
+        adicionarLog("Failed to escape!")
         Batalha.turnoHeroi = false
         finalizarTurnoHeroi()
     end
@@ -309,11 +309,11 @@ function Batalha.keypressed(key, heroi)
             if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then
                 Batalha.menuAberto = "magias"
             else
-                adicionarLog("Sem Magia — confie no seu aço!")
+                adicionarLog("No Magic — trust your steel!")
             end
         elseif key == "4" then
             if #listarConsumiveisBatalha() == 0 then
-                adicionarLog("Nenhuma poção ou buff na mochila!")
+                adicionarLog("No potions or buffs in your backpack!")
             else
                 Batalha.menuAberto = "itens"
             end
@@ -356,10 +356,10 @@ function Batalha.mousepressed(mx, my, button, heroi)
             { x = 180, y = barY + 18, w = 145, h = 46, fn = function() heroiAtacar(true) end },
             { x = 334, y = barY + 18, w = 125, h = 46, fn = function()
                     if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then Batalha.menuAberto = "magias"
-                    else adicionarLog("Sem Magia — confie no seu aço!") end
+                    else adicionarLog("No Magic — trust your steel!") end
                 end },
             { x = 36,  y = barY + 74, w = 210, h = 46, fn = function()
-                    if #listarConsumiveisBatalha() == 0 then adicionarLog("Nenhuma poção/buff na mochila!")
+                    if #listarConsumiveisBatalha() == 0 then adicionarLog("No potions/buffs in your backpack!")
                     else Batalha.menuAberto = "itens" end
                 end },
             { x = 254, y = barY + 74, w = 205, h = 46, fn = tentarFugir },
@@ -434,7 +434,7 @@ function Batalha.draw(w, h, heroi, sprites)
         end
     end
 
-    UI.printSombra("[SETAS CIMA/BAIXO ou CLIQUE] Escolher Alvo", 36, h - 192, nil, nil, P.ouro)
+    UI.printSombra("[UP/DOWN ARROWS or CLICK] Choose Target", 36, h - 192, nil, nil, P.ouro)
 
     -- Herói à direita (24x24 @ 4x = 96x96)
     local hx, hy = w - 270, h * 0.38
@@ -455,8 +455,8 @@ function Batalha.draw(w, h, heroi, sprites)
 
     local buffs = {}
     if (heroi.turnosPodanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffPodanza .. " POD(" .. heroi.turnosPodanza .. "t)") end
-    if (heroi.turnosArmadura or 0) > 0 then table.insert(buffs, "Escudo(" .. heroi.turnosArmadura .. "t)") end
-    if (heroi.turnosFuria or 0) > 0 then table.insert(buffs, "Fúria(" .. heroi.turnosFuria .. "t)") end
+    if (heroi.turnosArmadura or 0) > 0 then table.insert(buffs, "Shield(" .. heroi.turnosArmadura .. "t)") end
+    if (heroi.turnosFuria or 0) > 0 then table.insert(buffs, "Fury(" .. heroi.turnosFuria .. "t)") end
     if (heroi.turnosRegen or 0) > 0 then table.insert(buffs, "Regen(" .. heroi.turnosRegen .. "t)") end
     if #buffs > 0 then
         UI.printSombra(table.concat(buffs, " | "), hx - 150, hy + 114, 300, "center", P.verdeOk)
@@ -467,16 +467,16 @@ function Batalha.draw(w, h, heroi, sprites)
     UI.painel(24, barY, w - 48, 140, P.painel, true)
 
     if Batalha.menuAberto == "principal" then
-        UI.botao(36,  barY + 18, 135, 46, "[1] Atacar", P.btnCriar)
+        UI.botao(36,  barY + 18, 135, 46, "[1] Attack", P.btnCriar)
         UI.botao(180, barY + 18, 145, 46, string.format("[2] Feat (%d)", heroi.feats or 0),
         (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
         local podeM = heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago)
-        UI.botao(334, barY + 18, 125, 46, "[3] Magias", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
-        UI.botao(36,  barY + 74, 210, 46, "[4] Poções & Buffs", P.btnJogar)
-        UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Chefe (Sem Fuga)" or "[5] Fugir",
+        UI.botao(334, barY + 18, 125, 46, "[3] Spells", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
+        UI.botao(36,  barY + 74, 210, 46, "[4] Potions & Buffs", P.btnJogar)
+        UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Boss (No Flee)" or "[5] Flee",
         temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
     elseif Batalha.menuAberto == "magias" then
-        UI.printSombra("MAGIAS [1-6 ou Clique]  (ESC volta):", 38, barY + 12, nil, nil, P.ouro)
+        UI.printSombra("SPELLS [1-6 or Click]  (ESC back):", 38, barY + 12, nil, nil, P.ouro)
         for i, m in ipairs(listarMagiasHeroi(heroi)) do
             if i <= 6 then
                 local col = (i <= 3) and 1 or 2
@@ -487,7 +487,7 @@ function Batalha.draw(w, h, heroi, sprites)
             end
         end
     elseif Batalha.menuAberto == "itens" then
-        UI.printSombra("POÇÕES & BUFFS [1-6 ou Clique]  (ESC volta):", 38, barY + 12, nil, nil, P.verdeOk)
+        UI.printSombra("POTIONS & BUFFS [1-6 or Click]  (ESC back):", 38, barY + 12, nil, nil, P.verdeOk)
         for i, it in ipairs(listarConsumiveisBatalha()) do
             if i <= 6 then
                 local col = (i <= 3) and 1 or 2

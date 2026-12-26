@@ -1,6 +1,6 @@
 -- =========================================================================
--- HUD.LUA — Painel de Status, Equipamentos, Mochila (14 slots) e Minimapa
---           Estilizado no padrão clássico Wizardry (ui_wizardry.lua)
+-- HUD.LUA — Status Panel, Equipment, Backpack (14 slots), and Minimap
+--           Styled in classic Wizardry aesthetic (ui_wizardry.lua)
 -- =========================================================================
 local Inventario = require("inventario")
 local UI         = require("ui_wizardry")
@@ -19,8 +19,8 @@ local function drawMinimap(w, h, andar, hero, currentFloor, totalFloors)
 
     UI.painel(x0, y0, boxW, boxH, P.painelEscuro, true)
 
-    local title = (currentFloor == 0) and "VILA (Ciano = Ruínas)"
-        or (currentFloor < totalFloors and "MAPA (Ciano = Escada)" or "MAPA (Chefe do Ato)")
+    local title = (currentFloor == 0) and "VILLAGE (Cyan = Ruins)"
+        or (currentFloor < totalFloors and "MAP (Cyan = Stairs)" or "MAP (Act Boss)")
     UI.printSombra(title, x0 + pad, y0 + 6, nil, nil, P.ouro)
 
     local ox, oy = x0 + pad, y0 + 28
@@ -62,10 +62,10 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
     if not hero then return end
     local w, h = love.graphics.getDimensions()
 
-    -- 1. Painel de Status (Topo Esquerdo — rediagramado para fonte 15px)
+    -- 1. Status Panel (Top Left — laid out for 15px font)
     UI.painel(15, 15, 495, 206, P.painel, true)
 
-    UI.printSombra(string.format("%s (Nv.%d) | %s", hero.nome or "Herói", hero.nivel or 1, andar and andar.nome or ""),
+    UI.printSombra(string.format("%s (Lv.%d) | %s", hero.nome or "Hero", hero.nivel or 1, andar and andar.nome or ""),
         26, 22, 472, "left", P.ouro)
 
     UI.printSombra(string.format("HP: %d/%d  |  MP: %d/%d  |  Feats: %d/%d  |  %dG",
@@ -78,22 +78,22 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
         hero:getPodanza(), hero:getHazanza(), hero:getArmanza(), hero.xp or 0, hero.xpProximo or 250),
         26, 88, 472, "left", P.pergaminho)
 
-    local arma     = hero.arma or { nome = "Desarmado", bonus = 0 }
-    local armadura = hero.armadura or { nome = "Trapos", defesa = 0 }
-    local anelNome = (hero.anel and hero.anel.nome) or "Nenhum"
-    UI.printSombra(string.format("Arma: %s (+%d)", arma.nome or "Desarmado", arma.bonus or 0),
+    local arma     = hero.arma or { nome = "Unarmed", bonus = 0 }
+    local armadura = hero.armadura or { nome = "Rags", defesa = 0 }
+    local anelNome = (hero.anel and hero.anel.nome) or "None"
+    UI.printSombra(string.format("Weapon: %s (+%d)", arma.nome or "Unarmed", arma.bonus or 0),
         26, 112, 325, "left", P.ouroBrilho)
-    UI.printSombra(string.format("Armadura: %s (+%d)", armadura.nome or "Trapos", armadura.defesa or armadura.bonus or 0),
+    UI.printSombra(string.format("Armor: %s (+%d)", armadura.nome or "Rags", armadura.defesa or armadura.bonus or 0),
         26, 134, 325, "left", P.ouroBrilho)
-    UI.printSombra("Anel: " .. anelNome, 26, 156, 325, "left", P.ciano)
+    UI.printSombra("Ring: " .. anelNome, 26, 156, 325, "left", P.ciano)
 
-    UI.printSombra("[F5] Salvar | [F9] Carregar | [M] Menu | [E] Interagir", 26, 188, 472, "left", P.cinza)
+    UI.printSombra("[F5] Save | [F9] Load | [M] Menu | [E] Interact", 26, 188, 472, "left", P.cinza)
 
-    -- 2. Mochila (14 slots)
+    -- 2. Backpack (14 slots)
     local L = Inventario.layout(w)
     local invH = inventoryOpen and L.openH or L.toggleH
     UI.painel(L.invX, L.invY, L.invW, invH, P.painel, true)
-    UI.printSombra(inventoryOpen and "MOCHILA (14 SLOTS) [-]" or "MOCHILA [I] [+]", L.invX + 12, L.invY + 10, nil, nil, P.ouro)
+    UI.printSombra(inventoryOpen and "BACKPACK (14 SLOTS) [-]" or "BACKPACK [I] [+]", L.invX + 12, L.invY + 10, nil, nil, P.ouro)
 
     if inventoryOpen then
         local invList = hero.inventario or {}
@@ -122,13 +122,13 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
         end
     end
 
-    -- 3. Log de Aventura (Canto Inferior Esquerdo)
+    -- 3. Adventure Log (Bottom Left)
     UI.painel(15, h - 156, 650, 141, P.painelEscuro, true)
     for i, msg in ipairs(combatLog or {}) do
         UI.printSombra(msg, 26, h - 147 + (i - 1) * 21, 628, "left", P.pergaminho)
     end
 
-    -- 4. Minimapa (Canto Inferior Direito)
+    -- 4. Minimap (Bottom Right)
     drawMinimap(w, h, andar, hero, currentFloor, totalFloors)
     love.graphics.setColor(1, 1, 1, 1)
 end

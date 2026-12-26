@@ -1,34 +1,34 @@
 -- =========================================================================
--- PERICIAS.LUA — Sistema de Perícias (Luta, Magia, Arrombamento, Cura)
+-- PERICIAS.LUA — Skills System (Combat, Magic, Lockpicking, Healing)
 -- =========================================================================
 local Pericias = {}
 
-Pericias.COOLDOWN_CURA_SEGUNDOS = 600 -- 10 minutos reais (oculto do jogador)
+Pericias.COOLDOWN_CURA_SEGUNDOS = 600 -- 10 real minutes (hidden from player)
 
 Pericias.LISTA = {
     {
         id    = "luta",
-        nome  = "Luta",
+        nome  = "Combat",
         custo = 2,
-        desc  = "+1d6 em físicos",
+        desc  = "+1d6 on physical",
     },
     {
         id    = "magia",
-        nome  = "Magia",
+        nome  = "Magic",
         custo = 2,
-        desc  = "+2d6 em mágicos",
+        desc  = "+2d6 on magical",
     },
     {
         id    = "arrombamento",
-        nome  = "Arrombamento",
+        nome  = "Lockpicking",
         custo = 2,
-        desc  = "Abre baús",
+        desc  = "Opens chests",
     },
     {
         id    = "cura",
-        nome  = "Cura",
+        nome  = "Healing",
         custo = 1,
-        desc  = "Cura 2d6 de HP",
+        desc  = "Heals 2d6 HP",
     },
 }
 
@@ -45,22 +45,22 @@ function Pericias.tem(heroi, id)
     return heroi and heroi.pericias and heroi.pericias[id] == true
 end
 
--- Usa a perícia Cura (1d6 HP). Cooldown real de 10 minutos (600s), oculto do jogador.
+-- Uses the Healing skill (2d6 HP). Real 10-minute cooldown (600s), hidden from player.
 function Pericias.usarCura(heroi)
     if not Pericias.tem(heroi, "cura") then
-        return false, "Você não possui a perícia Cura."
+        return false, "You do not have the Healing skill."
     end
     if not heroi.vivo then
-        return false, "Não é possível se curar agora."
+        return false, "Cannot heal right now."
     end
     if (heroi.hp or 0) >= (heroi.maxHp or 1) then
-        return false, "Sua vida já está cheia!"
+        return false, "Your health is already full!"
     end
 
     local agora = os.time()
     local ultimo = heroi.ultimoUsoCura or 0
     if ultimo > 0 and (agora - ultimo) < Pericias.COOLDOWN_CURA_SEGUNDOS then
-        return false, "Suas mãos ainda estão exaustas da última cura. Tente novamente mais tarde."
+        return false, "Your hands are still exhausted from your last heal. Try again later."
     end
 
     local rolagem = math.random(1, 6) + math.random(1, 6)
@@ -68,7 +68,7 @@ function Pericias.usarCura(heroi)
     heroi.hp = math.min(heroi.maxHp, antes + rolagem)
     heroi.ultimoUsoCura = agora
     local ganho = heroi.hp - antes
-    return true, string.format("Perícia Cura (2d6 = %d): +%d HP recuperado!", rolagem, ganho), ganho
+    return true, string.format("Healing Skill (2d6 = %d): +%d HP recovered!", rolagem, ganho), ganho
 end
 
 function Pericias.cdPorAndar(numAndar)
@@ -96,7 +96,7 @@ function Pericias.testar(heroi, idPericia, cd, temEfeitoExtra)
     end
 
     local sucesso = (total >= cd)
-    local resumo = string.format("Teste [%s] (%dd6: %s = %d vs CD %d) -> %s", idPericia, qtdDados, table.concat(rolagens, "+"), total, cd, sucesso and "SUCESSO!" or "FALHA!")
+    local resumo = string.format("Check [%s] (%dd6: %s = %d vs DC %d) -> %s", idPericia, qtdDados, table.concat(rolagens, "+"), total, cd, sucesso and "SUCCESS!" or "FAILURE!")
     return sucesso, total, resumo
 end
 

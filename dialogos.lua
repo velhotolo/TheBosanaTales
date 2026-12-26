@@ -1,5 +1,5 @@
 -- =========================================================================
--- DIALOGOS.LUA — Motor Declarativo de Diálogos (Estética Clássica Wizardry)
+-- DIALOGOS.LUA — Declarative Dialogue Engine (Classic Wizardry Aesthetic)
 -- =========================================================================
 local Efeitos      = require("efeitos")
 local Itens        = require("itens")
@@ -18,10 +18,10 @@ local ACOES = {
             heroi.flags.missao_benzac = true
         end
         if addLog then
-            addLog("Missão aceita: Derrotar Benzac Omandine nas ruínas de Peasantbulil!")
+            addLog("Quest accepted: Defeat Benzac Omandine in the ruins of Peasantbulil!")
         end
         if Efeitos and Efeitos.texto and heroi then
-            Efeitos.texto(heroi.x, heroi.y, "É claro!", { 1, 0.9, 0.35 })
+            Efeitos.texto(heroi.x, heroi.y, "Of course!", { 1, 0.9, 0.35 })
         end
     end,
 
@@ -29,9 +29,9 @@ local ACOES = {
         if heroi then
             heroi:recalcularDerivados(true)
             if Efeitos and Efeitos.flash then Efeitos.flash(heroi.x, heroi.y, { 0.35, 0.85, 1.0 }, 42) end
-            if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "REVIGORADO!", { 0.35, 1.0, 0.75 }) end
+            if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "RESTORED!", { 0.35, 1.0, 0.75 }) end
         end
-        if addLog then addLog("As águas da fonte restauraram toda sua Vida, Mana e Feats!") end
+        if addLog then addLog("The fountain waters restored all your Health, Mana, and Feats!") end
     end,
 
     bencao_forja = function(npc, heroi, addLog)
@@ -39,7 +39,7 @@ local ACOES = {
             npc.deuBencao = true
             heroi:recalcularDerivados(true)
             Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 1)
-            if addLog then addLog("Bênção recebida: Vida/Mana/Feats restaurados + 1 Poção de Cura Leve!") end
+            if addLog then addLog("Blessing received: Health/Mana/Feats restored + 1 Light Healing Potion!") end
             if Efeitos and Efeitos.flash then Efeitos.flash(heroi.x, heroi.y, { 0.4, 1, 0.6 }, 38) end
         end
     end,
@@ -63,7 +63,7 @@ function Dialogos.abrir(npc, heroi, addLog, dialogoIdOverride)
     end
 
     atual = {
-        npc    = npc or { nome = "Habitante" },
+        npc    = npc or { nome = "Villager" },
         heroi  = heroi,
         addLog = addLog,
         arvore = arvore,
@@ -162,7 +162,7 @@ function Dialogos.draw()
         UI.printSombra(string.format("[%d] %s", i, op.texto), dx + 26, oy, nil, nil, sel and P.ouro or P.pergaminho)
     end
 
-    UI.printSombra("[ENTER / ESPAÇO / 1-9] Responder  |  [ESC] Fechar", dx + 20, dy + dh - 22, dw - 40, "right", P.cinza)
+    UI.printSombra("[ENTER / SPACE / 1-9] Reply  |  [ESC] Close", dx + 20, dy + dh - 22, dw - 40, "right", P.cinza)
     love.graphics.setColor(1, 1, 1, 1)
 end
 

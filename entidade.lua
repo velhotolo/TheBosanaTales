@@ -1,5 +1,5 @@
 -- =========================================================================
--- ENTIDADE.LUA — Ficha, Anéis, Buffs, Progressão, Magias e Combate
+-- ENTIDADE.LUA — Character Sheet, Rings, Buffs, Progression, Spells & Combat
 -- =========================================================================
 local Traits = require("traits")
 local Pericias = require("pericias")
@@ -10,21 +10,21 @@ Entidade.__index = Entidade
 
 Entidade.MAGIAS_POR_NIVEL = {
     fadudayn      = { nivel = 1,  custo = 2,  tipo = "dano_unico",  nome = "Fadudayn" },
-    curatorayn    = { nivel = 1,  custo = 3,  tipo = "cura",        nome = "Toque Curatorayn" },
-    nuvemayn      = { nivel = 2,  custo = 3,  tipo = "dano_area",   nome = "Nuvem Estaticayn" },
-    escudayn      = { nivel = 3,  custo = 4,  tipo = "buff_arm",    nome = "Escudayn Arcano" },
+    curatorayn    = { nivel = 1,  custo = 3,  tipo = "cura",        nome = "Curatorayn Touch" },
+    nuvemayn      = { nivel = 2,  custo = 3,  tipo = "dano_area",   nome = "Estaticayn Cloud" },
+    escudayn      = { nivel = 3,  custo = 4,  tipo = "buff_arm",    nome = "Arcane Escudayn" },
     boladefogayn  = { nivel = 5,  custo = 5,  tipo = "dano_fogo",   nome = "Boladefogayn" },
-    congelayn     = { nivel = 6,  custo = 5,  tipo = "controle",    nome = "Sopro Congelayn" },
+    congelayn     = { nivel = 6,  custo = 5,  tipo = "controle",    nome = "Congelayn Breath" },
     relampagayn   = { nivel = 7,  custo = 7,  tipo = "cadeia",      nome = "Relampagayn" },
     sanguessugayn = { nivel = 9,  custo = 9,  tipo = "dreno",       nome = "Sanguessugayn" },
-    tentacolayn   = { nivel = 10, custo = 10, tipo = "debuff_area", nome = "Tentacolayn Abissal" },
+    tentacolayn   = { nivel = 10, custo = 10, tipo = "debuff_area", nome = "Abyssal Tentacolayn" },
     blizzardayn   = { nivel = 11, custo = 11, tipo = "dano_area",   nome = "Blizzardayn" },
     furiarcanayn  = { nivel = 13, custo = 12, tipo = "buff_furia",  nome = "Furiarcanayn" },
-    pedrayn       = { nivel = 14, custo = 13, tipo = "buff_pedra",  nome = "Carapaça Pedrayn" },
-    pesadelayn    = { nivel = 15, custo = 14, tipo = "confusao",    nome = "Névoa Pesadelayn" },
-    meteorayn     = { nivel = 17, custo = 16, tipo = "dano_pesado", nome = "Queda de Meteorayn" },
-    buraconegrayn = { nivel = 18, custo = 18, tipo = "vortice",     nome = "Vórtice Buraconegrayn" },
-    apocalipsayn  = { nivel = 20, custo = 22, tipo = "suprema",     nome = "Ira Apocalipsayn" },
+    pedrayn       = { nivel = 14, custo = 13, tipo = "buff_pedra",  nome = "Pedrayn Carapace" },
+    pesadelayn    = { nivel = 15, custo = 14, tipo = "confusao",    nome = "Pesadelayn Mist" },
+    meteorayn     = { nivel = 17, custo = 16, tipo = "dano_pesado", nome = "Meteorayn Fall" },
+    buraconegrayn = { nivel = 18, custo = 18, tipo = "vortice",     nome = "Buraconegrayn Vortex" },
+    apocalipsayn  = { nivel = 20, custo = 22, tipo = "suprema",     nome = "Apocalipsayn Wrath" },
 }
 
 function Entidade:new(dados)
@@ -32,9 +32,9 @@ function Entidade:new(dados)
     local ehMonstro = dados.ehMonstro == true
     local instancia = setmetatable({
         id             = dados.id,
-        nome           = dados.nome or "Herói",
+        nome           = dados.nome or "Hero",
         sprite         = dados.sprite or "guerreiro_1",
-        classe         = dados.classe or "Guerreiro",
+        classe         = dados.classe or "Warrior",
         podeMagia      = dados.podeMagia or false,
         ehMonstro      = ehMonstro,
         x              = dados.x or 1,
@@ -66,8 +66,8 @@ function Entidade:new(dados)
 
         -- Equipamentos & Mochila (agora inclui Anel!)
         inventario     = dados.inventario or {},
-        arma           = dados.arma or { id = "punhos", nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 },
-        armadura       = dados.armadura or { id = "trapos", nome = "Trapos", tipo = "armadura", defesa = 0, bonus = 0 },
+        arma           = dados.arma or { id = "punhos", nome = "Bare Fists", tipo = "arma", bonus = 0, dano = 0 },
+        armadura       = dados.armadura or { id = "trapos", nome = "Rags", tipo = "armadura", defesa = 0, bonus = 0 },
         anel           = dados.anel or nil,
 
         -- Buffs Temporários e Status
@@ -193,7 +193,7 @@ function Entidade:tickCombate()
     if regenTotal > 0 and self.vivo and self.hp < self.maxHp then
         local antes = self.hp
         self.hp = math.min(self.maxHp, self.hp + regenTotal)
-        table.insert(msgs, string.format("%s regenerou +%d HP!", self.nome, self.hp - antes))
+        table.insert(msgs, string.format("%s regenerated +%d HP!", self.nome, self.hp - antes))
     end
 
     if (self.turnosPodanza or 0) > 0 then
@@ -236,10 +236,10 @@ function Entidade:ganharXP(valor)
         local subTexto = string.format("HP: %d | Mana: %d | Feats: %d/%d",
         self.maxHp, self.maxMana, self.feats, self.maxFeats)
         if (self.pontosAtributo or 0) > 0 then
-            subTexto = subTexto .. string.format("\n[+] %d Ponto(s) de Atributo! Pressione [C]", self.pontosAtributo)
+            subTexto = subTexto .. string.format("\n[+] %d Attribute Point(s)! Press [C]", self.pontosAtributo)
         end
         _G.AvisoLevelUp = {
-            titulo = string.format("LEVEL UP! NÍVEL %d ALCANÇADO", self.nivel),
+            titulo = string.format("LEVEL UP! REACHED LEVEL %d", self.nivel),
             subtitulo = subTexto,
             timer = 5.0
         }
@@ -349,18 +349,18 @@ end
 
 function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     if not self.podeMagia and not (self.vantagens and self.vantagens.mago) then
-        return false, "Sem acesso a magia."
+        return false, "No access to magic."
     end
 
     local info = Entidade.MAGIAS_POR_NIVEL[idMagia]
     if not info then
-        return false, "Magia inexistente."
+        return false, "Spell does not exist."
     end
     if (self.nivel or 1) < info.nivel then
-        return false, string.format("Nivel insuficiente (exige Nv. %d).", info.nivel)
+        return false, string.format("Insufficient level (requires Lv. %d).", info.nivel)
     end
     if (self.mana or 0) < info.custo then
-        return false, string.format("Mana insuficiente (custo: %d MP).", info.custo)
+        return false, string.format("Insufficient Mana (cost: %d MP).", info.custo)
     end
 
     self.mana = self.mana - info.custo
@@ -384,13 +384,13 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
         local dmg = math.max(2, (dado + bonusMagia + haz + 4) - defAlvo)
         if target then target:receberDano(dmg) end
-        return true, string.format("%s atingiu %s (-%d HP).", info.nome, target and target.nome or "alvo", dmg)
+        return true, string.format("%s hit %s (-%d HP).", info.nome, target and target.nome or "target", dmg)
 
     elseif info.tipo == "cura" then
         local cura = 10 + (haz * 2) + bonusMagia
         local antes = self.hp or 0
         self.hp = math.min(self.maxHp, antes + cura)
-        return true, string.format("%s restaurou +%d HP.", info.nome, self.hp - antes)
+        return true, string.format("%s restored +%d HP.", info.nome, self.hp - antes)
 
     elseif info.tipo == "dano_area" then
         local baseDado = (idMagia == "blizzardayn")
@@ -405,12 +405,12 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 acertados = acertados + 1
             end
         end
-        return true, string.format("%s atingiu %d inimigos em area.", info.nome, acertados)
+        return true, string.format("%s hit %d enemies in area.", info.nome, acertados)
 
     elseif info.tipo == "buff_arm" then
         self.turnosArmadura = (self.turnosArmadura or 0) + 5
         self.absorcaoArmadura = math.max(self.absorcaoArmadura or 0, 4)
-        return true, "Escudayn Arcano ativo (+4 absorcao por 5 turnos)."
+        return true, "Arcane Escudayn active (+4 absorption for 5 turns)."
 
     elseif info.tipo == "dano_fogo" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
@@ -424,7 +424,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 Efeitos.dano(target.x, target.y, dmg, true, { 1.0, 0.55, 0.15 }, true)
             end
         end
-        return true, string.format("%s incinerou %s (-%d HP).", info.nome, target and target.nome or "alvo", dmg)
+        return true, string.format("%s incinerated %s (-%d HP).", info.nome, target and target.nome or "target", dmg)
 
     elseif info.tipo == "controle" then
         local dmg = math.max(2, dado + bonusMagia + (haz * 2))
@@ -438,7 +438,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 Efeitos.dano(target.x, target.y, dmg, false, { 0.45, 0.88, 1.0 }, true)
             end
         end
-        return true, string.format("%s congelou %s (-%d HP e paralisado).", info.nome, target and target.nome or "alvo", dmg)
+        return true, string.format("%s froze %s (-%d HP and paralyzed).", info.nome, target and target.nome or "target", dmg)
 
     elseif info.tipo == "cadeia" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
@@ -449,7 +449,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 mob:receberDano(math.max(2, math.floor(dmgPrincipal * 0.6)))
             end
         end
-        return true, string.format("%s encadeou choque (-%d HP no alvo principal).", info.nome, dmgPrincipal)
+        return true, string.format("%s chained lightning (-%d HP to primary target).", info.nome, dmgPrincipal)
 
     elseif info.tipo == "dreno" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
@@ -457,7 +457,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         if target then target:receberDano(dmg) end
         local cura = math.max(2, math.floor(dmg * 0.6))
         self.hp = math.min(self.maxHp, (self.hp or 0) + cura)
-        return true, string.format("%s drenou %d HP (+%d cura).", info.nome, dmg, cura)
+        return true, string.format("%s drained %d HP (+%d healed).", info.nome, dmg, cura)
 
     elseif info.tipo == "debuff_area" then
         for _, mob in ipairs(lista) do
@@ -466,20 +466,20 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 mob.armanza = math.max(0, (mob.armanza or 1) - 3)
             end
         end
-        return true, "Tentacolayn reduziu Armanza dos inimigos."
+        return true, "Tentacolayn reduced enemies' Armanza."
 
     elseif info.tipo == "buff_furia" then
         self.buffFuria = 2
         self.turnosFuria = 4
-        return true, "Furiarcanayn ativo (+2 dados extras por 4 turnos)."
+        return true, "Furiarcanayn active (+2 extra dice for 4 turns)."
 
     elseif info.tipo == "buff_pedra" then
         self.turnosPedra = 5
-        return true, "Carapaca Pedrayn ativa (-8 dano por 5 rodadas)."
+        return true, "Pedrayn Carapace active (-8 damage for 5 rounds)."
 
     elseif info.tipo == "confusao" then
         if target then target.confuso = true end
-        return true, string.format("%s confundiu %s.", info.nome, target and target.nome or "alvo")
+        return true, string.format("%s confused %s.", info.nome, target and target.nome or "target")
 
     elseif info.tipo == "dano_pesado" then
         local base = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 4)
@@ -489,7 +489,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 mob:receberDano(math.max(6, base - defMob))
             end
         end
-        return true, "Queda de Meteorayn atingiu a area."
+        return true, "Meteorayn Fall struck the area."
 
     elseif info.tipo == "vortice" then
         local totalDreno = 0
@@ -501,7 +501,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
             end
         end
         self.mana = math.min(self.maxMana, (self.mana or 0) + totalDreno)
-        return true, string.format("Buraconegrayn restaurou +%d de Mana.", totalDreno)
+        return true, string.format("Buraconegrayn restored +%d Mana.", totalDreno)
 
     elseif info.tipo == "suprema" then
         local qtdDados = temMagia and 6 or 4
@@ -514,10 +514,10 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
                 mob:receberDano(danoPuro)
             end
         end
-        return true, string.format("Ira Apocalipsayn causou %d de dano.", danoPuro)
+        return true, string.format("Apocalipsayn Wrath dealt %d damage.", danoPuro)
     end
 
-    return true, "Magia conjurada."
+    return true, "Spell cast."
 end
 
 -- No final do arquivo entidade.lua:

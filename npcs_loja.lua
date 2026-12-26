@@ -1,5 +1,5 @@
 -- =========================================================================
--- NPCS_LOJA.LUA — Registro de Mercadores e Estoque por Power Level
+-- NPCS_LOJA.LUA — Merchant Registry and Stock by Power Level
 -- =========================================================================
 local NpcsLoja = {}
 
@@ -9,9 +9,9 @@ NpcsLoja.mercadores = {
     -- ---------------------------------------------------------------------
     [1] = {
         andar = 1,
-        nome = "Velho da Forja",
-        titulo = "Mestre Alquimista",
-        fala = "As ruínas são impiedosas, viajante. Leve remédio antes de descer.",
+        nome = "Old Man of the Forge",
+        titulo = "Master Alchemist",
+        fala = "The ruins are unforgiving, traveler. Take medicine before heading down.",
         itens = {
             { id = "pocao_cura_leve", preco = 8 },
             { id = "pocao_hanzana",   preco = 12 }
@@ -19,9 +19,9 @@ NpcsLoja.mercadores = {
     },
     [2] = {
         andar = 2,
-        nome = "Brakko, o Sucateiro",
-        titulo = "Vendedor de Sucata",
-        fala = "Não é bonito, mas racha crânio de goblin igual melancia!",
+        nome = "Brakko the Scrapper",
+        titulo = "Scrap Dealer",
+        fala = "It ain't pretty, but it cracks goblin skulls like watermelons!",
         itens = {
             { id = "faca_pedra",          preco = 14 },
             { id = "porrete_osso",        preco = 12 },
@@ -31,8 +31,8 @@ NpcsLoja.mercadores = {
     [3] = {
         andar = 4,
         nome = "Mirtila",
-        titulo = "Coletora de Ervas",
-        fala = "Colhi essas folhas no ninho das harpias. Curam feridas feias.",
+        titulo = "Herb Gatherer",
+        fala = "I picked these leaves in the harpy nest. They heal nasty wounds.",
         itens = {
             { id = "pocao_cura_leve",     preco = 8 },
             { id = "pocao_cura_moderada", preco = 18 },
@@ -41,9 +41,9 @@ NpcsLoja.mercadores = {
     },
     [4] = {
         andar = 5,
-        nome = "Ferreiro Doran",
-        titulo = "Artífice do Bronze",
-        fala = "O chefe goblin está logo abaixo. Não vá lá com pedra e osso!",
+        nome = "Blacksmith Doran",
+        titulo = "Bronze Artificer",
+        fala = "The goblin chief is just below. Don't go down there with stone and bone!",
         itens = {
             { id = "espada_bronze",          preco = 35 },
             { id = "machado_bronze",         preco = 38 },
@@ -57,8 +57,8 @@ NpcsLoja.mercadores = {
     [5] = {
         andar = 7,
         nome = "Gordor",
-        titulo = "Contrabandista do Esgoto",
-        fala = "Achado no lodo não é roubado. Pagando em ouro limpo, é seu.",
+        titulo = "Sewer Smuggler",
+        fala = "Finders keepers in the sludge. Pay in clean gold and it's yours.",
         itens = {
             { id = "adaga_ferro",             preco = 48 },
             { id = "armadura_escamas_bronze", preco = 75 },
@@ -67,9 +67,9 @@ NpcsLoja.mercadores = {
     },
     [6] = {
         andar = 8,
-        nome = "Rastejador Vael",
-        titulo = "Caçador de Morcegos",
-        fala = "Beba isso e você vai bater tão forte quanto uma marreta.",
+        nome = "Crawler Vael",
+        titulo = "Bat Hunter",
+        fala = "Drink this and you'll hit as hard as a sledgehammer.",
         itens = {
             { id = "pocao_podanza",       preco = 45 },
             { id = "lanca_bronze",        preco = 40 },
@@ -78,9 +78,9 @@ NpcsLoja.mercadores = {
     },
     [7] = {
         andar = 10,
-        nome = "Elion, o Cego",
-        titulo = "Boticário Subterrâneo",
-        fala = "Não vejo a escuridão, mas sinto o cheiro do poder do Bosano...",
+        nome = "Elion the Blind",
+        titulo = "Subterranean Apothecary",
+        fala = "I cannot see the dark, yet I can smell the power of the Bosano...",
         itens = {
             { id = "pocao_bosana",        preco = 35 },
             { id = "pocao_armanza",       preco = 45 },
@@ -89,9 +89,9 @@ NpcsLoja.mercadores = {
     },
     [8] = {
         andar = 11,
-        nome = "Capitão Kaelen",
-        titulo = "Guarda Desertor",
-        fala = "Larguei a guarda real, mas ainda tenho as melhores armas de ferro.",
+        nome = "Captain Kaelen",
+        titulo = "Deserter Guard",
+        fala = "I left the royal guard, but I still have the finest iron weapons.",
         itens = {
             { id = "espada_ferro",     preco = 55 },
             { id = "martelo_ferro",    preco = 60 },
@@ -105,8 +105,8 @@ NpcsLoja.mercadores = {
     [9] = {
         andar = 14,
         nome = "Ignis",
-        titulo = "Mestre da Fundição",
-        fala = "O aço temperado na lava nunca perde o fio. Cuidado para não queimar as mãos.",
+        titulo = "Foundry Master",
+        fala = "Steel tempered in lava never loses its edge. Careful not to burn your hands.",
         itens = {
             { id = "machado_ferro",    preco = 58 },
             { id = "machadinha_aco",   preco = 98 },
@@ -116,8 +116,8 @@ NpcsLoja.mercadores = {
     [10] = {
         andar = 16,
         nome = "Madame Vespera",
-        titulo = "Bruxa Ígnea",
-        fala = "O magma ferve a alma. Leve essências concentradas para não derreter.",
+        titulo = "Fire Witch",
+        fala = "Magma boils the soul. Bring concentrated essences so you don't melt.",
         itens = {
             { id = "pocao_bosana",        preco = 35 },
             { id = "pocao_xibalahanzaril",preco = 55 },
@@ -126,9 +126,9 @@ NpcsLoja.mercadores = {
     },
     [11] = {
         andar = 17,
-        nome = "Armeiro Vulcan",
-        titulo = "Ferreiro Imperial",
-        fala = "Armas de verdade para quem pretende desafiar o Wyvern.",
+        nome = "Armorer Vulcan",
+        titulo = "Imperial Smith",
+        fala = "Real weapons for anyone planning to challenge the Wyvern.",
         itens = {
             { id = "espada_aco",   preco = 95 },
             { id = "alabarda_aco", preco = 105 },
@@ -141,9 +141,9 @@ NpcsLoja.mercadores = {
     -- ---------------------------------------------------------------------
     [12] = {
         andar = 20,
-        nome = "Sylvan, o Escriba",
-        titulo = "Erudito Espectral",
-        fala = "A morte me congelou aqui séculos atrás... mas o comércio continua eterno.",
+        nome = "Sylvan the Scribe",
+        titulo = "Spectral Scholar",
+        fala = "Death froze me here centuries ago... yet commerce remains eternal.",
         itens = {
             { id = "pocao_xibalahanzaril", preco = 55 },
             { id = "pocao_armanza",        preco = 45 },
@@ -153,8 +153,8 @@ NpcsLoja.mercadores = {
     [13] = {
         andar = 22,
         nome = "Freya",
-        titulo = "Valquíria Banida",
-        fala = "A prata afasta os horrores da cripta. Leve o aço sagrado com você.",
+        titulo = "Banished Valkyrie",
+        fala = "Silver wards off the horrors of the crypt. Take sacred steel with you.",
         itens = {
             { id = "lamina_prata",      preco = 115 },
             { id = "martelo_guerra_aco",preco = 100 },
@@ -167,9 +167,9 @@ NpcsLoja.mercadores = {
     -- ---------------------------------------------------------------------
     [14] = {
         andar = 26,
-        nome = "Unidade RX-77",
-        titulo = "Androide Mercante",
-        fala = "BEEP. Protocolo de abastecimento ativo. Moeda orgânica aceita.",
+        nome = "Unit RX-77",
+        titulo = "Merchant Android",
+        fala = "BEEP. Supply protocol active. Organic currency accepted.",
         itens = {
             { id = "montante_titanio",     preco = 185 },
             { id = "maca_estelar_titanio", preco = 175 },
@@ -179,8 +179,8 @@ NpcsLoja.mercadores = {
     [15] = {
         andar = 28,
         nome = "Dr. Synthex",
-        titulo = "Bioquímico Renegado",
-        fala = "Minhas drogas purificadas regeneram tecidos celulares instantaneamente.",
+        titulo = "Renegade Biochemist",
+        fala = "My purified formulas regenerate cellular tissue instantaneously.",
         itens = {
             { id = "pocao_dalibosilbosana", preco = 120 },
             { id = "pocao_podanza",          preco = 45 },
@@ -194,8 +194,8 @@ NpcsLoja.mercadores = {
     [16] = {
         andar = 32,
         nome = "Xur'Koth",
-        titulo = "Mercador do Vazio",
-        fala = "O abismo devora tudo... menos o brilho do ouro e a força do adamante.",
+        titulo = "Void Merchant",
+        fala = "The abyss devours all... save the gleam of gold and the strength of adamantine.",
         itens = {
             { id = "glaive_adamante",      preco = 200 },
             { id = "tridente_profundezas", preco = 185 },
@@ -204,9 +204,9 @@ NpcsLoja.mercadores = {
     },
     [17] = {
         andar = 35,
-        nome = "O Eremita Bosano",
-        titulo = "Guardião da Centelha",
-        fala = "Você chegou ao limiar do fim. Leve as relíquias primordiais para a batalha derradeira.",
+        nome = "The Bosano Hermit",
+        titulo = "Keeper of the Spark",
+        fala = "You have reached the threshold of the end. Take the primordial relics for the final battle.",
         itens = {
             { id = "espada_bosana",          preco = 600 },
             { id = "armadura_bosana",        preco = 900 },

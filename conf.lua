@@ -1,5 +1,5 @@
 -- =========================================================================
--- CONF.LUA — The Bosana Tales (Edição 24x24 Blindada)
+-- CONF.LUA — The Bosana Tales (24x24 Hardened Edition)
 -- =========================================================================
 function love.conf(t)
     t.identity = "the_bosana_tales"

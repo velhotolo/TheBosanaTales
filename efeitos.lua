@@ -1,5 +1,5 @@
 -- =========================================================================
--- EFEITOS.LUA — Textos flutuantes (mundo ou tela), Flashes, Partículas, Shake
+-- EFEITOS.LUA — Floating text (world or screen), Flashes, Particles, Screen Shake
 -- =========================================================================
 local Efeitos = {
     textos = {},

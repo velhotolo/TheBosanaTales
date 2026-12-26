@@ -1,57 +1,57 @@
 -- =========================================================================
--- DADOS/ANEIS.LUA — Catálogo de Anéis Equipáveis (Bônus Passivos)
--- Campos suportados:
---   bonusPod  = +Podanza enquanto equipado
---   bonusHaz  = +Hazanza enquanto equipado
---   bonusArm  = +Armanza enquanto equipado
---   bonusHp   = +HP Máximo
---   bonusMana = +Mana Máxima
---   regenHp   = HP curado a cada turno de batalha
+-- DATA/ANEIS.LUA — Equipable Rings Catalog (Passive Bonuses)
+-- Supported fields:
+--   bonusPod  = +Podanza while equipped
+--   bonusHaz  = +Hazanza while equipped
+--   bonusArm  = +Armanza while equipped
+--   bonusHp   = +Max HP
+--   bonusMana = +Max Mana
+--   regenHp   = HP healed each battle turn
 -- =========================================================================
 return {
     anel_cobre = {
-        nome = "Anel de Cobre", preco = 35,
+        nome = "Copper Ring", preco = 35,
         bonusHp = 4,
-        desc = "+4 HP máximo."
+        desc = "+4 Max HP."
     },
     anel_podanza = {
-        nome = "Anel Podanza", preco = 250,
+        nome = "Podanza Ring", preco = 250,
         bonusPod = 1,
-        desc = "+1 Podanza (ataque)."
+        desc = "+1 Podanza (attack)."
     },
     anel_hazanza = {
-        nome = "Anel Hazanza", preco = 300,
+        nome = "Hazanza Ring", preco = 300,
         bonusHaz = 1,
-        desc = "+1 Hazanza (fuga)."
+        desc = "+1 Hazanza (escape)."
     },
     anel_armanza = {
-        nome = "Anel Armanza", preco = 350,
+        nome = "Armanza Ring", preco = 350,
         bonusArm = 1, bonusHp = 4,
-        desc = "+1 Armanza e +4 HP máximo."
+        desc = "+1 Armanza and +4 Max HP."
     },
     anel_eter = {
-        nome = "Anel do Éter", preco = 150,
+        nome = "Aether Ring", preco = 150,
         bonusMana = 6,
-        desc = "+6 Mana máxima."
+        desc = "+6 Max Mana."
     },
     anel_vitalidade = {
-        nome = "Anel Regeneração", preco = 500,
+        nome = "Regeneration Ring", preco = 500,
         bonusHp = 5, regenHp = 2,
-        desc = "+5 HP máximo e regenera +2 HP/turno em combate."
+        desc = "+5 Max HP and regenerates +2 HP/turn in combat."
     },
     coroa_abissal = {
-        nome = "Anel-Coroa", preco = 950, raridade = "epica",
+        nome = "Crown Ring", preco = 950, raridade = "epica",
         bonusPod = 2, bonusArm = 2, bonusMana = 12,
-        desc = "+2 Podanza, +2 Armanza e +12 Mana."
+        desc = "+2 Podanza, +2 Armanza, and +12 Mana."
     },
     trofeu_mestre_da_forja = {
-        nome = "Selo do Mestre", preco = 1750, raridade = "bosana",
+        nome = "Master's Seal", preco = 1750, raridade = "bosana",
         bonusPod = 3, bonusHaz = 3, bonusArm = 3, regenHp = 3,
-        desc = "Relíquia suprema: +3 em todos os atributos e +3 HP/turno."
+        desc = "Supreme relic: +3 to all attributes and +3 HP/turn."
     },
     anel_omandine = {
-        nome = "Anel dos Omandine", preco = 7850, raridade = "bosana",
+        nome = "Ring of the Omandine", preco = 7850, raridade = "bosana",
         bonusPod = 6, bonusHaz = 6, bonusArm = 6, regenHp = 10,
-        desc = "O anel secreto do clã Omandine: +6 em todos os atributos e +10 HP/turno."
+        desc = "The secret ring of the Omandine clan: +6 to all attributes and +10 HP/turn."
     },
 }

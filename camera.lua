@@ -1,5 +1,5 @@
 -- =========================================================================
--- CAMERA.LUA — Projeção Isométrica 2:1 (Tiles 24x12 em escala 3x = 72x36)
+-- CAMERA.LUA — 2:1 Isometric Projection (24x12 tiles at 3x scale = 72x36)
 -- =========================================================================
 local Camera = {}
 
@@ -20,7 +20,7 @@ function Camera.screenToGrid(mx, my)
     local dy = my - Camera.y
     local hw = Camera.TILE_W / 2
     local hh = Camera.TILE_H / 2
-    -- Compensa o deslocamento vertical do centro do losango (+hh)
+    -- Compensate for vertical offset of the diamond center (+hh)
     local dyCentro = dy - hh
     local gx = math.floor((dx / hw + dyCentro / hh) / 2 + 0.5)
     local gy = math.floor((dyCentro / hh - dx / hw) / 2 + 0.5)
@@ -35,7 +35,7 @@ local function alvoCamera(alvoX, alvoY)
     local ay = alvoY or 6
     local isoX = (ax - ay) * hw
     local isoY = (ax + ay) * hh
-    -- Centraliza o herói no meio da área livre (levando em conta HUD inferior)
+    -- Center the hero in the free area (accounting for bottom HUD)
     return math.floor(w * 0.50 - isoX), math.floor(h * 0.45 - isoY)
 end
 

@@ -1,11 +1,11 @@
 -- =========================================================================
--- SPRITES.LUA — Gerador de Pixel Art 24x24 com Shading, Luz e Contorno
--- Suporta substituição automática por PNG 24x24 em assets/<nome>.png!
+-- SPRITES.LUA — 24x24 Pixel Art Generator with Shading, Lighting, and Outline
+-- Supports automatic override via 24x24 PNGs in assets/<name>.png!
 -- =========================================================================
 local Sprites = { imagens = {} }
 
 -- -------------------------------------------------------------------------
--- CONSTRUTOR DE CANVAS 24x24 COM SHADING DIRECIONAL & CONTORNO AUTOMÁTICO
+-- 24x24 CANVAS BUILDER WITH DIRECTIONAL SHADING & AUTOMATIC OUTLINE
 -- -------------------------------------------------------------------------
 local function novoCanvas(w, h)
     local buf = {}
@@ -112,7 +112,7 @@ local function novoCanvas(w, h)
 end
 
 -- -------------------------------------------------------------------------
--- GERADORES DE TILES ISOMÉTRICOS (24x12 PISO | 24x24 PAREDE 3D)
+-- ISOMETRIC TILE GENERATORS (24x12 FLOOR | 24x24 3D WALL)
 -- -------------------------------------------------------------------------
 local function dentroLosango(x, y)
     -- Centro (12.5, 6.5), semi-eixos 12 e 6
@@ -261,7 +261,7 @@ local function criarBau24(aberto)
 end
 
 -- -------------------------------------------------------------------------
--- ARQUÉTIPOS 24x24 PARA HERÓIS, NPCS E 52 MONSTROS (COM DETALHAMENTO DE COR)
+-- 24x24 ARCHETYPES FOR HEROES, NPCS, AND 52 MONSTERS (WITH COLOR DETAILING)
 -- -------------------------------------------------------------------------
 local function criarHumanoide(opts)
     local c = novoCanvas(24, 24)
@@ -476,7 +476,7 @@ local function criarAbissal(corCorpo, corOlho, tentaculos)
 end
 
 -- -------------------------------------------------------------------------
--- REGISTRO DE TODOS OS SPRITES (TILES + HERÓIS + NPCS + 52 MONSTROS)
+-- REGISTRATION OF ALL SPRITES (TILES + HEROES + NPCS + 52 MONSTERS)
 -- -------------------------------------------------------------------------
 function Sprites.carregar()
     local S = {}
@@ -606,7 +606,7 @@ function Sprites.carregar()
     S.arauto_caos       = criarHumanoide({ pele = { 0.34, 0.16, 0.44 }, chapeuMago = true, mantoLongo = true, roupa = { 0.38, 0.12, 0.48 }, detalhe = { 0.98, 0.42, 0.18 }, olho = { 1, 0.78, 0.2 }, arma = "cajado", gema = { 1, 0.22, 0.62 } })
     S.titan_sombrio     = criarMecanico({ 0.20, 0.14, 0.28 }, { 0.86, 0.26, 0.96 }, "behemoth")
 
-    -- Sobrescreve qualquer sprite caso exista PNG customizado 24x24 em assets/<nome>.png
+    -- Overrides any sprite if a custom 24x24 PNG exists in assets/<name>.png
     for nome, _ in pairs(S) do
         local png = "assets/" .. nome .. ".png"
         if love.filesystem.getInfo(png) then

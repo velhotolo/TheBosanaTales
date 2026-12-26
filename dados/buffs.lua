@@ -1,39 +1,39 @@
 -- =========================================================================
--- DADOS/BUFFS.LUA — Consumíveis de Buff Temporário
--- Campos em `buff`:
+-- DATA/BUFFS.LUA — Temporary Buff Consumables
+-- Fields in `buff`:
 --   tipo   = "podanza" | "armanza" | "furia" | "regen"
---   valor  = intensidade do bônus
---   turnos = duração em turnos
+--   valor  = bonus strength
+--   turnos = duration in turns
 -- =========================================================================
 return {
     pocao_podanza = {
         nome = "PodanzaBuff", preco = 145, maxPilha = 6,
         buff = { tipo = "podanza", valor = 4, turnos = 3 },
-        desc = "+4 Podanza por 3 turnos."
+        desc = "+4 Podanza for 3 turns."
     },
     pocao_armanza = {
         nome = "ArmanzaBuff", preco = 145, maxPilha = 6,
         buff = { tipo = "armanza", valor = 5, turnos = 3 },
-        desc = "Absorve 5 de dano por 3 turnos."
+        desc = "Absorbs 5 damage for 3 turns."
     },
     pocao_furia = {
-        nome = "Fúria", preco = 250, maxPilha = 6,
+        nome = "Fury", preco = 250, maxPilha = 6,
         buff = { tipo = "furia", valor = 1, turnos = 2 },
-        desc = "+1d6 extra nos ataques por 2 turnos."
+        desc = "+1d6 extra on attacks for 2 turns."
     },
     pedra_amolar = {
-        nome = "Amoladora", preco = 100, maxPilha = 8,
+        nome = "Whetstone", preco = 100, maxPilha = 8,
         buff = { tipo = "podanza", valor = 2, turnos = 4 },
-        desc = "Afia a arma: +2 Podanza por 4 turnos."
+        desc = "Sharpens your weapon: +2 Podanza for 4 turns."
     },
     oleo_regeneracao = {
-        nome = "Regenerador", preco = 80, maxPilha = 6,
+        nome = "Regenerator", preco = 80, maxPilha = 6,
         buff = { tipo = "regen", valor = 4, turnos = 4 },
-        desc = "Recupera 4 HP por turno durante 4 turnos."
+        desc = "Recovers 4 HP per turn for 4 turns."
     },
     pocao_fada = {
-        nome = "Fadas Bêbadas", preco = 750, maxPilha = 8,
+        nome = "Drunk Fairies", preco = 750, maxPilha = 8,
         buff = { tipo = "hanzanza", valor = 6, turnos = 3 },
-        desc = "+6 Hanzanza por 3 turnos."
+        desc = "+6 Hanzanza for 3 turns."
     },
 }

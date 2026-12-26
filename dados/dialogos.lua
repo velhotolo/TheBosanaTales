@@ -1,87 +1,87 @@
 -- =========================================================================
--- DADOS/DIALOGOS.LUA — Árvores de Diálogo de NPCs (Fácil de editar!)
--- Estrutura de cada diálogo:
---   id_do_dialogo = {
+-- DATA/DIALOGOS.LUA — NPC Dialogue Trees (Easy to edit!)
+-- Structure of each dialogue:
+--   dialogue_id = {
 --       inicio = {
---           fala = "Texto do NPC...",
+--           fala = "NPC text...",
 --           opcoes = {
---               { texto = "Resposta do jogador", acao = "nome_acao", prox = "outro_no" },
+--               { texto = "Player reply", acao = "action_name", prox = "next_node" },
 --           }
 --       }
 --   }
--- Ações prontas suportadas por dialogos.lua:
---   "aceitar_missao_benzac" -> marca missão aceita e agradece
---   "curar_fonte"           -> restaura 100% HP, Mana e Feats
---   "bencao_forja"          -> cura total + 1 Poção de Cura Leve (uma vez por NPC)
---   "abrir_loja"            -> abre a loja do NPC
+-- Built-in actions supported by dialogos.lua:
+--   "aceitar_missao_benzac" -> marks quest accepted and gives thanks
+--   "curar_fonte"           -> restores 100% HP, Mana, and Feats
+--   "bencao_forja"          -> full heal + 1 Light Healing Potion (once per NPC)
+--   "abrir_loja"            -> opens the NPC's shop
 -- =========================================================================
 return {
     velhinho_peasantbulil = {
         inicio = {
-            fala = "Benzac Omandine dominou as ruínas de Peasantbulil!!! Estamos perdidos! Perdidos!!!! Você pode impedi-lo??",
+            fala = "Benzac Omandine has taken over the ruins of Peasantbulil!!! We are doomed! Doomed!!!! Can you stop him??",
             opcoes = {
-                { texto = "É claro!", acao = "aceitar_missao_benzac", prox = "agradecimento" },
+                { texto = "Of course!", acao = "aceitar_missao_benzac", prox = "agradecimento" },
             }
         },
         agradecimento = {
-            fala = "Que os antigos abençoem sua coragem! Equipe-se nas três lojas da vila, beba da fonte se precisar e siga pela estrada a sudeste para entrar nas ruínas!",
+            fala = "May the ancients bless your courage! Gear up at the village's three shops, drink from the fountain if you need to, and head down the southeast road to enter the ruins!",
             opcoes = {
-                { texto = "Partirei agora mesmo!", prox = nil },
+                { texto = "I'll head out right away!", prox = nil },
             }
         },
         ja_aceito = {
-            fala = "O caminho para as ruínas de Peasantbulil está aberto a sudeste da fonte! Derrote Benzac Omandine e salve nossa vila!",
+            fala = "The path to the ruins of Peasantbulil is open southeast of the fountain! Defeat Benzac Omandine and save our village!",
             opcoes = {
-                { texto = "É claro!", prox = nil },
+                { texto = "Of course!", prox = nil },
             }
         },
     },
 
     fonte_vila = {
         inicio = {
-            fala = "As águas cristalinas da fonte de Peasantbulil brilham suavemente. Um gole restaura todas as suas forças.",
+            fala = "The crystal-clear waters of the Peasantbulil fountain glow softly. A sip restores all your strength.",
             opcoes = {
-                { texto = "Beber da fonte (Restaurar HP, Mana e Feats)", acao = "curar_fonte", prox = "bebeu" },
-                { texto = "Afastar-se", prox = nil },
+                { texto = "Drink from the fountain (Restore HP, Mana, and Feats)", acao = "curar_fonte", prox = "bebeu" },
+                { texto = "Step away", prox = nil },
             }
         },
         bebeu = {
-            fala = "Suas feridas se fecham e sua energia volta ao máximo!",
+            fala = "Your wounds close and your energy returns to full!",
             opcoes = {
-                { texto = "Continuar", prox = nil },
+                { texto = "Continue", prox = nil },
             }
         },
     },
 
     velho_forja = {
         inicio = {
-            fala = "Saudações, viajante! O bolor e os monstros se aprofundam nos andares inferiores.",
+            fala = "Greetings, traveler! The mold and monsters grow thicker on the lower floors.",
             opcoes = {
-                { texto = "Pode me abençoar?", acao = "bencao_forja", prox = "depois" },
-                { texto = "Até mais", prox = nil },
+                { texto = "Can you bless me?", acao = "bencao_forja", prox = "depois" },
+                { texto = "See you around", prox = nil },
             }
         },
         depois = {
-            fala = "A escada para o próximo andar fica a sudeste. Mantenha seu aço afiado!",
+            fala = "The stairs to the next floor are to the southeast. Keep your steel sharp!",
             opcoes = {
-                { texto = "Obrigado!", prox = nil },
+                { texto = "Thank you!", prox = nil },
             }
         },
     },
     batedor_ruinas = {
         inicio = {
-            fala = "As ruínas estão infestadas de slimes, goblins e saqueadores. Arraste itens da mochila para o chão ou venda por 1/3 nas lojas!",
+            fala = "The ruins are crawling with slimes, goblins, and raiders. Drag items from your pack onto the floor or sell them for 1/3 price at shops!",
             opcoes = {
-                { texto = "Bom saber!", prox = nil },
+                { texto = "Good to know!", prox = nil },
             }
         },
     },
     sobrevivente_esgoto = {
         inicio = {
-            fala = "Cuidado com o bolor e a banha aqui embaixo. Os chefes têm bons drops e ouro!",
+            fala = "Watch out for the mold and grease down here. The bosses drop great loot and gold!",
             opcoes = {
-                { texto = "Receber bênção da estrada", acao = "bencao_forja", prox = nil },
-                { texto = "Seguir adiante", prox = nil },
+                { texto = "Receive the road's blessing", acao = "bencao_forja", prox = nil },
+                { texto = "Press onward", prox = nil },
             }
         },
     },

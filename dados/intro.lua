@@ -1,14 +1,14 @@
 -- =========================================================================
--- DADOS/INTRO.LUA — Texto de Introdução Editável
--- Digite suas linhas de narrativa dentro de `linhas` abaixo.
+-- DATA/INTRO.LUA — Editable Intro Text
+-- Enter your narrative lines inside `linhas` below.
 -- =========================================================================
 return {
-    titulo = "A QUEDA DE PEASANTBULIL",
+    titulo = "THE FALL OF PEASANTBULIL",
     linhas = {
-        "Você é um habitante da pacífica Vila de Peasantbulil, e outrora foi amigo do gentil Benzac Omandine.",
-        "Mas quando vocês cresceram, algo aconteceu. Benzac Omandine havia saído para treinamento militar voltou diferente...",
-        "Em alguns dias, ele destruiu o Castelo de Xalanganguil, vizinho de Peasantbulil, e instalou-se em suas ruínas.",
-        "Agora, todos temem o inevitável: será Peasantbulil o próximo alvo?? CABERÁ A VOCÊ IMPEDIR que isso continue!",
-        "Entre nas masmorras e derrote o terrível Benzac Omandine antes que seja tarde demais..."
+        "You are a resident of the peaceful Village of Peasantbulil, and were once friends with the kind Benzac Omandine.",
+        "But when you grew up, something changed. Benzac Omandine left for military training and came back different...",
+        "Within days, he destroyed Castle Xalanganguil, neighbor to Peasantbulil, and settled in its ruins.",
+        "Now everyone fears the inevitable: will Peasantbulil be the next target?? IT IS UP TO YOU TO STOP this from going any further!",
+        "Enter the dungeons and defeat the terrible Benzac Omandine before it is too late..."
     }
 }

@@ -1,5 +1,5 @@
 -- =========================================================================
--- LOJA.LUA — Sistema de Compras e Vendas (1/3 do Valor) com NPCs
+-- LOJA.LUA — Buy & Sell System (1/3 Value) with NPCs
 -- =========================================================================
 local Itens      = require("itens")
 local Inventario = require("inventario")
@@ -70,20 +70,20 @@ function Loja.comprarItem(idx, adicionarLog)
     local ouroAtual = heroiRef.ouro or 0
 
     if ouroAtual < preco then
-        mensagemLog = "Ouro insuficiente!"
+        mensagemLog = "Not enough gold!"
         timerMsg = 2.0
-        if adicionarLog then adicionarLog("Você não tem ouro suficiente!") end
+        if adicionarLog then adicionarLog("You don't have enough gold!") end
         return
     end
 
     local pegou, motivo = Inventario.adicionar(heroiRef, itemObj, 1)
     if pegou then
         heroiRef.ouro = ouroAtual - preco
-        mensagemLog = string.format("Comprou: %s (-%d Ouro)", itemObj.nome, preco)
+        mensagemLog = string.format("Bought: %s (-%d Gold)", itemObj.nome, preco)
         timerMsg = 2.5
         if adicionarLog then adicionarLog(mensagemLog) end
     else
-        mensagemLog = motivo or "Mochila cheia!"
+        mensagemLog = motivo or "Backpack full!"
         timerMsg = 2.0
         if adicionarLog then adicionarLog(mensagemLog) end
     end
@@ -100,22 +100,22 @@ function Loja.venderEntrada(idx, adicionarLog)
 
     if entrada.origem == "equip" then
         if entrada.slotEquip == "arma" then
-            heroiRef.arma = { id = "punhos", nome = "Punhos Nus", tipo = "arma", bonus = 0, dano = 0 }
+            heroiRef.arma = { id = "punhos", nome = "Bare Fists", tipo = "arma", bonus = 0, dano = 0 }
         elseif entrada.slotEquip == "armadura" then
-            heroiRef.armadura = { id = "trapos", nome = "Trapos", tipo = "armadura", defesa = 0, bonus = 0 }
+            heroiRef.armadura = { id = "trapos", nome = "Rags", tipo = "armadura", defesa = 0, bonus = 0 }
         elseif entrada.slotEquip == "anel" then
             heroiRef.anel = nil
         end
         if heroiRef.recalcularDerivados then heroiRef:recalcularDerivados(false) end
         heroiRef.ouro = (heroiRef.ouro or 0) + ganho
-        mensagemLog = string.format("Vendeu %s (+%d Ouro)", nomeItem, ganho)
+        mensagemLog = string.format("Sold %s (+%d Gold)", nomeItem, ganho)
         timerMsg = 2.5
         if adicionarLog then adicionarLog(mensagemLog) end
     else
         local ok = Inventario.remover(heroiRef, entrada.slotIdx, 1)
         if ok then
             heroiRef.ouro = (heroiRef.ouro or 0) + ganho
-            mensagemLog = string.format("Vendeu %s (+%d Ouro)", nomeItem, ganho)
+            mensagemLog = string.format("Sold %s (+%d Gold)", nomeItem, ganho)
             timerMsg = 2.5
             if adicionarLog then adicionarLog(mensagemLog) end
         end
@@ -214,17 +214,17 @@ function Loja.draw()
 
     UI.painel(px, py, painelW, painelH, P.painelEscuro, true)
 
-    UI.printSombra((npcAtual.nome or "Mercador") .. " — " .. (npcAtual.titulo or "Loja"), px + 20, py + 16, painelW - 76, "left", P.ouro)
+    UI.printSombra((npcAtual.nome or "Merchant") .. " — " .. (npcAtual.titulo or "Shop"), px + 20, py + 16, painelW - 76, "left", P.ouro)
 
     UI.botao(px + painelW - 42, py + 14, 28, 26, "X", P.btnVoltar)
 
-    UI.printSombra('"' .. (npcAtual.fala or "O que vai levar?") .. '"', px + 20, py + 44, painelW - 40, "left", P.cinza)
+    UI.printSombra('"' .. (npcAtual.fala or "What will you be taking?") .. '"', px + 20, py + 44, painelW - 40, "left", P.cinza)
 
     local tabY = py + 84
-    UI.botao(px + 20, tabY, 130, 28, "Comprar", abaAtual == "comprar" and P.btnJogar or P.btnNeutro)
-    UI.botao(px + 160, tabY, 150, 28, "Vender (1/3)", abaAtual == "vender" and P.btnOuro or P.btnNeutro)
+    UI.botao(px + 20, tabY, 130, 28, "Buy", abaAtual == "comprar" and P.btnJogar or P.btnNeutro)
+    UI.botao(px + 160, tabY, 150, 28, "Sell (1/3)", abaAtual == "vender" and P.btnOuro or P.btnNeutro)
 
-    UI.printSombra("Seu Ouro: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 90, painelW - 40, "right", P.ouro)
+    UI.printSombra("Your Gold: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 90, painelW - 40, "right", P.ouro)
 
     love.graphics.setColor(0.45, 0.40, 0.32, 1)
     love.graphics.line(px + 20, py + 124, px + painelW - 20, py + 124)
@@ -250,14 +250,14 @@ function Loja.draw()
     else
         local lista = obterListaVenda(heroiRef)
         if #lista == 0 then
-            UI.printSombra("Você não possui itens para vender.", px + 20, startY + 24, painelW - 40, "center", P.cinza)
+            UI.printSombra("You have no items to sell.", px + 20, startY + 24, painelW - 40, "center", P.cinza)
         else
             for i = 1, math.min(#lista, 9) do
                 local entrada = lista[i]
                 local item = entrada.item
                 local valor = Loja.valorVenda(item)
                 local itemY = startY + (i - 1) * 44
-                local tag = (entrada.origem == "equip") and " [Equipado]" or ((item.qtd and item.qtd > 1) and (" x" .. item.qtd) or "")
+                local tag = (entrada.origem == "equip") and " [Equipped]" or ((item.qtd and item.qtd > 1) and (" x" .. item.qtd) or "")
 
                 love.graphics.setColor(0.10, 0.09, 0.12, 0.96)
                 love.graphics.rectangle("fill", px + 20, itemY, painelW - 40, 38)
@@ -276,7 +276,7 @@ function Loja.draw()
     if mensagemLog then
         UI.printSombra(mensagemLog, px + 20, py + painelH - 30, painelW - 40, "center", P.ouro)
     else
-        UI.printSombra("[TAB] Comprar/Vender  |  [1-9] ou Clique  |  [ESC / E] Sair", px + 20, py + painelH - 30, painelW - 40, "center", P.cinza)
+        UI.printSombra("[TAB] Buy/Sell  |  [1-9] or Click  |  [ESC / E] Exit", px + 20, py + painelH - 30, painelW - 40, "center", P.cinza)
     end
     love.graphics.setColor(1, 1, 1, 1)
 end

@@ -1,34 +1,34 @@
 -- =========================================================================
--- TRAITS.LUA — Vantagens e Desvantagens do Sistema Bosano
+-- TRAITS.LUA — Advantages and Disadvantages of the Bosano System
 -- =========================================================================
 local Traits = {}
 
 Traits.VANTAGENS = {
-    { id = "mago",        nome = "Mago",        custo = 2, desc = "Conjura magias" },
-    { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+5 Mana máxima",
+    { id = "mago",        nome = "Mage",        custo = 2, desc = "Casts spells" },
+    { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+5 Max Mana",
         onCreate = function(h) h.maxMana = (h.maxMana or 0) + 5 end },
-    { id = "mais_vida",   nome = "+ Vida",      custo = 1, desc = "+5 HP máximo",
+    { id = "mais_vida",   nome = "+ Health",    custo = 1, desc = "+5 Max HP",
         onCreate = function(h) h.maxHp = (h.maxHp or 15) + 5 end },
-    { id = "resistencia", nome = "Resistência", custo = 2, desc = "-2 dano recebido",
+    { id = "resistencia", nome = "Resistance",  custo = 2, desc = "-2 damage taken",
         onDefense = function(_, dmg) return math.max(0, dmg - 2) end },
-    { id = "manadrainer", nome = "Drena-Mana",  custo = 3, desc = "+1 Mana a cada defesa",
+    { id = "manadrainer", nome = "Mana Drain",  custo = 3, desc = "+1 Mana per defense",
         onHit = function(h, dmg) if dmg > 0 and (h.maxMana or 0) > 0 then h.mana = math.min(h.maxMana, (h.mana or 0) + 1) end end },
-    { id = "pulo_duplo",  nome = "Golpe Firme", custo = 2, desc = "+2 dano físico",
+    { id = "pulo_duplo",  nome = "Firm Strike", custo = 2, desc = "+2 physical damage",
         onAttack = function(_, dmg) return dmg > 0 and (dmg + 2) or 0 end },
-    { id = "lutador",     nome = "Lutador",     custo = 2, desc = "+1d6 em atk físico" },
-    { id = "regeneracao", nome = "Regeneração", custo = 2, desc = "Regenera 1 HP em 4 passos" },
-    { id = "ambi",        nome = "Ambidestria", custo = 2, desc = "+50% de dano" },
+    { id = "lutador",     nome = "Fighter",     custo = 2, desc = "+1d6 on physical atk" },
+    { id = "regeneracao", nome = "Regeneration",custo = 2, desc = "Regens 1 HP every 4 steps" },
+    { id = "ambi",        nome = "Ambidexterity", custo = 2, desc = "+50% damage" },
 }
 
 Traits.DESVANTAGENS = {
-    { id = "medroso",     nome = "Medroso",        ganho = 3, desc = "-1d6 em combates" },
-    { id = "pele_mole",   nome = "Pele Mole",      ganho = 2, desc = "Sofre +2 de dano" },
-    { id = "amaldicoado", nome = "Amaldiçoado",    ganho = 2, desc = "1º dado sempre é 1" },
-    { id = "lento",       nome = "Lento",          ganho = 2, desc = "-2 no mod de atk" },
-    { id = "ponto_fraco", nome = "Ponto Fraco",    ganho = 2, desc = "1 em 6 de sofrer crítico" },
-    { id = "easy",        nome = "Fácil de Matar", ganho = 2, desc = "Cai em 5 HP ou menos" },
-    { id = "fragil",      nome = "Frágil",         ganho = 1, desc = "Perde 1 dado quando HP 1/2" },
-    { id = "desastrado",  nome = "Desastrado",     ganho = 1, desc = "1 em 6 de errar ataque",
+    { id = "medroso",     nome = "Cowardly",       ganho = 3, desc = "-1d6 in combat" },
+    { id = "pele_mole",   nome = "Soft Skin",      ganho = 2, desc = "Takes +2 damage" },
+    { id = "amaldicoado", nome = "Cursed",         ganho = 2, desc = "1st die is always 1" },
+    { id = "lento",       nome = "Slow",           ganho = 2, desc = "-2 to attack mod" },
+    { id = "ponto_fraco", nome = "Weak Spot",      ganho = 2, desc = "1 in 6 chance of taking crit" },
+    { id = "easy",        nome = "Easy to Kill",   ganho = 2, desc = "Falls at 5 HP or less" },
+    { id = "fragil",      nome = "Fragile",        ganho = 1, desc = "Loses 1 die at half HP" },
+    { id = "desastrado",  nome = "Clumsy",         ganho = 1, desc = "1 in 6 chance to miss attack",
         onAttack = function(_, dmg)
             if math.random(1, 6) == 1 then return 0 end
             return dmg

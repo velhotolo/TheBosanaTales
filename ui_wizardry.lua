@@ -1,6 +1,6 @@
 -- =========================================================================
--- UI_WIZARDRY.LUA — Identidade Visual Clássica Wizardry (Molduras chanfradas,
---                   pergaminho, ouro, sombra projetada e botões retrô)
+-- UI_WIZARDRY.LUA — Classic Wizardry Visual Identity (Beveled frames,
+--                   parchment, gold, drop shadow, and retro buttons)
 -- =========================================================================
 local UI = {}
 
@@ -45,21 +45,21 @@ end
 function UI.painel(x, y, w, h, corFundo, bordaOuro)
     x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
     local r, g, b, a = love.graphics.getColor()
-    -- Sombra projetada
+    -- Drop shadow
     love.graphics.setColor(0, 0, 0, 0.72)
     love.graphics.rectangle("fill", x + 4, y + 4, w, h)
-    -- Corpo do painel
+    -- Panel body
     love.graphics.setColor(corFundo or UI.PALETA.painel)
     love.graphics.rectangle("fill", x, y, w, h)
-    -- Chanfro claro (topo e esquerda)
+    -- Light bevel (top and left)
     love.graphics.setColor(bordaOuro and { 0.76, 0.64, 0.32 } or { 0.50, 0.45, 0.36 })
     love.graphics.rectangle("fill", x + 2, y + 2, w - 4, 2)
     love.graphics.rectangle("fill", x + 2, y + 2, 2, h - 4)
-    -- Chanfro escuro (base e direita)
+    -- Dark bevel (bottom and right)
     love.graphics.setColor(0.04, 0.03, 0.05)
     love.graphics.rectangle("fill", x + 2, y + h - 4, w - 4, 2)
     love.graphics.rectangle("fill", x + w - 4, y + 2, 2, h - 4)
-    -- Contorno externo fino
+    -- Thin outer outline
     love.graphics.setColor(0.02, 0.02, 0.03)
     love.graphics.rectangle("line", x, y, w, h)
     love.graphics.setColor(r, g, b, a)
@@ -82,7 +82,7 @@ function UI.botao(x, y, w, h, label, cor, hover, desabilitado, align)
     love.graphics.setColor(r, g, b, 1)
     love.graphics.rectangle("fill", x, y, w, h)
 
-    -- Chanfro retrô do botão
+    -- Retro button bevel
     love.graphics.setColor(desabilitado and { 0.25, 0.25, 0.28 } or (hover and UI.PALETA.ouro or { 0.52, 0.47, 0.38 }))
     love.graphics.rectangle("fill", x + 1, y + 1, w - 2, 1)
     love.graphics.rectangle("fill", x + 1, y + 1, 1, h - 2)

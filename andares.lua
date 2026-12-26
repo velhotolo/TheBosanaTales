@@ -1,5 +1,5 @@
 -- =========================================================================
--- ANDARES.LUA — Vila de Peasantbulil (Andar 0) + 36 Andares da Masmorra
+-- ANDARES.LUA — Village of Peasantbulil (Floor 0) + 36 Dungeon Floors
 -- Tiles:
 --   1 = Chão do bioma (na vila: grama)
 --   2 = Estrada / calçamento
@@ -17,13 +17,13 @@ local Andares = {}
 Andares.TOTAL_ANDARES = 36
 
 local BIOMAS = {
-    [0] = { id = "vila",     nome = "Vila de Peasantbulil", cor = { 1.0, 1.0, 1.0 } },
-    [1] = { id = "floresta", nome = "Ruínas de Pedra",      cor = { 0.95, 0.95, 0.92 } },
-    [2] = { id = "lodo",     nome = "Esgotos de Lodo",      cor = { 0.52, 0.54, 0.44 } },
-    [3] = { id = "lava",     nome = "Forja de Lava",        cor = { 1.0, 0.55, 0.35 } },
-    [4] = { id = "cripta",   nome = "Cripta Gélida",        cor = { 0.65, 0.82, 0.98 } },
-    [5] = { id = "hightech", nome = "Setor High-Tech",      cor = { 0.45, 0.85, 0.92 } },
-    [6] = { id = "abismo",   nome = "Núcleo do Abismo",     cor = { 0.78, 0.42, 0.92 } },
+    [0] = { id = "vila",     nome = "Village of Peasantbulil", cor = { 1.0, 1.0, 1.0 } },
+    [1] = { id = "floresta", nome = "Stone Ruins",      cor = { 0.95, 0.95, 0.92 } },
+    [2] = { id = "lodo",     nome = "Sludge Sewers",      cor = { 0.52, 0.54, 0.44 } },
+    [3] = { id = "lava",     nome = "Lava Forge",        cor = { 1.0, 0.55, 0.35 } },
+    [4] = { id = "cripta",   nome = "Frozen Crypt",        cor = { 0.65, 0.82, 0.98 } },
+    [5] = { id = "hightech", nome = "High-Tech Sector",      cor = { 0.45, 0.85, 0.92 } },
+    [6] = { id = "abismo",   nome = "Abyss Core",     cor = { 0.78, 0.42, 0.92 } },
 }
 
 local function clonarTabelaSimples(orig)
@@ -230,7 +230,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 14,
         icone = "machado_ferro",
-        nomeItem = "Machado de Ferro",
+        nomeItem = "Iron Axe",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -240,7 +240,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 9,
         icone = "pocao_vida",
-        nomeItem = "Poção de Vida",
+        nomeItem = "Life Potion",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -250,7 +250,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 12,
         icone = "pocao_hanzanabil",
-        nomeItem = "Poção Hanzaanabil",
+        nomeItem = "Hanzanabil Potion",
         quantidade = 3,
         pericia = "arrombamento",
     }),
@@ -260,7 +260,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 16,
         icone = "pocao_fada",
-        nomeItem = "Fadas Bêbadas",
+        nomeItem = "Drunk Fairies",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -280,7 +280,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 19,
         icone = "martelo_bosano",
-        nomeItem = "Martelo Bosano",
+        nomeItem = "Bosano Hammer",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -289,7 +289,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 12,
         icone = "pedra_amolar",
-        nomeItem = "Amoladora",
+        nomeItem = "Whetstone",
         quantidade = 2,
         pericia = "arrombamento",
     }),
@@ -299,7 +299,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 18,
         icone = "elixir_eter",
-        nomeItem = "Elixir do Éter",
+        nomeItem = "Aether Elixir",
         quantidade = 3,
         pericia = "arrombamento",
     }),
@@ -310,7 +310,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 20,
         icone = "coroa_abissal",
-        nomeItem = "Anel-Coroa",
+        nomeItem = "Crown Ring",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -320,7 +320,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 18,
         icone = "pocao_bosana",
-        nomeItem = "Poção bosana",
+        nomeItem = "Bosana Potion",
         quantidade = 6,
         pericia = "arrombamento",
     }),
@@ -330,7 +330,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 19,
         icone = "tonico_proeza",
-        nomeItem = "Tônico de Proeza",
+        nomeItem = "Prowess Tonic",
         quantidade = 4,
         pericia = "arrombamento",
     }),
@@ -340,7 +340,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 22,
         icone = "trofeu_mestre_da_forja",
-        nomeItem = "Selo do Mestre",
+        nomeItem = "Master's Seal",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -350,7 +350,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 20,
         icone = "pocao_dalibosilbosana",
-        nomeItem = "Poção DaliBosil",
+        nomeItem = "DaliBosil Potion",
         quantidade = 3,
         pericia = "arrombamento",
     }),
@@ -360,7 +360,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 19,
         icone = "oleo_regeneracao",
-        nomeItem = "Regenerador",
+        nomeItem = "Regenerator",
         quantidade = 3,
         pericia = "arrombamento",
     }),
@@ -370,7 +370,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 24,
         icone = "espada_omandine",
-        nomeItem = "Lâmina Omandine",
+        nomeItem = "Omandine Blade",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -380,7 +380,7 @@ local BAUS_MANUAIS = {
         trancado = true,
         cd = 28,
         icone = "brutalismo",
-        nomeItem = "Brutalidade Total",
+        nomeItem = "Total Brutality",
         quantidade = 1,
         pericia = "arrombamento",
     }),
@@ -389,57 +389,57 @@ local BAUS_MANUAIS = {
 -- Todos os 36 andares populados
 local CONFIG_ANDARES = {
     -- ATO I: Ruínas de Pedra
-    [1]  = { nome = "Andar 1: Ruínas Antigas",       qtd = 3, mobs = { "slime", "goblin", "kobold_saqueador" } },
-    [2]  = { nome = "Andar 2: Pátio Esquecido",      qtd = 4, mobs = { "slime", "goblin", "rato_lama", "aranha_musgo" } },
-    [3]  = { nome = "Andar 3: Trono do Lodo",        qtd = 2, mobs = { "slime", "aranha_musgo" }, boss = "boss_slime" },
-    [4]  = { nome = "Andar 4: Ninho das Harpias",    qtd = 4, mobs = { "goblin", "rato_lama", "harpia", "besouro_couraca" } },
-    [5]  = { nome = "Andar 5: Posto Avançado",       qtd = 5, mobs = { "goblin", "harpia", "bandido_ruinas", "diabretedechifres" } },
-    [6]  = { nome = "Andar 6: Salão do Chefe",       qtd = 2, mobs = { "goblin", "bandido_ruinas" }, boss = "boss_goblin" },
+    [1]  = { nome = "Floor 1: Ancient Ruins",       qtd = 3, mobs = { "slime", "goblin", "kobold_saqueador" } },
+    [2]  = { nome = "Floor 2: Forgotten Courtyard",      qtd = 4, mobs = { "slime", "goblin", "rato_lama", "aranha_musgo" } },
+    [3]  = { nome = "Floor 3: Throne of Ooze",        qtd = 2, mobs = { "slime", "aranha_musgo" }, boss = "boss_slime" },
+    [4]  = { nome = "Floor 4: Harpy Nest",    qtd = 4, mobs = { "goblin", "rato_lama", "harpia", "besouro_couraca" } },
+    [5]  = { nome = "Floor 5: Outpost",       qtd = 5, mobs = { "goblin", "harpia", "bandido_ruinas", "diabretedechifres" } },
+    [6]  = { nome = "Floor 6: Chief's Hall",       qtd = 2, mobs = { "goblin", "bandido_ruinas" }, boss = "boss_goblin" },
 
     -- ATO II: Esgotos de Lodo
-    [7]  = { nome = "Andar 7: Entrada dos Esgotos",  qtd = 4, mobs = { "zumbi", "morcego", "sanguessuga_gigante" } },
-    [8]  = { nome = "Andar 8: Aqueduto Fétido",      qtd = 5, mobs = { "zumbi", "sapo_lodo", "verme_esgoto", "sanguessuga_gigante" } },
-    [9]  = { nome = "Andar 9: Covil do Bolor",       qtd = 2, mobs = { "sapo_lodo", "cogumelo_toxico" }, boss = "boss_bolor" },
-    [10] = { nome = "Andar 10: Canal Subterrâneo",   qtd = 5, mobs = { "morcego", "sapo_lodo", "sahagin", "cogumelo_toxico" } },
-    [11] = { nome = "Andar 11: Reservatório",        qtd = 6, mobs = { "zumbi", "sahagin", "crocodilo_lodo", "verme_esgoto" } },
-    [12] = { nome = "Andar 12: Trono da Banha",      qtd = 2, mobs = { "sahagin", "crocodilo_lodo" }, boss = "boss_banha" },
+    [7]  = { nome = "Floor 7: Sewer Entrance",  qtd = 4, mobs = { "zumbi", "morcego", "sanguessuga_gigante" } },
+    [8]  = { nome = "Floor 8: Fetid Aqueduct",      qtd = 5, mobs = { "zumbi", "sapo_lodo", "verme_esgoto", "sanguessuga_gigante" } },
+    [9]  = { nome = "Floor 9: Mold Lair",       qtd = 2, mobs = { "sapo_lodo", "cogumelo_toxico" }, boss = "boss_bolor" },
+    [10] = { nome = "Floor 10: Underground Canal",   qtd = 5, mobs = { "morcego", "sapo_lodo", "sahagin", "cogumelo_toxico" } },
+    [11] = { nome = "Floor 11: Reservoir",        qtd = 6, mobs = { "zumbi", "sahagin", "crocodilo_lodo", "verme_esgoto" } },
+    [12] = { nome = "Floor 12: Throne of Grease",      qtd = 2, mobs = { "sahagin", "crocodilo_lodo" }, boss = "boss_banha" },
 
     -- ATO III: Forja de Lava
-    [13] = { nome = "Andar 13: Garganta de Fogo",    qtd = 4, mobs = { "elemental_lava", "salamandra_ignea" } },
-    [14] = { nome = "Andar 14: Fundição Antiga",     qtd = 4, mobs = { "elemental_lava", "golem_ferro", "cao_infernal" } },
-    [15] = { nome = "Andar 15: Fornalha Quimérica",  qtd = 2, mobs = { "elemental_lava", "salamandra_ignea" }, boss = "boss_quimera" },
-    [16] = { nome = "Andar 16: Arsenal Ardente",     qtd = 5, mobs = { "golem_ferro", "armadura_viva", "cao_infernal" } },
-    [17] = { nome = "Andar 17: Caldeira Profunda",   qtd = 5, mobs = { "elemental_lava", "armadura_viva", "diabo_cinzas" } },
-    [18] = { nome = "Andar 18: Ninho do Dragão",     qtd = 2, mobs = { "armadura_viva", "diabo_cinzas" }, boss = "boss_wyvern" },
+    [13] = { nome = "Floor 13: Fire Gorge",    qtd = 4, mobs = { "elemental_lava", "salamandra_ignea" } },
+    [14] = { nome = "Floor 14: Ancient Foundry",     qtd = 4, mobs = { "elemental_lava", "golem_ferro", "cao_infernal" } },
+    [15] = { nome = "Floor 15: Chimera Furnace",  qtd = 2, mobs = { "elemental_lava", "salamandra_ignea" }, boss = "boss_quimera" },
+    [16] = { nome = "Floor 16: Blazing Armory",     qtd = 5, mobs = { "golem_ferro", "armadura_viva", "cao_infernal" } },
+    [17] = { nome = "Floor 17: Deep Caldera",   qtd = 5, mobs = { "elemental_lava", "armadura_viva", "diabo_cinzas" } },
+    [18] = { nome = "Floor 18: Dragon's Nest",     qtd = 2, mobs = { "armadura_viva", "diabo_cinzas" }, boss = "boss_wyvern" },
 
     -- ATO IV: Cripta Gélida
-    [19] = { nome = "Andar 19: Catacumbas Frias",    qtd = 5, mobs = { "esqueleto", "fantasma", "vampiro_menor" } },
-    [20] = { nome = "Andar 20: Tumba Esquecida",     qtd = 5, mobs = { "esqueleto", "fantasma", "mumia", "banshee_gelida" } },
-    [21] = { nome = "Andar 21: Câmara Espectral",    qtd = 2, mobs = { "fantasma", "banshee_gelida" }, boss = "boss_manticora" },
-    [22] = { nome = "Andar 22: Mausoléu de Pedra",   qtd = 5, mobs = { "mumia", "gargula", "vampiro_menor" } },
-    [23] = { nome = "Andar 23: Cripta Glacial",      qtd = 6, mobs = { "esqueleto", "gargula", "cavaleiro_morte" } },
-    [24] = { nome = "Andar 24: Trono Congelado",     qtd = 2, mobs = { "gargula", "cavaleiro_morte" }, boss = "boss_gigante" },
+    [19] = { nome = "Floor 19: Cold Catacombs",    qtd = 5, mobs = { "esqueleto", "fantasma", "vampiro_menor" } },
+    [20] = { nome = "Floor 20: Forgotten Tomb",     qtd = 5, mobs = { "esqueleto", "fantasma", "mumia", "banshee_gelida" } },
+    [21] = { nome = "Floor 21: Spectral Chamber",    qtd = 2, mobs = { "fantasma", "banshee_gelida" }, boss = "boss_manticora" },
+    [22] = { nome = "Floor 22: Stone Mausoleum",   qtd = 5, mobs = { "mumia", "gargula", "vampiro_menor" } },
+    [23] = { nome = "Floor 23: Glacial Crypt",      qtd = 6, mobs = { "esqueleto", "gargula", "cavaleiro_morte" } },
+    [24] = { nome = "Floor 24: Frozen Throne",     qtd = 2, mobs = { "gargula", "cavaleiro_morte" }, boss = "boss_gigante" },
 
     -- ATO V: Setor High-Tech
-    [25] = { nome = "Andar 25: Corredor Neon",       qtd = 4, mobs = { "robo_neon", "sentinela_laser" } },
-    [26] = { nome = "Andar 26: Linha de Montagem",   qtd = 5, mobs = { "robo_neon", "ciborgue", "drone_medico" } },
-    [27] = { nome = "Andar 27: Hangar Mecanizado",   qtd = 2, mobs = { "robo_neon", "drone_medico" }, boss = "boss_behemoth" },
-    [28] = { nome = "Andar 28: Laboratório Alfa",    qtd = 5, mobs = { "ciborgue", "torreta", "mutante_quimico" } },
-    [29] = { nome = "Andar 29: Câmara Bioquímica",   qtd = 6, mobs = { "sentinela_laser", "torreta", "mutante_quimico", "drone_medico" } },
-    [30] = { nome = "Andar 30: Ringue do Cientista", qtd = 1, mobs = { "torreta", "drone_medico" }, boss = "boss_benzac" },
+    [25] = { nome = "Floor 25: Neon Corridor",       qtd = 4, mobs = { "robo_neon", "sentinela_laser" } },
+    [26] = { nome = "Floor 26: Assembly Line",   qtd = 5, mobs = { "robo_neon", "ciborgue", "drone_medico" } },
+    [27] = { nome = "Floor 27: Mechanized Hangar",   qtd = 2, mobs = { "robo_neon", "drone_medico" }, boss = "boss_behemoth" },
+    [28] = { nome = "Floor 28: Alpha Lab",    qtd = 5, mobs = { "ciborgue", "torreta", "mutante_quimico" } },
+    [29] = { nome = "Floor 29: Biochemical Chamber",   qtd = 6, mobs = { "sentinela_laser", "torreta", "mutante_quimico", "drone_medico" } },
+    [30] = { nome = "Floor 30: Scientist's Ring", qtd = 1, mobs = { "torreta", "drone_medico" }, boss = "boss_benzac" },
 
     -- ATO VI: Núcleo do Abismo
-    [31] = { nome = "Andar 31: Borda do Vazio",      qtd = 4, mobs = { "abismal", "olho_vazio" } },
-    [32] = { nome = "Andar 32: Fenda da Loucura",    qtd = 5, mobs = { "abismal", "devorador", "arauto_caos" } },
-    [33] = { nome = "Andar 33: Ninho do Caos",       qtd = 2, mobs = { "abismal", "olho_vazio" }, boss = "boss_hidra" },
-    [34] = { nome = "Andar 34: Abismo Absoluto",     qtd = 6, mobs = { "abismal", "devorador", "arauto_caos", "titan_sombrio" } },
-    [35] = { nome = "Andar 35: Antessala do Fim",    qtd = 6, mobs = { "devorador", "olho_vazio", "titan_sombrio" } },
-    [36] = { nome = "Andar 36: Trono Primordial",    qtd = 1, mobs = { "arauto_caos" }, boss = "boss_final_benzac" }
+    [31] = { nome = "Floor 31: Edge of the Void",      qtd = 4, mobs = { "abismal", "olho_vazio" } },
+    [32] = { nome = "Floor 32: Rift of Madness",    qtd = 5, mobs = { "abismal", "devorador", "arauto_caos" } },
+    [33] = { nome = "Floor 33: Chaos Nest",       qtd = 2, mobs = { "abismal", "olho_vazio" }, boss = "boss_hidra" },
+    [34] = { nome = "Floor 34: Absolute Abyss",     qtd = 6, mobs = { "abismal", "devorador", "arauto_caos", "titan_sombrio" } },
+    [35] = { nome = "Floor 35: Antechamber of the End",    qtd = 6, mobs = { "devorador", "olho_vazio", "titan_sombrio" } },
+    [36] = { nome = "Floor 36: Primordial Throne",    qtd = 1, mobs = { "arauto_caos" }, boss = "boss_final_benzac" }
 }
 
 local function gerarAndarIndividual(num)
     local cd = Pericias and Pericias.cdPorAndar and Pericias.cdPorAndar(num) or 12
-    local cfg = CONFIG_ANDARES[num] or { nome = "Andar " .. num, qtd = 4, mobs = { "slime" } }
+    local cfg = CONFIG_ANDARES[num] or { nome = "Floor " .. num, qtd = 4, mobs = { "slime" } }
     local larg = (num % 3 == 0) and 13 or 14
     local alt  = (num % 3 == 0) and 10 or 11
     local bioma = BIOMAS[math.ceil(num / 6)] or BIOMAS[1]

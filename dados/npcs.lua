@@ -1,26 +1,26 @@
 -- =========================================================================
--- DADOS/NPCS.LUA — NPCs da Vila Inicial (Andar 0) e Mercadores (Andares 1-36)
--- Para criar um mercador novo, basta adicionar uma entrada em `mercadores`.
+-- DATA/NPCS.LUA — Starting Village NPCs (Floor 0) and Merchants (Floors 1-36)
+-- To create a new merchant, simply add an entry to `mercadores`.
 -- =========================================================================
 local Npcs = {}
 
--- NPCs fixos da Vila Inicial de Peasantbulil (Andar 0)
+-- Fixed NPCs in the Starting Village of Peasantbulil (Floor 0)
 Npcs.vila = {
     {
         id = "velhinho_preto",
-        nome = "Velho Bosana",
-        titulo = "Ancião da Vila",
+        nome = "Old Bosana",
+        titulo = "Village Elder",
         sprite = "velhinho_preto",
         dialogoId = "velhinho_peasantbulil",
         ehLoja = false,
-        x = 7, y = 5, -- bem perto da fonte central (8, 6)
+        x = 7, y = 5, -- right near the central fountain (8, 6)
     },
     {
         id = "loja_armas_vila",
-        nome = "Ferreiro Garrik",
-        titulo = "Loja de Armas",
+        nome = "Blacksmith Garrik",
+        titulo = "Weapon Shop",
         sprite = "mercador_armas",
-        fala = "Aço fresco da bigorna! Não entre nas ruínas de Peasantbulil de mãos abanando.",
+        fala = "Fresh steel off the anvil! Don't walk into the ruins of Peasantbulil empty-handed.",
         ehLoja = true,
         x = 3, y = 3,
         itens = {
@@ -34,10 +34,10 @@ Npcs.vila = {
     },
     {
         id = "loja_armaduras_vila",
-        nome = "Armeira Brena",
-        titulo = "Loja de Armaduras & Anéis",
+        nome = "Armorer Brena",
+        titulo = "Armor & Rings Shop",
         sprite = "mercador_armaduras",
-        fala = "Um bom couro e um anel firme mantêm seus ossos inteiros lá embaixo.",
+        fala = "Good leather and a sturdy ring will keep your bones in one piece down there.",
         ehLoja = true,
         x = 12, y = 3,
         itens = {
@@ -51,10 +51,10 @@ Npcs.vila = {
     },
     {
         id = "loja_pocoes_vila",
-        nome = "Alquimista Mira",
-        titulo = "Loja de Poções & Buffs",
+        nome = "Alchemist Mira",
+        titulo = "Potions & Buffs Shop",
         sprite = "mercador_pocoes",
-        fala = "Elixires de cura, mana e tônicos de combate! Leve de sobra para o esgoto.",
+        fala = "Healing elixirs, mana potions, and combat tonics! Bring plenty for the sewers.",
         ehLoja = true,
         x = 3, y = 9,
         itens = {
@@ -68,12 +68,12 @@ Npcs.vila = {
     },
 }
 
--- Mercadores encontrados ao longo dos 36 andares da masmorra
+-- Merchants found throughout the 36 floors of the dungeon
 Npcs.mercadores = {
-    -- ANDARES 1–6 (2 mercadores: 2 e 5)
+    -- FLOORS 1–6 (2 merchants: 2 and 5)
     {
-        andar = 2, nome = "Brakko, o Sucateiro", titulo = "Vendedor de Sucata", sprite = "mercador_armas",
-        fala = "Não é bonito, mas racha crânio de goblin igual melancia!",
+        andar = 2, nome = "Brakko the Scrapper", titulo = "Scrap Dealer", sprite = "mercador_armas",
+        fala = "It ain't pretty, but it cracks goblin skulls like watermelons!",
         itens = {
             { id = "faca_pedra",         preco = 14 },
             { id = "porrete_osso",       preco = 12 },
@@ -82,8 +82,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 5, nome = "Ferreiro Doran", titulo = "Artífice do Bronze", sprite = "mercador_armas",
-        fala = "O chefe goblin está logo abaixo. Não vá lá com pedra e osso!",
+        andar = 5, nome = "Blacksmith Doran", titulo = "Bronze Artificer", sprite = "mercador_armas",
+        fala = "The goblin chief is just below. Don't go down there with stone and bone!",
         itens = {
             { id = "espada_bronze",         preco = 35 },
             { id = "machado_bronze",        preco = 38 },
@@ -92,10 +92,10 @@ Npcs.mercadores = {
         }
     },
 
-    -- ANDARES 7–12 (2 mercadores: 8 e 11)
+    -- FLOORS 7–12 (2 merchants: 8 and 11)
     {
-        andar = 8, nome = "Rastejador Vael", titulo = "Caçador Subterrâneo", sprite = "mercador_pocoes",
-        fala = "Beba isso e você vai bater tão forte quanto uma marreta.",
+        andar = 8, nome = "Crawler Vael", titulo = "Subterranean Hunter", sprite = "mercador_pocoes",
+        fala = "Drink this and you'll hit as hard as a sledgehammer.",
         itens = {
             { id = "pocao_podanza",           preco = 45 },
             { id = "lanca_bronze",            preco = 40 },
@@ -104,8 +104,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 11, nome = "Capitão Kaelen", titulo = "Guarda Desertor", sprite = "mercador_armaduras",
-        fala = "Larguei a guarda real, mas ainda tenho as melhores armas de ferro.",
+        andar = 11, nome = "Captain Kaelen", titulo = "Deserter Guard", sprite = "mercador_armaduras",
+        fala = "I left the royal guard, but I still have the finest iron weapons.",
         itens = {
             { id = "espada_ferro",     preco = 55 },
             { id = "martelo_ferro",    preco = 64 },
@@ -114,10 +114,10 @@ Npcs.mercadores = {
         }
     },
 
-    -- ANDARES 13–18 (2 mercadores: 14 e 17)
+    -- FLOORS 13–18 (2 merchants: 14 and 17)
     {
-        andar = 14, nome = "Ignis", titulo = "Mestre da Fundição", sprite = "mercador_armas",
-        fala = "O aço temperado na lava nunca perde o fio. Cuidado para não queimar as mãos.",
+        andar = 14, nome = "Ignis", titulo = "Foundry Master", sprite = "mercador_armas",
+        fala = "Steel tempered in lava never loses its edge. Careful not to burn your hands.",
         itens = {
             { id = "machado_ferro",    preco = 62 },
             { id = "machadinha_aco",   preco = 98 },
@@ -126,8 +126,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 17, nome = "Armeiro Vulcan", titulo = "Ferreiro Imperial", sprite = "mercador_armaduras",
-        fala = "Armas de verdade para quem pretende desafiar o Wyvern.",
+        andar = 17, nome = "Armorer Vulcan", titulo = "Imperial Smith", sprite = "mercador_armaduras",
+        fala = "Real weapons for anyone planning to challenge the Wyvern.",
         itens = {
             { id = "espada_aco",   preco = 95 },
             { id = "alabarda_aco", preco = 105 },
@@ -136,10 +136,10 @@ Npcs.mercadores = {
         }
     },
 
-    -- ANDARES 19–24 (2 mercadores: 20 e 23)
+    -- FLOORS 19–24 (2 merchants: 20 and 23)
     {
-        andar = 20, nome = "Sylvan, o Escriba", titulo = "Erudito Espectral", sprite = "mercador_pocoes",
-        fala = "A morte me congelou aqui séculos atrás... mas o comércio continua eterno.",
+        andar = 20, nome = "Sylvan the Scribe", titulo = "Spectral Scholar", sprite = "mercador_pocoes",
+        fala = "Death froze me here centuries ago... yet commerce remains eternal.",
         itens = {
             { id = "pocao_xibalahanzaril", preco = 55 },
             { id = "pocao_armanza",        preco = 45 },
@@ -148,8 +148,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 23, nome = "Freya", titulo = "Valquíria Banida", sprite = "mercador_armas",
-        fala = "A prata afasta os horrores da cripta. Leve o aço sagrado com você.",
+        andar = 23, nome = "Freya", titulo = "Banished Valkyrie", sprite = "mercador_armas",
+        fala = "Silver wards off the horrors of the crypt. Take sacred steel with you.",
         itens = {
             { id = "lamina_prata",       preco = 115 },
             { id = "martelo_guerra_aco", preco = 100 },
@@ -158,10 +158,10 @@ Npcs.mercadores = {
         }
     },
 
-    -- ANDARES 25–30 (2 mercadores: 26 e 29)
+    -- FLOORS 25–30 (2 merchants: 26 and 29)
     {
-        andar = 26, nome = "Unidade RX-77", titulo = "Androide Mercante", sprite = "mercador_armaduras",
-        fala = "BEEP. Protocolo de abastecimento ativo. Moeda orgânica aceita.",
+        andar = 26, nome = "Unit RX-77", titulo = "Merchant Android", sprite = "mercador_armaduras",
+        fala = "BEEP. Supply protocol active. Organic currency accepted.",
         itens = {
             { id = "montante_titanio",     preco = 185 },
             { id = "maca_estelar_titanio", preco = 175 },
@@ -170,8 +170,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 29, nome = "Dr. Synthex", titulo = "Bioquímico Renegado", sprite = "mercador_pocoes",
-        fala = "Minhas fórmulas purificadas regeneram tecidos celulares instantaneamente.",
+        andar = 29, nome = "Dr. Synthex", titulo = "Renegade Biochemist", sprite = "mercador_pocoes",
+        fala = "My purified formulas regenerate cellular tissue instantaneously.",
         itens = {
             { id = "pocao_dalibosilbosana", preco = 120 },
             { id = "pocao_podanza",         preco = 45 },
@@ -180,10 +180,10 @@ Npcs.mercadores = {
         }
     },
 
-    -- ANDARES 31–36 (2 mercadores: 32 e 35)
+    -- FLOORS 31–36 (2 merchants: 32 and 35)
     {
-        andar = 32, nome = "Xur'Koth", titulo = "Mercador do Vazio", sprite = "mercador_armas",
-        fala = "O abismo devora tudo... menos o brilho do ouro e a força do adamante.",
+        andar = 32, nome = "Xur'Koth", titulo = "Void Merchant", sprite = "mercador_armas",
+        fala = "The abyss devours all... save the gleam of gold and the strength of adamantine.",
         itens = {
             { id = "glaive_adamante",      preco = 200 },
             { id = "tridente_profundezas", preco = 185 },
@@ -192,8 +192,8 @@ Npcs.mercadores = {
         }
     },
     {
-        andar = 35, nome = "O Eremita Bosano", titulo = "Guardião da Centelha", sprite = "mercador_pocoes",
-        fala = "Você chegou ao limiar do fim. Leve as relíquias primordiais para a batalha derradeira.",
+        andar = 35, nome = "The Bosano Hermit", titulo = "Keeper of the Spark", sprite = "mercador_pocoes",
+        fala = "You have reached the threshold of the end. Take the primordial relics for the final battle.",
         itens = {
             { id = "espada_bosana",         preco = 600 },
             { id = "armadura_bosana",       preco = 900 },
@@ -207,8 +207,8 @@ Npcs.andares = {
     {
         andar = 1,
         id = "batedor_ruinas",
-        nome = "Batedor Torm",
-        titulo = "Guardião das Ruínas",
+        nome = "Scout Torm",
+        titulo = "Guardian of the Ruins",
         sprite = "npc",
         dialogoId = "batedor_ruinas",
         ehLoja = false,
@@ -217,8 +217,8 @@ Npcs.andares = {
     {
         andar = 7,
         id = "sobrevivente_esgoto",
-        nome = "Vira-Lata Velho",
-        titulo = "Rastreador do Lodo",
+        nome = "Old Stray",
+        titulo = "Sludge Tracker",
         sprite = "velhinho_preto",
         dialogoId = "sobrevivente_esgoto",
         ehLoja = false,
