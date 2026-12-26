@@ -286,8 +286,45 @@ local function listarMagiasHeroi(heroi)
             table.insert(lista, { id = id, nome = m.nome, custo = m.custo })
         end
     end
-    table.sort(lista, function(a, b) return a.custo < b.custo end)
+    table.sort(lista, function(a, b)
+        if a.custo ~= b.custo then return a.custo < b.custo end
+        return a.id < b.id
+    end)
     return lista
+end
+
+local POR_PAGINA = 6
+Batalha.pagina = 1
+
+local function totalPaginas(lista)
+    return math.max(1, math.ceil(#lista / POR_PAGINA))
+end
+
+local function listaDoMenu(heroi)
+    if Batalha.menuAberto == "magias" then return listarMagiasHeroi(heroi) end
+    if Batalha.menuAberto == "itens" then return listarConsumiveisBatalha() end
+    return {}
+end
+
+local function abrirSubmenu(nome)
+    Batalha.menuAberto = nome
+    Batalha.pagina = 1
+end
+
+local function mudarPagina(heroi, delta)
+    local total = totalPaginas(listaDoMenu(heroi))
+    Batalha.pagina = ((Batalha.pagina - 1 + delta) % total) + 1
+end
+
+local function entradaDaPagina(lista, n)
+    if n < 1 or n > POR_PAGINA then return nil end
+    return lista[(Batalha.pagina - 1) * POR_PAGINA + n]
+end
+
+local function posicaoNaPagina(n)
+    local col = (n <= 3) and 1 or 2
+    local row = (n <= 3) and n or (n - 3)
+    return 38 + (col - 1) * 256, row
 end
 
 function Batalha.update(dt)
@@ -307,7 +344,7 @@ function Batalha.keypressed(key, heroi)
             heroiAtacar(true)
         elseif key == "3" then
             if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then
-                Batalha.menuAberto = "magias"
+                abrirSubmenu("magias")
             else
                 adicionarLog("No Magic — trust your steel!")
             end
@@ -315,21 +352,20 @@ function Batalha.keypressed(key, heroi)
             if #listarConsumiveisBatalha() == 0 then
                 adicionarLog("No potions or buffs in your backpack!")
             else
-                Batalha.menuAberto = "itens"
+                abrirSubmenu("itens")
             end
         elseif key == "5" then
             tentarFugir()
         end
-    elseif Batalha.menuAberto == "magias" then
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
         if key == "escape" or key == "backspace" then Batalha.menuAberto = "principal"; return end
+        if key == "left" or key == "a" then mudarPagina(heroi, -1); return end
+        if key == "right" or key == "d" then mudarPagina(heroi, 1); return end
         local num = tonumber(key)
-        local magias = listarMagiasHeroi(heroi)
-        if num and magias[num] then heroiLancarMagia(magias[num].id) end
-    elseif Batalha.menuAberto == "itens" then
-        if key == "escape" or key == "backspace" then Batalha.menuAberto = "principal"; return end
-        local num = tonumber(key)
-        local itens = listarConsumiveisBatalha()
-        if num and itens[num] then heroiUsarItem(itens[num].slot) end
+        local escolha = num and entradaDaPagina(listaDoMenu(heroi), num)
+        if escolha then
+            if Batalha.menuAberto == "magias" then heroiLancarMagia(escolha.id) else heroiUsarItem(escolha.slot) end
+        end
     end
 end
 
@@ -355,12 +391,12 @@ function Batalha.mousepressed(mx, my, button, heroi)
             { x = 36,  y = barY + 18, w = 135, h = 46, fn = function() heroiAtacar(false) end },
             { x = 180, y = barY + 18, w = 145, h = 46, fn = function() heroiAtacar(true) end },
             { x = 334, y = barY + 18, w = 125, h = 46, fn = function()
-                    if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then Batalha.menuAberto = "magias"
+                    if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then abrirSubmenu("magias")
                     else adicionarLog("No Magic — trust your steel!") end
                 end },
             { x = 36,  y = barY + 74, w = 210, h = 46, fn = function()
                     if #listarConsumiveisBatalha() == 0 then adicionarLog("No potions/buffs in your backpack!")
-                    else Batalha.menuAberto = "itens" end
+                    else abrirSubmenu("itens") end
                 end },
             { x = 254, y = barY + 74, w = 205, h = 46, fn = tentarFugir },
         }
@@ -369,29 +405,20 @@ function Batalha.mousepressed(mx, my, button, heroi)
                 b.fn(); return
             end
         end
-    elseif Batalha.menuAberto == "magias" then
-        local magias = listarMagiasHeroi(heroi)
-        for i, m in ipairs(magias) do
-            if i <= 6 then
-                local col = (i <= 3) and 1 or 2
-                local row = (i <= 3) and i or (i - 3)
-                local bx = 38 + (col - 1) * 215
-                local by = barY + 38 + (row - 1) * 28
-                if mx >= bx and mx <= bx + 205 and my >= by and my <= by + 24 then
-                    heroiLancarMagia(m.id); return
-                end
-            end
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
+        local lista = listaDoMenu(heroi)
+        if totalPaginas(lista) > 1 and my >= barY + 112 and my <= barY + 134 then
+            if mx >= 38 and mx <= 130 then mudarPagina(heroi, -1); return end
+            if mx >= 400 and mx <= 540 then mudarPagina(heroi, 1); return end
         end
-    elseif Batalha.menuAberto == "itens" then
-        local itens = listarConsumiveisBatalha()
-        for i, it in ipairs(itens) do
-            if i <= 6 then
-                local col = (i <= 3) and 1 or 2
-                local row = (i <= 3) and i or (i - 3)
-                local bx = 38 + (col - 1) * 215
+        for n = 1, POR_PAGINA do
+            local escolha = entradaDaPagina(lista, n)
+            if escolha then
+                local bx, row = posicaoNaPagina(n)
                 local by = barY + 38 + (row - 1) * 28
-                if mx >= bx and mx <= bx + 205 and my >= by and my <= by + 24 then
-                    heroiUsarItem(it.slot); return
+                if mx >= bx and mx <= bx + 245 and my >= by and my <= by + 24 then
+                    if Batalha.menuAberto == "magias" then heroiLancarMagia(escolha.id) else heroiUsarItem(escolha.slot) end
+                    return
                 end
             end
         end
@@ -475,26 +502,32 @@ function Batalha.draw(w, h, heroi, sprites)
         UI.botao(36,  barY + 74, 210, 46, "[4] Potions & Buffs", P.btnJogar)
         UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Boss (No Flee)" or "[5] Flee",
         temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
-    elseif Batalha.menuAberto == "magias" then
-        UI.printSombra("SPELLS [1-6 or Click]  (ESC back):", 38, barY + 12, nil, nil, P.ouro)
-        for i, m in ipairs(listarMagiasHeroi(heroi)) do
-            if i <= 6 then
-                local col = (i <= 3) and 1 or 2
-                local row = (i <= 3) and i or (i - 3)
-                local temMp = (heroi.mana or 0) >= m.custo
-                UI.printSombra(string.format("[%d] %s (%d MP)", i, m.nome, m.custo),
-                38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, temMp and P.ciano or P.cinzaDesat)
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
+        local ehMagia = Batalha.menuAberto == "magias"
+        local lista = listaDoMenu(heroi)
+        local total = totalPaginas(lista)
+        if Batalha.pagina > total then Batalha.pagina = total end
+        UI.printSombra(ehMagia and "SPELLS [1-6 or Click]  (ESC back):" or "POTIONS & BUFFS [1-6 or Click]  (ESC back):",
+        38, barY + 12, nil, nil, ehMagia and P.ouro or P.verdeOk)
+        for n = 1, POR_PAGINA do
+            local e = entradaDaPagina(lista, n)
+            if e then
+                local bx, row = posicaoNaPagina(n)
+                local texto, cor
+                if ehMagia then
+                    texto = string.format("[%d] %s (%d MP)", n, e.nome, e.custo)
+                    cor = ((heroi.mana or 0) >= e.custo) and P.ciano or P.cinzaDesat
+                else
+                    texto = string.format("[%d] %s x%d", n, e.item.nome, e.item.qtd or 1)
+                    cor = P.pergaminho
+                end
+                UI.printSombra(texto, bx, barY + 38 + (row - 1) * 28, nil, nil, cor)
             end
         end
-    elseif Batalha.menuAberto == "itens" then
-        UI.printSombra("POTIONS & BUFFS [1-6 or Click]  (ESC back):", 38, barY + 12, nil, nil, P.verdeOk)
-        for i, it in ipairs(listarConsumiveisBatalha()) do
-            if i <= 6 then
-                local col = (i <= 3) and 1 or 2
-                local row = (i <= 3) and i or (i - 3)
-                UI.printSombra(string.format("[%d] %s x%d", i, it.item.nome, it.item.qtd or 1),
-                38 + (col - 1) * 215, barY + 38 + (row - 1) * 28, nil, nil, P.pergaminho)
-            end
+        if total > 1 then
+            UI.printSombra("< [A/Left]", 38, barY + 116, nil, nil, P.cinza)
+            UI.printSombra(string.format("Page %d/%d", Batalha.pagina, total), 38, barY + 116, 502, "center", P.ouro)
+            UI.printSombra("[D/Right] >", 400, barY + 116, 140, "right", P.cinza)
         end
     end
 
@@ -507,7 +540,7 @@ function Batalha.draw(w, h, heroi, sprites)
     end
 
     -- Log de batalha
-    local logX = 480
+    local logX = 560
     for i, msg in ipairs(Batalha.log) do
         UI.printSombra(msg, logX, barY + 16 + (i - 1) * 22, w - logX - 40, "left", P.pergaminho)
     end
