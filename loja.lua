@@ -3,6 +3,7 @@
 -- =========================================================================
 local Itens      = require("itens")
 local Inventario = require("inventario")
+local Npcs       = require("dados.npcs")
 
 local Loja = {}
 
@@ -12,6 +13,20 @@ local ativa       = false
 local abaAtual    = "comprar"
 local mensagemLog = nil
 local timerMsg    = 0
+local pagina      = 1
+local POR_PAGINA  = 8
+
+-- Menor preço pelo qual cada item é vendido em alguma loja
+local menorPreco = {}
+local function registrarPrecos(npc)
+    for _, it in ipairs(npc.itens or {}) do
+        if it.preco and (not menorPreco[it.id] or it.preco < menorPreco[it.id]) then
+            menorPreco[it.id] = it.preco
+        end
+    end
+end
+for _, npc in ipairs(Npcs.vila) do registrarPrecos(npc) end
+for _, npc in ipairs(Npcs.mercadores) do registrarPrecos(npc) end
 
 function Loja.abrir(npc, heroi)
     npcAtual    = npc
@@ -20,6 +35,7 @@ function Loja.abrir(npc, heroi)
     abaAtual    = "comprar"
     mensagemLog = nil
     timerMsg    = 0
+    pagina      = 1
 end
 
 function Loja.fechar()
@@ -39,6 +55,8 @@ function Loja.valorVenda(item)
         base = ref and ref.preco
     end
     base = base or 12
+    -- 1/3 do menor preço: impede comprar barato e revender com lucro
+    if item.id and menorPreco[item.id] then base = math.min(base, menorPreco[item.id]) end
     return math.max(1, math.floor(base / 3))
 end
 
@@ -58,6 +76,14 @@ local function obterListaVenda(heroi)
         table.insert(lista, { origem = "inv", slotIdx = idx, item = it })
     end
     return lista
+end
+
+local function totalPaginas()
+    return math.max(1, math.ceil(#obterListaVenda(heroiRef) / POR_PAGINA))
+end
+
+local function mudarPagina(delta)
+    pagina = ((pagina - 1 + delta) % totalPaginas()) + 1
 end
 
 function Loja.comprarItem(idx, adicionarLog)
@@ -139,13 +165,15 @@ function Loja.keypressed(key, adicionarLog)
         abaAtual = (abaAtual == "comprar") and "vender" or "comprar"
         return true
     end
+    if abaAtual == "vender" and (key == "up" or key == "pageup") then mudarPagina(-1); return true end
+    if abaAtual == "vender" and (key == "down" or key == "pagedown") then mudarPagina(1); return true end
     local idx = tonumber(key)
     if idx then
         if abaAtual == "comprar" and npcAtual and npcAtual.itens and npcAtual.itens[idx] then
             Loja.comprarItem(idx, adicionarLog)
             return true
-        elseif abaAtual == "vender" then
-            Loja.venderEntrada(idx, adicionarLog)
+        elseif abaAtual == "vender" and idx >= 1 and idx <= POR_PAGINA then
+            Loja.venderEntrada((pagina - 1) * POR_PAGINA + idx, adicionarLog)
             return true
         end
     end
@@ -158,7 +186,7 @@ local function getDimensoes()
     local qtdVenda = #obterListaVenda(heroiRef)
     local qtd = math.max(qtdItensLoja, qtdVenda, 3)
     local painelW = 640
-    local painelH = math.max(360, 210 + math.min(qtd, 9) * 44)
+    local painelH = math.max(360, 210 + math.min(qtd, POR_PAGINA) * 44)
     return (w - painelW) / 2, (h - painelH) / 2, painelW, painelH
 end
 
@@ -191,10 +219,16 @@ function Loja.mousepressed(mx, my, button, adicionarLog)
         end
     else
         local lista = obterListaVenda(heroiRef)
-        for i = 1, math.min(#lista, 9) do
+        if totalPaginas() > 1 and my >= py + painelH - 62 and my <= py + painelH - 36 then
+            if mx >= px + 20 and mx <= px + 110 then mudarPagina(-1); return true end
+            if mx >= px + painelW - 110 and mx <= px + painelW - 20 then mudarPagina(1); return true end
+        end
+        pagina = math.min(pagina, totalPaginas())
+        for i = 1, POR_PAGINA do
+            local indice = (pagina - 1) * POR_PAGINA + i
             local itemY = startY + (i - 1) * 44
-            if mx >= px + painelW - 134 and mx <= px + painelW - 24 and my >= itemY + 3 and my <= itemY + 37 then
-                Loja.venderEntrada(i, adicionarLog)
+            if lista[indice] and mx >= px + painelW - 134 and mx <= px + painelW - 24 and my >= itemY + 3 and my <= itemY + 37 then
+                Loja.venderEntrada(indice, adicionarLog)
                 return true
             end
         end
@@ -252,8 +286,9 @@ function Loja.draw()
         if #lista == 0 then
             UI.printSombra("You have no items to sell.", px + 20, startY + 24, painelW - 40, "center", P.cinza)
         else
-            for i = 1, math.min(#lista, 9) do
-                local entrada = lista[i]
+            pagina = math.min(pagina, totalPaginas())
+            for i = 1, math.min(POR_PAGINA, #lista - (pagina - 1) * POR_PAGINA) do
+                local entrada = lista[(pagina - 1) * POR_PAGINA + i]
                 local item = entrada.item
                 local valor = Loja.valorVenda(item)
                 local itemY = startY + (i - 1) * 44
@@ -273,10 +308,16 @@ function Loja.draw()
         end
     end
 
+    if abaAtual == "vender" and totalPaginas() > 1 then
+        UI.botao(px + 20, py + painelH - 62, 90, 26, "< Prev", P.btnNeutro)
+        UI.botao(px + painelW - 110, py + painelH - 62, 90, 26, "Next >", P.btnNeutro)
+        UI.printSombra(string.format("Page %d/%d", pagina, totalPaginas()), px + 20, py + painelH - 57, painelW - 40, "center", P.ouro)
+    end
+
     if mensagemLog then
         UI.printSombra(mensagemLog, px + 20, py + painelH - 30, painelW - 40, "center", P.ouro)
     else
-        UI.printSombra("[TAB] Buy/Sell  |  [1-9] or Click  |  [ESC / E] Exit", px + 20, py + painelH - 30, painelW - 40, "center", P.cinza)
+        UI.printSombra("[TAB] Buy/Sell | [1-8] or Click | [UP/DOWN] Page | [ESC/E] Exit", px + 20, py + painelH - 30, painelW - 40, "center", P.cinza)
     end
     love.graphics.setColor(1, 1, 1, 1)
 end

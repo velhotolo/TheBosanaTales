@@ -90,6 +90,10 @@ function Itens.aplicarConsumivel(item, alvo)
             alvo.buffPodanza   = math.max(alvo.buffPodanza or 0, b.valor)
             alvo.turnosPodanza = b.turnos
             return true, string.format("%s gained +%d Podanza for %d turns!", alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "hazanza" then
+            alvo.buffHazanza   = math.max(alvo.buffHazanza or 0, b.valor)
+            alvo.turnosHazanza = b.turnos
+            return true, string.format("%s gained +%d Hazanza for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "armanza" then
             alvo.absorcaoArmadura = math.max(alvo.absorcaoArmadura or 0, b.valor)
             alvo.turnosArmadura   = b.turnos

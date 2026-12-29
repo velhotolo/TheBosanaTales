@@ -94,7 +94,7 @@ local function gerarVilaInicial()
     return {
         numero     = 0,
         ehVila     = true,
-        nome       = "Vila de Peasantbulil",
+        nome       = "Village of Peasantbulil",
         spawnX     = 6,
         spawnY     = 6,
         fonteX     = 8,
@@ -190,8 +190,11 @@ local function criarBauManual(opts)
     local cd = opts.cd or (Pericias and Pericias.cdPorAndar and Pericias.cdPorAndar(andar) or 12)
 
     local itemResolvido = opts.item
-    if not itemResolvido and opts.itemId and Itens and Itens.criar then
-        itemResolvido = Itens.criar(opts.itemId)
+    if not itemResolvido and Itens and Itens.criar then
+        itemResolvido = Itens.criar(opts.itemId or opts.icone)
+        if itemResolvido and itemResolvido.empilhavel then
+            itemResolvido.qtd = opts.quantidade or 1
+        end
     end
     if not itemResolvido then
         itemResolvido = {
@@ -225,16 +228,6 @@ end
 
 -- Preencha aqui os baús fixos por andar (andar, trancado, cd, icone, itemId / nomeItem, pericia)
 local BAUS_MANUAIS = {
-    [6] = criarBauManual({
-        andar = 6,
-        trancado = true,
-        cd = 14,
-        icone = "machado_ferro",
-        nomeItem = "Iron Axe",
-        quantidade = 1,
-        pericia = "arrombamento",
-    }),
-
     [3] = criarBauManual({
         andar = 6,
         trancado = true,
@@ -576,13 +569,65 @@ local function gerarAndarIndividual(num)
     }
 end
 
+-- Confere se escada, baús, NPCs e inimigos são alcançáveis a partir do ponto inicial
+local function andarTransitavel(andar)
+    local mapa = andar.mapa
+    local fixos = {}
+    for _, b in ipairs(andar.baus) do fixos[b.x .. "," .. b.y] = true end
+    for _, n in ipairs(andar.npcs) do fixos[n.x .. "," .. n.y] = true end
+
+    local visto = { [andar.spawnX .. "," .. andar.spawnY] = true }
+    local fila, i = { { andar.spawnX, andar.spawnY } }, 1
+    local dirs = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+    while fila[i] do
+        local x, y = fila[i][1], fila[i][2]
+        i = i + 1
+        for _, d in ipairs(dirs) do
+            local nx, ny = x + d[1], y + d[2]
+            local k = nx .. "," .. ny
+            local t = mapa[ny] and mapa[ny][nx]
+            if t and t ~= 3 and t ~= 4 and t ~= 6 and not fixos[k] and not visto[k] then
+                visto[k] = true
+                fila[#fila + 1] = { nx, ny }
+            end
+        end
+    end
+
+    local function encosta(x, y)
+        for _, d in ipairs(dirs) do
+            if visto[(x + d[1]) .. "," .. (y + d[2])] then return true end
+        end
+        return false
+    end
+
+    for y = 1, #mapa do
+        for x = 1, #mapa[1] do
+            if (mapa[y][x] == 4 or mapa[y][x] == 6) and not encosta(x, y) then return false end
+        end
+    end
+    for _, b in ipairs(andar.baus) do if not encosta(b.x, b.y) then return false end end
+    for _, n in ipairs(andar.npcs) do if not encosta(n.x, n.y) then return false end end
+    for _, e in ipairs(andar.inimigos) do if not visto[e.x .. "," .. e.y] then return false end end
+    return true
+end
+
+local function gerarAndarValido(num)
+    local andar
+    for _ = 1, 100 do
+        andar = gerarAndarIndividual(num)
+        if andarTransitavel(andar) then break end
+    end
+    return andar
+end
+Andares.transitavel = andarTransitavel
+
 Andares.cache = {}
 
 function Andares.criar()
     local lista = {}
     lista[0] = gerarVilaInicial()
     for num = 1, Andares.TOTAL_ANDARES do
-        lista[num] = gerarAndarIndividual(num)
+        lista[num] = gerarAndarValido(num)
     end
     Andares.cache = lista
     return lista

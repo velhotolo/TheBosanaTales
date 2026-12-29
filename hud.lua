@@ -13,14 +13,14 @@ local function drawMinimap(w, h, andar, hero, currentFloor, totalFloors)
     if not grid or #grid == 0 or not grid[1] then return end
     local rows, cols = #grid, #grid[1]
     local cell, pad = 10, 12
-    local boxW = cols * cell + pad * 2
+    local title = (currentFloor == 0) and "VILLAGE (Cyan = Ruins)"
+        or (currentFloor < totalFloors and "MAP (Cyan = Stairs)" or "MAP (Act Boss)")
+    local boxW = math.max(cols * cell, love.graphics.getFont():getWidth(title)) + pad * 2
     local boxH = rows * cell + pad * 2 + 26
     local x0, y0 = w - boxW - 15, h - boxH - 15
 
     UI.painel(x0, y0, boxW, boxH, P.painelEscuro, true)
 
-    local title = (currentFloor == 0) and "VILLAGE (Cyan = Ruins)"
-        or (currentFloor < totalFloors and "MAP (Cyan = Stairs)" or "MAP (Act Boss)")
     UI.printSombra(title, x0 + pad, y0 + 6, nil, nil, P.ouro)
 
     local ox, oy = x0 + pad, y0 + 28

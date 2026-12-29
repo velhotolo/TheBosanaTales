@@ -29,7 +29,7 @@ end
 function Ajuda.mousepressed(mx, my, button)
     if not ativo or button ~= 1 then return false end
     local w, h = love.graphics.getDimensions()
-    local pw, ph = 700, 470
+    local pw, ph = 840, 480
     local px, py = (w - pw) / 2, (h - ph) / 2
     if mx >= px + pw - 42 and mx <= px + pw - 12 and my >= py + 12 and my <= py + 40 then
         ativo = false; return true
@@ -49,7 +49,7 @@ function Ajuda.draw()
     local UI = require("ui_wizardry")
     local P = UI.PALETA
     local w, h = love.graphics.getDimensions()
-    local pw, ph = 700, 470
+    local pw, ph = 840, 480
     local px, py = (w - pw) / 2, (h - ph) / 2
 
     love.graphics.setColor(0, 0, 0, 0.78)
@@ -113,9 +113,13 @@ function Ajuda.draw()
         }
     }
 
-    for idx, linha in ipairs(conteudos[abaAtual]) do
+    local fonte = love.graphics.getFont()
+    local y = cy + 14
+    for _, linha in ipairs(conteudos[abaAtual]) do
         local ehTitulo = (linha == linha:upper() and #linha > 3)
-        UI.printSombra(linha, cx + 16, cy + 14 + (idx - 1) * 21, cw - 32, "left", ehTitulo and P.ouro or P.pergaminho)
+        UI.printSombra(linha, cx + 16, y, cw - 32, "left", ehTitulo and P.ouro or P.pergaminho)
+        local _, quebras = fonte:getWrap(linha, cw - 32)
+        y = y + math.max(1, #quebras) * fonte:getHeight() + 3
     end
 
     UI.printSombra("[TAB / 1-4] Switch Tabs   |   [F1 / H / ESC] Close", px + 20, py + ph - 32, pw - 40, "center", P.cinza)

@@ -74,8 +74,15 @@ local function drawPainelRPG(x, y, w, h, corFundo)
     love.graphics.rectangle("line", x, y, w, h)
 end
 
+-- O criador de personagem precisa de 1280x720; janelas menores são reduzidas
+local function escala()
+    local w, h = love.graphics.getDimensions()
+    return math.min(1, w / 1280, h / 720)
+end
+
 local function drawBotaoRPG(b)
     local mx, my = love.mouse.getPosition()
+    mx, my = mx / escala(), my / escala()
     local hover = (mx >= b.x and mx <= b.x + b.w and my >= b.y and my <= b.y + b.h)
     local x, y, w, h = math.floor(b.x), math.floor(b.y), math.floor(b.w), math.floor(b.h)
     local r, g, bl = b.cor[1], b.cor[2], b.cor[3]
@@ -119,8 +126,8 @@ local PRONTOS = {
     {
         nome = "Vulto", sprite = "ladino_2",
         podanza = 5, hazanza = 1, armanza = 4,
-        vantagens = { mais_vida = true },
-        desvantagens = { ambi = true},
+        vantagens = { mais_vida = true, ambi = true },
+        desvantagens = {},
         pericias = { arrombamento = true, luta = true },
         desc = "5 Podanza, Ambidexterity, and Lockpicking skill."
     },
@@ -183,6 +190,7 @@ local function selecionarVisual(idx)
 end
 
 function Menu.keypressed(key)
+    if key == "escape" and tela ~= "inicio" then tela = "inicio"; return true end
     if tela == "criar" then
         if key == "left" or key == "a" then selecionarVisual(visualIndex - 1); return true
         elseif key == "right" or key == "d" then selecionarVisual(visualIndex + 1); return true end
@@ -194,6 +202,10 @@ function Menu.draw(onIniciar, spritesLoaded)
     botoes = {}
     local w, h = love.graphics.getDimensions()
     love.graphics.clear(PALETA.fundo)
+    local s = escala()
+    love.graphics.push()
+    love.graphics.scale(s, s)
+    w, h = w / s, h / s
     local imgs = spritesLoaded or Sprites.imagens or {}
 
     if tela == "inicio" then
@@ -286,10 +298,10 @@ function Menu.draw(onIniciar, spritesLoaded)
             end, "center")
         end
 
-        local hp = ficha.armanza * 3 + (ficha.vantagens.mais_vida and 6 or 0)
+        local hp = 15 + ficha.armanza * 4 + (ficha.vantagens.mais_vida and 6 or 0)
         local conj = ficha.vantagens.mago == true
         local mana = conj and (8 + ficha.hazanza * 3 + (ficha.vantagens.mais_mana and 4 or 0)) or 0
-        local feats = ficha.hazanza
+        local feats = 2 + math.floor((ficha.podanza + ficha.hazanza) / 2)
 
         drawPainelRPG(28, 414, 364, 178)
         printSombra("CHARACTER SUMMARY", 42, 424, nil, nil, PALETA.ouro)
@@ -350,11 +362,13 @@ function Menu.draw(onIniciar, spritesLoaded)
     end
 
     for _, b in ipairs(botoes) do drawBotaoRPG(b) end
+    love.graphics.pop()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
 function Menu.mousepressed(mx, my, button)
     if button ~= 1 then return end
+    mx, my = mx / escala(), my / escala()
     for _, b in ipairs(botoes) do
         if mx >= b.x and mx <= b.x + b.w and my >= b.y and my <= b.y + b.h then
             b.acao(); return

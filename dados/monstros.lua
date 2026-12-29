@@ -74,7 +74,7 @@ return {
     boss_goblin = {
         nome = "Goblin Chief Mamadillies", sprite = "boss_goblin", ehBoss = true,
         pod = 6, haz = 2, arm = 4, maxHp = 205, xp = 850, ouro = { 90, 130 },
-        vantagens = { lutador = true, lutador = true, lutador = true },
+        vantagens = { lutador = true },
         loot = { item = "machado_ferro", chance = 50 }
     },
 

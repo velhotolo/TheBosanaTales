@@ -30,10 +30,11 @@ function Save.existe()
     return love.filesystem.getInfo(ARQUIVO) ~= nil
 end
 
-function Save.salvar(heroi, andarAtual)
+function Save.salvar(heroi, andarAtual, andares)
     if not heroi then return false, "No active hero." end
     local dados = {
-        versao           = 2,
+        versao           = 3,
+        mundo            = andares,
         andarAtual       = andarAtual or 0,
         x                = heroi.x,
         y                = heroi.y,
@@ -58,6 +59,11 @@ function Save.salvar(heroi, andarAtual)
         maxFeats         = heroi.maxFeats,
         ouro             = heroi.ouro,
         buffPodanza      = heroi.buffPodanza,
+        buffHazanza      = heroi.buffHazanza,
+        turnosHazanza    = heroi.turnosHazanza,
+        buffFuria        = heroi.buffFuria,
+        turnosFuria      = heroi.turnosFuria,
+        turnosPedra      = heroi.turnosPedra,
         turnosPodanza    = heroi.turnosPodanza,
         turnosArmadura   = heroi.turnosArmadura,
         absorcaoArmadura = heroi.absorcaoArmadura,

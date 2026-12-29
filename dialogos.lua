@@ -85,6 +85,13 @@ local function escolherOpcao(idx)
         ACOES[op.acao](atual.npc, atual.heroi, atual.addLog)
     end
 
+    if op.acao == "abrir_loja" and atual.npc.ehLoja then
+        local npc, heroi = atual.npc, atual.heroi
+        Dialogos.fechar()
+        require("loja").abrir(npc, heroi)
+        return
+    end
+
     if op.prox and atual.arvore[op.prox] then
         atual.no = atual.arvore[op.prox]
         atual.cursor = 1

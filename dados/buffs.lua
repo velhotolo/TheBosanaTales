@@ -1,7 +1,7 @@
 -- =========================================================================
 -- DATA/BUFFS.LUA — Temporary Buff Consumables
 -- Fields in `buff`:
---   tipo   = "podanza" | "armanza" | "furia" | "regen"
+--   tipo   = "podanza" | "hazanza" | "armanza" | "furia" | "regen"
 --   valor  = bonus strength
 --   turnos = duration in turns
 -- =========================================================================
@@ -33,7 +33,7 @@ return {
     },
     pocao_fada = {
         nome = "Drunk Fairies", preco = 750, maxPilha = 8,
-        buff = { tipo = "hanzanza", valor = 6, turnos = 3 },
-        desc = "+6 Hanzanza for 3 turns."
+        buff = { tipo = "hazanza", valor = 6, turnos = 3 },
+        desc = "+6 Hazanza for 3 turns."
     },
 }

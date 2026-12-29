@@ -5,10 +5,8 @@ local Traits = {}
 
 Traits.VANTAGENS = {
     { id = "mago",        nome = "Mage",        custo = 2, desc = "Casts spells" },
-    { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+5 Max Mana",
-        onCreate = function(h) h.maxMana = (h.maxMana or 0) + 5 end },
-    { id = "mais_vida",   nome = "+ Health",    custo = 1, desc = "+5 Max HP",
-        onCreate = function(h) h.maxHp = (h.maxHp or 15) + 5 end },
+    { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+4 Max Mana" },
+    { id = "mais_vida",   nome = "+ Health",    custo = 1, desc = "+6 Max HP" },
     { id = "resistencia", nome = "Resistance",  custo = 2, desc = "-2 damage taken",
         onDefense = function(_, dmg) return math.max(0, dmg - 2) end },
     { id = "manadrainer", nome = "Mana Drain",  custo = 3, desc = "+1 Mana per defense",

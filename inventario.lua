@@ -42,6 +42,17 @@ function Inventario.adicionar(heroi, item, qtd)
     heroi.inventario = heroi.inventario or {}
     qtd = math.max(1, qtd or item.qtd or 1)
 
+    -- Tudo ou nada: sem isto, um encaixe parcial duplicava itens do chão
+    local capacidade = (Inventario.MAX_SLOTS - #heroi.inventario)
+    if item.empilhavel then
+        local maxPilha = item.maxPilha or 12
+        capacidade = capacidade * maxPilha
+        for _, it in ipairs(heroi.inventario) do
+            if it.id == item.id then capacidade = capacidade + math.max(0, maxPilha - (it.qtd or 1)) end
+        end
+    end
+    if qtd > capacidade then return false, "Backpack full (14/14 slots)!" end
+
     if item.empilhavel then
         local maxPilha = item.maxPilha or 12
         for _, it in ipairs(heroi.inventario) do

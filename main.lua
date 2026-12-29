@@ -168,8 +168,22 @@ end
 -- =========================================================================
 local function iniciarAventura(ficha)
     ficha = ficha or {}
-    andares = Andares.criar()
+    local carregado = ficha.versao ~= nil
+    if ficha.mundo and ficha.mundo[0] then
+        -- Restaura o mundo salvo (mapas, baús, inimigos e itens no chão)
+        andares = ficha.mundo
+        for _, a in pairs(andares) do
+            for _, e in ipairs(a.inimigos or {}) do setmetatable(e, Entidade) end
+        end
+        Andares.cache = andares
+    else
+        andares = Andares.criar()
+    end
     andarAtual = (ficha.andarAtual ~= nil) and ficha.andarAtual or 0
+
+    inventarioAberto, fichaAberta, itemArrastando = false, false, nil
+    mensagemAcao, timerMensagem, introTimer = nil, 0, 0
+    _G.AvisoLevelUp = nil
 
     Dialogos.fechar()
     Loja.fechar()
@@ -180,6 +194,11 @@ local function iniciarAventura(ficha)
     local dadosAndar = obterAndar() or andares[0]
     local spawnX = ficha.x or dadosAndar.spawnX or 6
     local spawnY = ficha.y or dadosAndar.spawnY or 6
+    -- Saves antigos (sem mundo salvo) podem apontar para dentro de uma parede
+    local tileSalvo = dadosAndar.mapa[spawnY] and dadosAndar.mapa[spawnY][spawnX]
+    if not tileSalvo or tileSalvo == 3 or tileSalvo == 5 then
+        spawnX, spawnY = dadosAndar.spawnX, dadosAndar.spawnY
+    end
 
     -- Compatibilidade de nomes antigos de sprites caso carregue um save antigo
     local aliasSprites = {
@@ -220,6 +239,11 @@ local function iniciarAventura(ficha)
         vantagens        = ficha.vantagens or {},
         desvantagens     = ficha.desvantagens or {},
         buffPodanza      = ficha.buffPodanza or 0,
+        buffHazanza      = ficha.buffHazanza or 0,
+        turnosHazanza    = ficha.turnosHazanza or 0,
+        buffFuria        = ficha.buffFuria or 0,
+        turnosFuria      = ficha.turnosFuria or 0,
+        turnosPedra      = ficha.turnosPedra or 0,
         turnosPodanza    = ficha.turnosPodanza or 0,
         turnosArmadura   = ficha.turnosArmadura or 0,
         absorcaoArmadura = ficha.absorcaoArmadura or 0,
@@ -230,7 +254,7 @@ local function iniciarAventura(ficha)
         flags            = ficha.flags or {},
     })
 
-    if #heroi.inventario == 0 then
+    if not carregado and #heroi.inventario == 0 then
         Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 3)
     end
 
@@ -240,6 +264,15 @@ local function iniciarAventura(ficha)
     else
         heroi.flags.viuIntro = true
         estadoJogo = "intro"
+        local w, h = love.graphics.getDimensions()
+        introBrasas = {}
+        for i = 1, 60 do
+            introBrasas[i] = {
+                x = math.random(0, w), y = math.random(0, h),
+                vx = math.random(-8, 8), vy = -math.random(18, 55),
+                tam = math.random(2, 4), fase = math.random() * 6.28,
+            }
+        end
     end
 
     if andarAtual == 0 then
@@ -264,6 +297,20 @@ end
 -- =========================================================================
 -- EXPLORAÇÃO, INTERAÇÕES & MOVIMENTO
 -- =========================================================================
+local function livreParaInimigo(andar, x, y, quem)
+    local t = andar.mapa[y] and andar.mapa[y][x]
+    if not t or t == 3 or t == 4 or t == 5 or t == 6 then return false end
+    for _, lista in ipairs({ andar.baus or {}, andar.npcs or {} }) do
+        for _, o in ipairs(lista) do
+            if o.x == x and o.y == y then return false end
+        end
+    end
+    for _, o in ipairs(andar.inimigos or {}) do
+        if o ~= quem and o.vivo and o.x == x and o.y == y then return false end
+    end
+    return true
+end
+
 local function atualizarInimigosMapa()
     if not heroi or not heroi.vivo or dialogoAtivo() or lojaAtiva() or ajudaAtiva() or fichaAberta then return end
 
@@ -286,10 +333,9 @@ local function atualizarInimigosMapa()
             elseif dist <= 6 then
                 local sx = (dx > 0 and 1) or (dx < 0 and -1) or 0
                 local sy = (dy > 0 and 1) or (dy < 0 and -1) or 0
-                local mapa = andar.mapa
-                if sx ~= 0 and mapa[e.y] and mapa[e.y][e.x + sx] ~= 3 and mapa[e.y][e.x + sx] ~= 4 and mapa[e.y][e.x + sx] ~= 6 then
+                if sx ~= 0 and livreParaInimigo(andar, e.x + sx, e.y, e) then
                     e.x = e.x + sx
-                elseif sy ~= 0 and mapa[e.y + sy] and mapa[e.y + sy][e.x] ~= 3 and mapa[e.y + sy][e.x] ~= 4 and mapa[e.y + sy][e.x] ~= 6 then
+                elseif sy ~= 0 and livreParaInimigo(andar, e.x, e.y + sy, e) then
                     e.y = e.y + sy
                 end
             end
@@ -303,20 +349,20 @@ local function abrirBau(c)
         return
     end
     if c.trancado then
-        if Pericias.tem(heroi, "arrombamento") then
-            if (heroi.hazanza + math.random(1, 6) + math.random(1, 6)) > 12 then
-                c.trancado = false
-                adicionarLog("You unlocked the chest using Lockpicking!")
-                Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
-            elseif (heroi.hazanza + math.random(1, 6)) > 12 then
-                c.trancado = false
-                adicionarLog("You unlocked the chest using Lockpicking!")
-                Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
-            else
-                mostrarAviso("Locked chest! Requires the Lockpicking skill.", 2.6)
-                adicionarLog("This chest is locked (requires Lockpicking skill).")
-                return
-            end
+        if not Pericias.tem(heroi, "arrombamento") then
+            mostrarAviso("Locked chest! Requires the Lockpicking skill.", 2.6)
+            adicionarLog("This chest is locked (requires Lockpicking skill).")
+            return
+        end
+        if heroi:getHazanza() + math.random(1, 6) + math.random(1, 6) >= 9 then
+            c.trancado = false
+            adicionarLog("You unlocked the chest using Lockpicking!")
+            Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
+        else
+            mostrarAviso("The lock resists... try again [E].", 2.2)
+            adicionarLog("Lockpicking failed. Each attempt takes a turn.")
+            atualizarInimigosMapa()
+            return
         end
     end
     local item = c.item
@@ -384,7 +430,7 @@ local function mudarAndar(novoNum, spawnCustomX, spawnCustomY)
     heroi.feats = heroi.maxFeats
     Efeitos.limpar()
     Camera.centralizarAgora(heroi.x, heroi.y)
-    Save.salvar(heroi, andarAtual)
+    Save.salvar(heroi, andarAtual, andares)
     adicionarLog("Entered: " .. novoAndar.nome)
     mostrarAviso(novoAndar.nome, 2.6)
 end
@@ -452,6 +498,9 @@ function love.load()
     love.graphics.setDefaultFilter("nearest", "nearest")
     love.graphics.setNewFont(15)
     sprites = Sprites.carregar()
+    if love.filesystem.getInfo("icon.png") then
+        love.window.setIcon(love.image.newImageData("icon.png"))
+    end
     Menu.abrir()
 end
 
@@ -523,6 +572,8 @@ function love.keypressed(key)
     end
 
     if key == "escape" then
+        if estadoJogo == "menu" and Menu.keypressed(key) then return end
+        if estadoJogo == "jogo" and inventarioAberto then inventarioAberto = false; return end
         if estadoJogo == "batalha" then Batalha.keypressed(key, heroi); return end
         if estadoJogo == "jogo" or estadoJogo == "gameover" or estadoJogo == "vitoria" then
             estadoJogo = "menu"; Menu.abrir(); return
@@ -556,7 +607,7 @@ function love.keypressed(key)
             end
         elseif key == "space" or key == "e" or key == "return" then tentarInteracao()
         elseif key == "f5" then
-            Save.salvar(heroi, andarAtual)
+            Save.salvar(heroi, andarAtual, andares)
             adicionarLog("Game saved successfully!")
             Efeitos.texto(heroi.x, heroi.y, "SAVED!", { 0.4, 0.9, 1 })
         elseif key == "f9" then carregarAventura()
@@ -579,6 +630,7 @@ function love.mousepressed(mx, my, button)
     end
     if ajudaAtiva() then Ajuda.mousepressed(mx, my, button); return end
     if estadoJogo == "menu" then Menu.mousepressed(mx, my, button); return end
+    if estadoJogo == "intro" then estadoJogo = "jogo"; return end
     if estadoJogo == "batalha" then Batalha.mousepressed(mx, my, button, heroi); return end
     if lojaAtiva() then Loja.mousepressed(mx, my, button, adicionarLog); return end
     if dialogoAtivo() then Dialogos.mousepressed(mx, my, button); return end
@@ -586,7 +638,7 @@ function love.mousepressed(mx, my, button)
     if estadoJogo ~= "jogo" or not heroi then return end
 
     -- Botão [C] Ficha
-    if mx >= 362 and mx <= 496 and my >= 140 and my <= 170 then
+    if not fichaAberta and mx >= 362 and mx <= 496 and my >= 140 and my <= 170 then
         fichaAberta = not fichaAberta; return
     end
 
@@ -630,11 +682,11 @@ function love.mousepressed(mx, my, button)
 
         if (heroi.pontosAtributo or 0) > 0 then
             local bx = px + pw - 74
-            if mx >= bx and mx <= bx + 42 and my >= py + 124 and my <= py + 148 then heroi:alocarAtributo("podanza"); return
-            elseif mx >= bx and mx <= bx + 42 and my >= py + 164 and my <= py + 188 then heroi:alocarAtributo("hazanza"); return
-            elseif mx >= bx and mx <= bx + 42 and my >= py + 204 and my <= py + 228 then heroi:alocarAtributo("armanza"); return end
+            if mx >= bx and mx <= bx + 42 and my >= py + 106 and my <= py + 130 then heroi:alocarAtributo("podanza"); return
+            elseif mx >= bx and mx <= bx + 42 and my >= py + 144 and my <= py + 168 then heroi:alocarAtributo("hazanza"); return
+            elseif mx >= bx and mx <= bx + 42 and my >= py + 182 and my <= py + 206 then heroi:alocarAtributo("armanza"); return end
         end
-        if mx >= px + pw - 110 and mx <= px + pw - 24 and my >= py + ph - 44 and my <= py + ph - 14 then
+        if mx >= px + pw - 122 and mx <= px + pw - 20 and my >= py + ph - 42 and my <= py + ph - 12 then
             fichaAberta = false
         end
         return
@@ -652,6 +704,8 @@ function love.mousepressed(mx, my, button)
         return
     end
 
+    if Inventario.estaDentroPainel(mx, my, w, inventarioAberto) then return end
+
     -- Clique no mapa isométrico
     local gx, gy = Camera.screenToGrid(mx, my)
     local andarClique = obterAndar()
@@ -667,8 +721,6 @@ function love.mousepressed(mx, my, button)
         acaoJogador(gx, gy)
     end
 end
-
-function love.touchpressed(_, x, y) love.mousepressed(x, y, 1) end
 
 local function removerEquipadoHeroi(slotEquip)
     if not heroi then return nil end
@@ -732,7 +784,9 @@ function love.mousereleased(mx, my, button)
             local andar = obterAndar()
             local gx, gy = Camera.screenToGrid(mx, my)
             local mapa = andar and andar.mapa
-            if not (mapa and mapa[gy] and mapa[gy][gx] and mapa[gy][gx] ~= 3) then
+            local t = mapa and mapa[gy] and mapa[gy][gx]
+            if (t ~= 1 and t ~= 2)
+                or math.abs(gx - heroi.x) + math.abs(gy - heroi.y) > 1 then
                 gx, gy = heroi.x, heroi.y
             end
             droparItemNoChao(andar, gx, gy, removido)
@@ -757,7 +811,7 @@ function love.mousemoved(mx, my)
 end
 
 
-function love.draw()
+local function desenharTela()
     local w, h = love.graphics.getDimensions()
 
     if estadoJogo == "menu" then
@@ -768,7 +822,6 @@ function love.draw()
     if estadoJogo == "batalha" then
         Batalha.draw(w, h, heroi, sprites)
         UI.botao(w - 120, 14, 105, 30, "[F1] Help", UI.PALETA.btnCriar)
-        Ajuda.draw()
         return
     end
 
@@ -885,6 +938,12 @@ function love.draw()
         local halfW = Camera.TILE_W / 2 -- 36px
         local t = love.timer.getTime()
 
+        -- Rótulos são desenhados depois de todos os blocos, para não ficarem encobertos
+        local rotulos = {}
+        local function rotulo(texto, x, y, largura, cor, fundo)
+            rotulos[#rotulos + 1] = { texto, x, y, largura, cor, fundo }
+        end
+
         for gy = 1, alt do
             for gx = 1, larg do
                 local tile = mapa[gy][gx]
@@ -903,12 +962,10 @@ function love.draw()
                 if tile == 4 then
                     local alfa = 0.65 + 0.35 * math.sin(t * 4)
                     local flut = math.sin(t * 5) * 3
-                    love.graphics.setColor(0.25, 0.95, 1.0, alfa)
                     local lbl = (andarAtual == 0) and "[RUINS v]" or "[STAIRS v]"
-                    love.graphics.printf(lbl, px - 55, py - 24 + flut, 110, "center")
+                    rotulo(lbl, px - 55, py - 24 + flut, 110, { 0.25, 0.95, 1.0, alfa })
                 elseif tile == 6 then
-                    love.graphics.setColor(0.45, 1.0, 0.60, 0.9)
-                    love.graphics.printf("[VILLAGE ^]", px - 45, py - 22, 90, "center")
+                    rotulo("[VILLAGE ^]", px - 55, py - 22, 110, { 0.45, 1.0, 0.60, 0.9 })
                 end
 
                 -- 2. Parede 3D isométrica (24x24 @ 3x = 72x72, erguida 36px)
@@ -921,8 +978,7 @@ function love.draw()
                 if tile == 5 and sprites.fonte then
                     love.graphics.setColor(1, 1, 1, 1)
                     love.graphics.draw(sprites.fonte, px - halfW, py - Camera.TILE_H, 0, sc, sc)
-                    love.graphics.setColor(0.40, 0.90, 1.0, 0.85)
-                    love.graphics.printf("Fountain", px - 40, py - 46, 80, "center")
+                    rotulo("Fountain", px - 40, py - 46, 80, { 0.40, 0.90, 1.0, 0.85 })
                 end
 
                 -- 4. Baús (24x24 @ 3x, ancorados nos pés no centro do losango)
@@ -947,8 +1003,7 @@ function love.draw()
                             love.graphics.setColor(1.0, 0.86, 0.28, 1)
                             love.graphics.rectangle("fill", px - 7, py + 4, 14, 10, 2, 2)
                         end
-                        love.graphics.setColor(1.0, 0.92, 0.45, 0.95)
-                        love.graphics.printf(drop.item and drop.item.nome or "Item", px - 45, py - 24, 90, "center")
+                        rotulo(drop.item and drop.item.nome or "Item", px - 70, py - 24, 140, { 1.0, 0.92, 0.45, 0.95 })
                     end
                 end
 
@@ -961,10 +1016,10 @@ function love.draw()
                             love.graphics.draw(img, px - halfW, py - Camera.TILE_H - 6, 0, sc, sc)
                         end
                         if andar.ehVila and n.titulo then
-                            love.graphics.setColor(0, 0, 0, 0.72)
-                            love.graphics.rectangle("fill", px - 60, py - 56, 120, 16, 3, 3)
-                            love.graphics.setColor(n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 })
-                            love.graphics.printf(n.ehLoja and n.titulo or "Old Man [!]", px - 60, py - 55, 120, "center")
+                            local texto = n.ehLoja and n.titulo or "Old Man [!]"
+                            local larguraTexto = love.graphics.getFont():getWidth(texto) + 12
+                            rotulo(texto, px - larguraTexto / 2, py - 56, larguraTexto,
+                                n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 }, true)
                         end
                     end
                 end
@@ -991,6 +1046,16 @@ function love.draw()
                 end
             end
         end
+
+        for _, r in ipairs(rotulos) do
+            local texto, x, y, largura, cor, fundo = r[1], r[2], r[3], r[4], r[5], r[6]
+            if fundo then
+                love.graphics.setColor(0, 0, 0, 0.72)
+                love.graphics.rectangle("fill", x, y, largura, 19, 3, 3)
+            end
+            love.graphics.setColor(cor)
+            love.graphics.printf(texto, x, y + 1, largura, "center")
+        end
     end
 
     Efeitos.draw(Camera.gridToScreen)
@@ -1010,8 +1075,8 @@ function love.draw()
     UI.botao(w - 120, 14, 105, 30, "[F1] Help", UI.PALETA.btnCriar)
 
     if mensagemAcao then
-        UI.painel(w / 2 - 205, h - 84, 410, 38, UI.PALETA.painelEscuro, true)
-        UI.printSombra(mensagemAcao, w / 2 - 195, h - 72, 390, "center", UI.PALETA.pergaminho)
+        UI.painel(w / 2 - 205, h - 208, 410, 38, UI.PALETA.painelEscuro, true)
+        UI.printSombra(mensagemAcao, w / 2 - 195, h - 196, 390, "center", UI.PALETA.pergaminho)
     end
 
     if _G.AvisoLevelUp and _G.AvisoLevelUp.timer > 0 then
@@ -1111,6 +1176,10 @@ function love.draw()
 
     Dialogos.draw()
     Loja.draw()
+end
+
+function love.draw()
+    desenharTela()
     Ajuda.draw()
     love.graphics.setColor(1, 1, 1, 1)
 end

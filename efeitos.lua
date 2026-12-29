@@ -9,6 +9,7 @@ local Efeitos = {
     shakeTimer = 0
 }
 
+local Camera = require("camera")
 local fonteDano = nil
 
 function Efeitos.shake(forca, duracao)
@@ -64,8 +65,8 @@ end
 function Efeitos.spawnPixelBurst(x, y, cor, qtd, velocidade, noGrid)
     local sx, sy = x, y
     if noGrid == nil then noGrid = (x <= 40 and y <= 40) end
-    if noGrid and _G.Camera and _G.Camera.gridToScreen then
-        sx, sy = _G.Camera.gridToScreen(x, y)
+    if noGrid then
+        sx, sy = Camera.gridToScreen(x, y)
         sy = sy - 16
     end
     qtd = qtd or 12
@@ -89,8 +90,8 @@ end
 function Efeitos.fogoPixelado(x, y, noGrid)
     local sx, sy = x, y
     if noGrid == nil then noGrid = (x <= 40 and y <= 40) end
-    if noGrid and _G.Camera and _G.Camera.gridToScreen then
-        sx, sy = _G.Camera.gridToScreen(x, y)
+    if noGrid then
+        sx, sy = Camera.gridToScreen(x, y)
         sy = sy - 14
     end
     Efeitos.flash(sx, sy, { 1.0, 0.42, 0.12 }, 52, false)
@@ -120,8 +121,8 @@ end
 function Efeitos.geloPixelado(x, y, noGrid)
     local sx, sy = x, y
     if noGrid == nil then noGrid = (x <= 40 and y <= 40) end
-    if noGrid and _G.Camera and _G.Camera.gridToScreen then
-        sx, sy = _G.Camera.gridToScreen(x, y)
+    if noGrid then
+        sx, sy = Camera.gridToScreen(x, y)
         sy = sy - 14
     end
     Efeitos.flash(sx, sy, { 0.45, 0.88, 1.0 }, 48, false)

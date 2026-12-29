@@ -69,5 +69,5 @@ return {
     cajado_omandine  = { nome = "Omandine Staff",   bonus = 8, material = "eter_maldito", subtipo = "cajado",  raridade = "bosana", preco = 5600, desc = "Omandine vital energy." },
 
     -- TIER 8: BRUTAL WEAPON (+12 Damage)
-    brutalismo  = { nome = "TOtal Brutality",   bonus = 12, material = "brutalidade", subtipo = "espada",  raridade = "bosana", preco = 550950, desc = "Brutal Relic." },
+    brutalismo  = { nome = "Total Brutality",   bonus = 12, material = "brutalidade", subtipo = "espada",  raridade = "bosana", preco = 550950, desc = "Brutal Relic." },
 }

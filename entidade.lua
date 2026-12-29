@@ -80,6 +80,8 @@ function Entidade:new(dados)
         buffRegen        = dados.buffRegen or 0,
         turnosRegen      = dados.turnosRegen or 0,
         turnosPedra      = dados.turnosPedra or 0,
+        buffHazanza      = dados.buffHazanza or 0,
+        turnosHazanza    = dados.turnosHazanza or 0,
         passosRegen      = 0,
         paralisado       = false,
         confuso          = false,
@@ -119,6 +121,7 @@ end
 function Entidade:getHazanza()
     local v = self.hazanza or 1
     if self.anel and self.anel.bonusHaz then v = v + self.anel.bonusHaz end
+    if (self.turnosHazanza or 0) > 0 then v = v + (self.buffHazanza or 0) end
     return v
 end
 
@@ -128,11 +131,12 @@ function Entidade:getArmanza()
     return v
 end
 
-function Entidade:recalcularDerivados(recuperarTudo)
+-- ganharDiferenca: soma ao HP/Mana atual o aumento do máximo (só em ponto de atributo;
+-- na troca de equipamento o valor atual apenas é limitado ao novo máximo)
+function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca)
     if self.ehMonstro then return end
     local pod = self:getPodanza() - ((self.turnosPodanza or 0) > 0 and (self.buffPodanza or 0) or 0)
-    local haz = self:getHazanza()
-    local bonusMagia = (self.pericias and self.pericias.magia) and math.random(1, 6) or 0
+    local haz = self:getHazanza() - ((self.turnosHazanza or 0) > 0 and (self.buffHazanza or 0) or 0)
     local arm = self:getArmanza()
 
     local conjurador = self.podeMagia or (self.vantagens and self.vantagens.mago)
@@ -143,10 +147,7 @@ function Entidade:recalcularDerivados(recuperarTudo)
     local novoMaxMana  = conjurador and (8 + (haz * 3) + bonusManaAnel) or bonusManaAnel
     local novoMaxFeats = 2 + math.floor((pod + haz) / 2)
 
-    -- Aplica bônus de criação de Traits (+Vida / +Mana)
-    local tmp = { maxHp = novoMaxHp, maxMana = novoMaxMana }
-    Traits.aplicar(self, "onCreate", tmp)
-    -- onCreate modifica diretamente o herói, então aplicamos com segurança:
+    -- Bônus de Traits (+Vida / +Mana)
     if self.vantagens and self.vantagens.mais_vida then novoMaxHp = novoMaxHp + 6 end
     if self.vantagens and self.vantagens.mais_mana then novoMaxMana = novoMaxMana + 4 end
 
@@ -156,9 +157,9 @@ function Entidade:recalcularDerivados(recuperarTudo)
         self.feats = novoMaxFeats
     else
         local dHp = novoMaxHp - (self.maxHp or novoMaxHp)
-        self.hp = math.max(1, math.min(novoMaxHp, (self.hp or novoMaxHp) + math.max(0, dHp)))
+        self.hp = math.max(1, math.min(novoMaxHp, (self.hp or novoMaxHp) + (ganharDiferenca and math.max(0, dHp) or 0)))
         local dMp = novoMaxMana - (self.maxMana or novoMaxMana)
-        self.mana = math.max(0, math.min(novoMaxMana, (self.mana or novoMaxMana) + math.max(0, dMp)))
+        self.mana = math.max(0, math.min(novoMaxMana, (self.mana or novoMaxMana) + (ganharDiferenca and math.max(0, dMp) or 0)))
         self.feats = math.min(novoMaxFeats, self.feats or novoMaxFeats)
     end
 
@@ -196,6 +197,10 @@ function Entidade:tickCombate()
         table.insert(msgs, string.format("%s regenerated +%d HP!", self.nome, self.hp - antes))
     end
 
+    if (self.turnosHazanza or 0) > 0 then
+        self.turnosHazanza = self.turnosHazanza - 1
+        if self.turnosHazanza <= 0 then self.buffHazanza = 0 end
+    end
     if (self.turnosPodanza or 0) > 0 then
         self.turnosPodanza = self.turnosPodanza - 1
         if self.turnosPodanza <= 0 then self.buffPodanza = 0 end
@@ -251,7 +256,7 @@ function Entidade:alocarAtributo(atributo)
     if atributo == "podanza" or atributo == "hazanza" or atributo == "armanza" then
         self[atributo] = (self[atributo] or 1) + 1
         self.pontosAtributo = self.pontosAtributo - 1
-        self:recalcularDerivados(false)
+        self:recalcularDerivados(false, true)
         return true
     end
     return false
@@ -294,7 +299,7 @@ function Entidade:rolarDados(qtd)
 end
 
 function Entidade:atacar(alvo)
-    local dadosAtk = 1 + (self.featsArmados or 0) + (self.buffFuria or 0) + ((self.pericias and self.pericias.luta) and 1 or 0)
+    local dadosAtk = 1 + (self.featsArmados or 0) + (self.buffFuria or 0)
     if self.ehBoss then dadosAtk = dadosAtk + 1 end
     if self.desvantagens and self.desvantagens.fragil and self.hp <= math.floor(self.maxHp / 2) then
         dadosAtk = math.max(1, dadosAtk - 1)

@@ -371,7 +371,7 @@ end
 
 function Batalha.mousepressed(mx, my, button, heroi)
     if not Batalha.ativa or not Batalha.turnoHeroi or button ~= 1 then return end
-    local w, h = love.graphics.getDimensions()
+    local _, h = love.graphics.getDimensions()
 
     -- Seleção de alvo no bando
     local startY, stepY = 105, 112
@@ -481,6 +481,7 @@ function Batalha.draw(w, h, heroi, sprites)
     hx - 130, hy + 94, 260, "center", P.ouro)
 
     local buffs = {}
+    if (heroi.turnosHazanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffHazanza .. " HAZ(" .. heroi.turnosHazanza .. "t)") end
     if (heroi.turnosPodanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffPodanza .. " POD(" .. heroi.turnosPodanza .. "t)") end
     if (heroi.turnosArmadura or 0) > 0 then table.insert(buffs, "Shield(" .. heroi.turnosArmadura .. "t)") end
     if (heroi.turnosFuria or 0) > 0 then table.insert(buffs, "Fury(" .. heroi.turnosFuria .. "t)") end
@@ -532,7 +533,7 @@ function Batalha.draw(w, h, heroi, sprites)
     end
 
     if Efeitos and Efeitos.draw then
-        local sx, sy = (Efeitos.getShakeOffset and Efeitos.getShakeOffset()) or 0, 0
+        local sx, sy = Efeitos.getShakeOffset()
         love.graphics.push()
         love.graphics.translate(sx, sy)
         Efeitos.draw()
