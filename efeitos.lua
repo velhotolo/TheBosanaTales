@@ -178,7 +178,11 @@ end
 
 function Efeitos.draw(gridToScreen)
     if not fonteDano then
-        fonteDano = love.graphics.newFont(28)
+        if love.filesystem.getInfo("assets/fonte.ttf") then
+            fonteDano = love.graphics.newFont("assets/fonte.ttf", 28)
+        else
+            fonteDano = love.graphics.newFont(28)
+        end
     end
     local fonteAntiga = love.graphics.getFont()
     local r, g, b, a = love.graphics.getColor()

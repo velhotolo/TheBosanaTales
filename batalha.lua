@@ -3,6 +3,7 @@
 -- =========================================================================
 local Efeitos    = require("efeitos")
 local Inventario = require("inventario")
+local Som        = require("som")
 
 local Batalha = {
     ativa      = false,
@@ -61,10 +62,16 @@ end
 local function efeitoDanoNoAlvo(alvo, dano, critico, corCustom)
     if not alvo or not dano or dano <= 0 then return end
     atualizarPosicoesTela()
+    -- Hit Flash + Knockback visual
+    alvo.hitFlash = critico and 0.14 or 0.09
+    alvo.hitRecuo = critico and 20 or 12
     local sx = alvo.screenX or 167
     local sy = alvo.screenY or 130
     if Efeitos and Efeitos.dano then
         Efeitos.dano(sx, sy, dano, critico, corCustom, false)
+    end
+    if Efeitos and Efeitos.flash then
+        Efeitos.flash(sx, sy, critico and { 1.0, 0.90, 0.30 } or { 1.0, 0.45, 0.35 }, critico and 56 or 38, false)
     end
 end
 
@@ -151,6 +158,7 @@ local function finalizarTurnoHeroi()
                             local dmg = math.max(1, mag.potencia - math.floor(Batalha.heroi:getArmanza() / 2))
                             Batalha.heroi:receberDano(dmg)
                             efeitoDanoNoAlvo(Batalha.heroi, dmg, false, { 1.0, 0.35, 0.30 })
+                            Som.tocar("magia", 0.85)
                             adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
                             if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
                         end
@@ -161,6 +169,7 @@ local function finalizarTurnoHeroi()
                 if not usouMagia then
                     local dano = ini:atacar(Batalha.heroi)
                     efeitoDanoNoAlvo(Batalha.heroi, dano, false, { 1.0, 0.28, 0.24 })
+                    Som.tocar("dano_heroi")
                     adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
                     if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.14) end
                 end
@@ -205,9 +214,17 @@ local function heroiAtacar(usarFeat)
 
     local dano = Batalha.heroi:atacar(alvo)
     if dano == 0 then
+        Som.tocar("erro")
         adicionarLog("Your strike missed or was completely blocked!")
     else
         efeitoDanoNoAlvo(alvo, dano, usarFeat, usarFeat and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
+        if usarFeat then
+            Som.tocar("critico")
+            if Efeitos and Efeitos.shake then Efeitos.shake(7, 0.22) end
+        else
+            Som.tocar("golpe")
+            if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.11) end
+        end
         adicionarLog(string.format("You hit %s (-%d HP)!", alvo.nome, dano))
     end
     if not alvo.vivo then
@@ -229,6 +246,7 @@ local function heroiLancarMagia(idMagia)
     local ok, msg = Batalha.heroi:lancarMagia(idMagia, Batalha.inimigos, alvo)
     adicionarLog(msg)
     if ok then
+        Som.tocar("magia")
         if infoMag and (infoMag.tipo == "dano_fogo" or idMagia == "boladefogayn") then
             if alvo and Efeitos and Efeitos.fogoPixelado then
                 Efeitos.fogoPixelado(alvo.screenX or 167, alvo.screenY or 130, false)
@@ -257,6 +275,7 @@ local function heroiUsarItem(slot)
     local ok, msg = Inventario.usarSlot(Batalha.heroi, slot)
     adicionarLog(msg)
     if ok then
+        Som.tocar("pocao")
         Batalha.menuAberto = "principal"
         Batalha.turnoHeroi = false
         finalizarTurnoHeroi()
@@ -329,13 +348,21 @@ end
 
 function Batalha.update(dt)
     Batalha.animTimer = Batalha.animTimer + dt
+    for _, ini in ipairs(Batalha.inimigos or {}) do
+        if (ini.hitFlash or 0) > 0 then ini.hitFlash = math.max(0, ini.hitFlash - dt) end
+        if (ini.hitRecuo or 0) > 0 then ini.hitRecuo = math.max(0, ini.hitRecuo - dt * 110) end
+    end
+    if Batalha.heroi then
+        if (Batalha.heroi.hitFlash or 0) > 0 then Batalha.heroi.hitFlash = math.max(0, Batalha.heroi.hitFlash - dt) end
+        if (Batalha.heroi.hitRecuo or 0) > 0 then Batalha.heroi.hitRecuo = math.max(0, Batalha.heroi.hitRecuo - dt * 110) end
+    end
 end
 
 function Batalha.keypressed(key, heroi)
     if not Batalha.ativa or not Batalha.turnoHeroi then return end
 
-    if key == "up" or key == "w" then proximoAlvoValido(-1); return
-    elseif key == "down" or key == "s" then proximoAlvoValido(1); return end
+    if key == "up" or key == "w" then proximoAlvoValido(-1); Som.tocar("ui", 1.1); return
+    elseif key == "down" or key == "s" then proximoAlvoValido(1); Som.tocar("ui", 0.95); return end
 
     if Batalha.menuAberto == "principal" then
         if key == "1" then
@@ -450,8 +477,18 @@ function Batalha.draw(w, h, heroi, sprites)
             local sc = ini.ehBoss and 4 or 3
             local sz = 24 * sc
             if spr then
+                local sxShake, syShake = Efeitos.getShakeOffset()
+                local recuo = -(ini.hitRecuo or 0)
+                local dx = ex - sz / 2 + 12 + recuo + sxShake
+                local dy = ey + 32 - sz / 2 + syShake
                 love.graphics.setColor(1, 1, 1, 1)
-                love.graphics.draw(spr, ex - sz / 2 + 12, ey + 32 - sz / 2, 0, sc, sc)
+                love.graphics.draw(spr, dx, dy, 0, sc, sc)
+                if (ini.hitFlash or 0) > 0 then
+                    love.graphics.setBlendMode("add")
+                    love.graphics.setColor(1, 1, 1, 0.85)
+                    love.graphics.draw(spr, dx, dy, 0, sc, sc)
+                    love.graphics.setBlendMode("alpha")
+                end
             end
 
             UI.printSombra(ini.nome, ex + 96, ey + 10, nil, nil, isAlvo and P.ouro or P.pergaminho)
@@ -467,8 +504,18 @@ function Batalha.draw(w, h, heroi, sprites)
     local hx, hy = w - 270, h * 0.38
     local sprH = sprites and (sprites[heroi.sprite] or sprites.guerreiro_1)
     if sprH then
+        local sxShake, syShake = Efeitos.getShakeOffset()
+        local recuo = (heroi.hitRecuo or 0)
+        local dx = hx - 48 + recuo + sxShake
+        local dy = hy - 68 + syShake
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(sprH, hx - 48, hy - 68, 0, 4, 4)
+        love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+        if (heroi.hitFlash or 0) > 0 then
+            love.graphics.setBlendMode("add")
+            love.graphics.setColor(1, 0.45, 0.40, 0.85)
+            love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+            love.graphics.setBlendMode("alpha")
+        end
     end
 
     UI.printSombra(heroi.nome, hx - 130, hy + 36, 260, "center", P.ouro)

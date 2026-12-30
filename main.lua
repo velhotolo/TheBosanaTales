@@ -19,6 +19,7 @@ local DadosIntro = (pcall(require, "dados.intro") and require("dados.intro")) or
 local Ajuda      = require("ajuda")
 local UI         = require("ui_wizardry")
 local Pericias   = require("pericias")
+local Som        = require("som")
 
 local estadoJogo       = "menu"
 local sprites          = {}
@@ -145,6 +146,7 @@ local function iniciarCombate(inimigoPrincipal)
             heroi.ouro = (heroi.ouro or 0) + totalOuro
             heroi:ganharXP(totalXp)
 
+            Som.tocar("vitoria")
             local resumo = string.format("Victory! +%d XP and +%d Gold!", totalXp, totalOuro)
             adicionarLog(resumo)
             mostrarAviso(resumo, 3.5)
@@ -152,6 +154,7 @@ local function iniciarCombate(inimigoPrincipal)
         end,
 
         onDerrota = function()
+            Som.tocar("derrota")
             estadoJogo = "gameover"
             adicionarLog("YOU FELL! Press [F9] to Load or [M] for the Menu.")
         end,
@@ -370,6 +373,7 @@ local function abrirBau(c)
     local pegou, motivo = Inventario.adicionar(heroi, item, item.qtd or 1)
     if pegou then
         c.aberto = true
+        Som.tocar("bau")
         adicionarLog("You found in the chest: " .. item.nome)
         mostrarAviso("Found: " .. item.nome, 2.5)
         Efeitos.texto(c.x, c.y, item.nome, { 1, 0.9, 0.3 })
@@ -475,6 +479,7 @@ local function acaoJogador(nx, ny)
 
     -- Portal / Escada de descida (Vila -> Andar 1, ou Andar N -> N+1)
     if tile == 4 and andares[andarAtual + 1] then
+        Som.tocar("escada")
         mudarAndar(andarAtual + 1)
         return
     end
@@ -486,6 +491,7 @@ local function acaoJogador(nx, ny)
     end
 
     heroi.x, heroi.y = nx, ny
+    Som.tocar("passo")
     pegarItensNoChao(andar, heroi.x, heroi.y)
     atualizarInimigosMapa()
 end
@@ -496,7 +502,14 @@ end
 function love.load()
     math.randomseed(os.time())
     love.graphics.setDefaultFilter("nearest", "nearest")
-    love.graphics.setNewFont(15)
+    if love.filesystem.getInfo("assets/fonte.ttf") then
+        local f = love.graphics.newFont("assets/fonte.ttf", 15)
+        f:setFilter("nearest", "nearest")
+        love.graphics.setFont(f)
+    else
+        love.graphics.setNewFont(15)
+    end
+    Som.carregar()
     sprites = Sprites.carregar()
     if love.filesystem.getInfo("icon.png") then
         love.window.setIcon(love.image.newImageData("icon.png"))
@@ -567,7 +580,7 @@ function love.keypressed(key)
     if keySlot[key] and estadoJogo == "jogo" and heroi and heroi.vivo then
         local usou, msg = Inventario.usarSlot(heroi, keySlot[key])
         if msg then adicionarLog(msg) end
-        if usou then Efeitos.texto(heroi.x, heroi.y, "+USED", { 0.35, 1, 0.45 }) end
+        if usou then Som.tocar("pocao"); Efeitos.texto(heroi.x, heroi.y, "+USED", { 0.35, 1, 0.45 }) end
         return
     end
 
@@ -826,8 +839,12 @@ local function desenharTela()
     end
 
     if estadoJogo == "intro" then
-        if not introFonte then introFonte = love.graphics.newFont(20) end
-        if not introTituloFonte then introTituloFonte = love.graphics.newFont(30) end
+        if not introFonte then
+            introFonte = love.filesystem.getInfo("assets/fonte.ttf") and love.graphics.newFont("assets/fonte.ttf", 20) or love.graphics.newFont(20)
+        end
+        if not introTituloFonte then
+            introTituloFonte = love.filesystem.getInfo("assets/fonte.ttf") and love.graphics.newFont("assets/fonte.ttf", 30) or love.graphics.newFont(30)
+        end
         if not introBgImg and love.filesystem.getInfo("assets/benzac_peasantbulil.png") then
             introBgImg = love.graphics.newImage("assets/benzac_peasantbulil.png")
             if introBgImg then introBgImg:setFilter("nearest", "nearest") end
