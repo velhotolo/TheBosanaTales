@@ -276,7 +276,7 @@ Npcs.andares = {
     },
     {
         andar = 21,
-        id = "sabio_do_esgot",
+        id = "sabio_do_esgoto",
         nome = "Sage Tobias Malloney",
         titulo = "The Ezergonal Sage",
         sprite = "velhinho_preto",
@@ -323,6 +323,148 @@ Npcs.andares = {
         dialogoId = "sabio_do_esgoto",
         ehLoja = false,
         x = 5, y = 2,
+    },
+    -- =====================================================================
+    -- +12 DUNGEON NPCS (2 PER ACT: MAD CHARACTERS, MONSTER TIPS & 8 GIFTS!)
+    -- =====================================================================
+    -- ACT I: STONE RUINS (Floors 1-6)
+    {
+        andar = 2,
+        id = "npc_cartografo",
+        nome = "Cartographer Pip",
+        titulo = "Lost Surveyor",
+        sprite = "npc_cartografo",
+        dialogoId = "npc_cartografo",
+        flagPresente = "presente_npc_cartografo",
+        ehLoja = false,
+        x = 8, y = 3,
+    },
+    {
+        andar = 5,
+        id = "npc_cavaleiro_ferido",
+        nome = "Sir Gareth",
+        titulo = "Wounded Knight",
+        sprite = "npc_cavaleiro_ferido",
+        dialogoId = "npc_cavaleiro_ferido",
+        flagPresente = "presente_npc_cavaleiro_ferido",
+        ehLoja = false,
+        x = 8, y = 3,
+    },
+
+    -- ACT II: SLUDGE SEWERS (Floors 7-12)
+    {
+        andar = 9,
+        id = "npc_contrabandista",
+        nome = "Ratsbane Vex",
+        titulo = "Sewer Smuggler",
+        sprite = "npc_contrabandista",
+        dialogoId = "npc_contrabandista",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+    {
+        andar = 10,
+        id = "npc_alquimista_louco",
+        nome = "Barnaby the Frothing",
+        titulo = "Mad Alchemist",
+        sprite = "npc_alquimista_louco",
+        dialogoId = "npc_alquimista_louco",
+        flagPresente = "presente_npc_alquimista_louco",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+
+    -- ACT III: LAVA FORGE (Floors 13-18)
+    {
+        andar = 13,
+        id = "npc_minerador",
+        nome = "Digby Ashbeard",
+        titulo = "Trapped Miner",
+        sprite = "npc_minerador",
+        dialogoId = "npc_minerador",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+    {
+        andar = 15,
+        id = "npc_ferreiro_anao",
+        nome = "Dwarf Smith Brokk",
+        titulo = "Forge Veteran",
+        sprite = "npc_ferreiro_anao",
+        dialogoId = "npc_ferreiro_anao",
+        flagPresente = "presente_npc_ferreiro_anao",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+
+    -- ACT IV: FROZEN CRYPT (Floors 19-24)
+    {
+        andar = 19,
+        id = "npc_eremita_gelo",
+        nome = "Hermit Orin",
+        titulo = "Frost Recluse",
+        sprite = "npc_eremita_gelo",
+        dialogoId = "npc_eremita_gelo",
+        flagPresente = "presente_npc_eremita_gelo",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+    {
+        andar = 22,
+        id = "npc_espirito_sabio",
+        nome = "Archivist Maelor",
+        titulo = "Spectral Librarian",
+        sprite = "npc_espirito_sabio",
+        dialogoId = "npc_espirito_sabio",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+
+    -- ACT V: HIGH-TECH SECTOR (Floors 25-30)
+    {
+        andar = 25,
+        id = "npc_engenheiro",
+        nome = "Tech-Clerk Otto",
+        titulo = "Maintenance Crew",
+        sprite = "npc_engenheiro",
+        dialogoId = "npc_engenheiro",
+        flagPresente = "presente_npc_engenheiro",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+    {
+        andar = 28,
+        id = "npc_hacker",
+        nome = "Nyx-09",
+        titulo = "Rogue Hacker",
+        sprite = "npc_hacker",
+        dialogoId = "npc_hacker",
+        flagPresente = "presente_npc_hacker",
+        ehLoja = false,
+        x = 8, y = 3,
+    },
+
+    -- ACT VI: ABYSS CORE (Floors 31-36)
+    {
+        andar = 31,
+        id = "npc_prisioneiro",
+        nome = "Hollow Jack",
+        titulo = "Forgotten Prisoner",
+        sprite = "npc_prisioneiro",
+        dialogoId = "npc_prisioneiro",
+        ehLoja = false,
+        x = 6, y = 2,
+    },
+    {
+        andar = 33,
+        id = "npc_oraculo_vazio",
+        nome = "Oracle Nyxara",
+        titulo = "Seer of the Void",
+        sprite = "npc_oraculo_vazio",
+        dialogoId = "npc_oraculo_vazio",
+        flagPresente = "presente_npc_oraculo_vazio",
+        ehLoja = false,
+        x = 6, y = 2,
     },
 }
 

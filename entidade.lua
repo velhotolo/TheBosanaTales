@@ -104,12 +104,19 @@ function Entidade:new(dados)
         buffRegen        = dados.buffRegen or 0,
         turnosRegen      = dados.turnosRegen or 0,
         turnosPedra      = dados.turnosPedra or 0,
-        buffHazanza      = dados.buffHazanza or 0,
-        turnosHazanza    = dados.turnosHazanza or 0,
-        manaShieldAtivo  = dados.manaShieldAtivo or false,
-        passosRegen      = 0,
-        paralisado       = false,
-        confuso          = false,
+        buffHazanza       = dados.buffHazanza or 0,
+        turnosHazanza     = dados.turnosHazanza or 0,
+        buffArmanza       = dados.buffArmanza or 0,
+        turnosArmanza     = dados.turnosArmanza or 0,
+        turnosVeneno      = dados.turnosVeneno or 0,
+        danoVeneno        = dados.danoVeneno or 0,
+        turnosSangramento = dados.turnosSangramento or 0,
+        danoSangramento   = dados.danoSangramento or 0,
+        turnosImuneStatus = dados.turnosImuneStatus or 0,
+        manaShieldAtivo   = dados.manaShieldAtivo or false,
+        passosRegen       = 0,
+        paralisado        = false,
+        confuso           = false,
 
         -- Traços, Habilidades, Chefe, Magias e Flags de Missão
         vantagens      = dados.vantagens or {},
@@ -141,6 +148,8 @@ end
 function Entidade:limparEstadosCombate()
     self.manaShieldAtivo = false
     self.featsArmados = 0
+    self.paralisado = false
+    self.confuso = false
 end
 
 -- Atributos efetivos (base + anel + buffs ativos)
@@ -161,6 +170,7 @@ end
 function Entidade:getArmanza()
     local v = self.armanza or 1
     if self.anel and self.anel.bonusArm then v = v + self.anel.bonusArm end
+    if (self.turnosArmanza or 0) > 0 then v = v + (self.buffArmanza or 0) end
     return v
 end
 
@@ -170,7 +180,7 @@ function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca, armasCatal
     if self.ehMonstro then return end
     local pod = self:getPodanza() - ((self.turnosPodanza or 0) > 0 and (self.buffPodanza or 0) or 0)
     local haz = self:getHazanza() - ((self.turnosHazanza or 0) > 0 and (self.buffHazanza or 0) or 0)
-    local arm = self:getArmanza()
+    local arm = self:getArmanza() - ((self.turnosArmanza or 0) > 0 and (self.buffArmanza or 0) or 0)
 
     local conjurador = self.podeMagia
         or (self.classeId == "mago")
@@ -215,6 +225,9 @@ function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca, armasCatal
         self.hp    = novoMaxHp
         self.mana  = novoMaxMana
         self.feats = novoMaxFeats
+        self.turnosVeneno, self.danoVeneno = 0, 0
+        self.turnosSangramento, self.danoSangramento = 0, 0
+        self.paralisado, self.confuso = false, false
     else
         local dHp = novoMaxHp - (self.maxHp or novoMaxHp)
         self.hp = math.max(1, math.min(novoMaxHp, (self.hp or novoMaxHp) + (ganharDiferenca and math.max(0, dHp) or 0)))
@@ -283,8 +296,35 @@ function Entidade:tickCombate()
         self.turnosFuria = self.turnosFuria - 1
         if self.turnosFuria <= 0 then self.buffFuria = 0 end
     end
+    if (self.turnosArmanza or 0) > 0 then
+        self.turnosArmanza = self.turnosArmanza - 1
+        if self.turnosArmanza <= 0 then self.buffArmanza = 0 end
+    end
     if (self.turnosPedra or 0) > 0 then
         self.turnosPedra = self.turnosPedra - 1
+    end
+    if (self.turnosImuneStatus or 0) > 0 then
+        self.turnosImuneStatus = self.turnosImuneStatus - 1
+    end
+
+    -- Status negativos: Veneno e Sangramento (curáveis com Pure Antidote / Hemostatic Bandage)
+    if (self.turnosVeneno or 0) > 0 and self.vivo then
+        local dv = math.max(1, self.danoVeneno or 2)
+        self.turnosVeneno = self.turnosVeneno - 1
+        if self.turnosVeneno <= 0 then self.danoVeneno = 0 end
+        self.hp = math.max(0, (self.hp or 0) - dv)
+        if self.desvantagens and self.desvantagens.easy and self.hp <= 5 then self.hp = 0 end
+        if self.hp <= 0 then self.vivo = false end
+        table.insert(msgs, string.format("%s took -%d poison damage!", self.nome, dv))
+    end
+    if (self.turnosSangramento or 0) > 0 and self.vivo then
+        local ds = math.max(1, self.danoSangramento or 1)
+        self.turnosSangramento = self.turnosSangramento - 1
+        if self.turnosSangramento <= 0 then self.danoSangramento = 0 end
+        self.hp = math.max(0, (self.hp or 0) - ds)
+        if self.desvantagens and self.desvantagens.easy and self.hp <= 5 then self.hp = 0 end
+        if self.hp <= 0 then self.vivo = false end
+        table.insert(msgs, string.format("%s is bleeding (-%d HP)!", self.nome, ds))
     end
     return msgs
 end
@@ -386,6 +426,9 @@ function Entidade:receberDano(dano)
     end
     if self.hp <= 0 then
         self.vivo = false
+    elseif dano > 0 and self.desvantagens and self.desvantagens.hemofilia and (self.turnosImuneStatus or 0) <= 0 then
+        self.turnosSangramento = 10
+        self.danoSangramento = 1
     end
     Traits.aplicar(self, "onHit", dano + absorvido)
     return dano, evento, absorvido

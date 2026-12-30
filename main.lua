@@ -187,6 +187,7 @@ local function iniciarAventura(ficha)
         for _, a in pairs(andares) do
             for _, e in ipairs(a.inimigos or {}) do setmetatable(e, Entidade) end
         end
+        if Andares.sincronizarNpcs then Andares.sincronizarNpcs(andares) end
         Andares.cache = andares
     else
         andares = Andares.criar()
@@ -1055,6 +1056,14 @@ local function desenharTela()
                             local larguraTexto = love.graphics.getFont():getWidth(texto) + 12
                             rotulo(texto, px - larguraTexto / 2, py - 56, larguraTexto,
                                 n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 }, true)
+                        elseif not andar.ehVila then
+                            local temPresente = n.flagPresente and not (heroi and heroi.flags and heroi.flags[n.flagPresente])
+                            local texto = n.ehLoja and (n.titulo or "Merchant")
+                                or (temPresente and ((n.nome or "NPC") .. " [!]") or (n.nome or "NPC"))
+                            local larguraTexto = love.graphics.getFont():getWidth(texto) + 12
+                            local corRot = n.ehLoja and { 1, 0.88, 0.35 }
+                                or (temPresente and { 0.45, 0.96, 0.62 } or { 0.80, 0.82, 0.94 })
+                            rotulo(texto, px - larguraTexto / 2, py - 56, larguraTexto, corRot, true)
                         end
                     end
                 end

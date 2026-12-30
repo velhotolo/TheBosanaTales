@@ -1,5 +1,7 @@
 -- =========================================================================
 -- DIALOGOS.LUA — Declarative Dialogue Engine (Classic Wizardry Aesthetic)
+-- Supports atomic item/gold gifts (`presente`), persistent hero flags,
+-- backpack space validation, and automatic wrapped text layout.
 -- =========================================================================
 local Efeitos      = require("efeitos")
 local Itens        = require("itens")
@@ -45,6 +47,82 @@ local ACOES = {
     end,
 }
 
+-- Verifica se TODOS os itens de um presente cabem juntos na mochila antes de entregar
+local function cabemTodosNaMochila(heroi, listaItens)
+    if not listaItens or #listaItens == 0 then return true end
+    local inv = heroi.inventario or {}
+    local slotsLivres = Inventario.MAX_SLOTS - #inv
+
+    -- Copia espaço restante em pilhas já existentes
+    local sobraPilha = {}
+    for _, it in ipairs(inv) do
+        if it.empilhavel then
+            local maxP = it.maxPilha or 12
+            sobraPilha[it.id] = (sobraPilha[it.id] or 0) + math.max(0, maxP - (it.qtd or 1))
+        end
+    end
+
+    for _, spec in ipairs(listaItens) do
+        local molde = Itens.criar(spec.id)
+        if molde then
+            local qtd = math.max(1, spec.qtd or 1)
+            if molde.empilhavel then
+                local usarExist = math.min(qtd, sobraPilha[molde.id] or 0)
+                sobraPilha[molde.id] = (sobraPilha[molde.id] or 0) - usarExist
+                qtd = qtd - usarExist
+                if qtd > 0 then
+                    local maxP = molde.maxPilha or 12
+                    local novosSlots = math.ceil(qtd / maxP)
+                    if novosSlots > slotsLivres then return false end
+                    slotsLivres = slotsLivres - novosSlots
+                    sobraPilha[molde.id] = (sobraPilha[molde.id] or 0) + (novosSlots * maxP - qtd)
+                end
+            else
+                if qtd > slotsLivres then return false end
+                slotsLivres = slotsLivres - qtd
+            end
+        end
+    end
+    return true
+end
+
+local function entregarPresente(presente, npc, heroi, addLog)
+    if not presente or not heroi then return true end
+    heroi.flags = heroi.flags or {}
+    local flag = presente.flag or (npc and npc.flagPresente)
+    if flag and heroi.flags[flag] then return true end
+
+    if not cabemTodosNaMochila(heroi, presente.itens) then
+        if addLog then addLog("Backpack full! Free some space to receive the gift.") end
+        return false
+    end
+
+    local recebidos = {}
+    for _, spec in ipairs(presente.itens or {}) do
+        local item = Itens.criar(spec.id)
+        if item then
+            local qtd = math.max(1, spec.qtd or 1)
+            Inventario.adicionar(heroi, item, qtd)
+            local nome = item.nome or spec.id
+            table.insert(recebidos, qtd > 1 and (qtd .. "x " .. nome) or nome)
+        end
+    end
+    if presente.ouro and presente.ouro > 0 then
+        heroi.ouro = (heroi.ouro or 0) + presente.ouro
+        table.insert(recebidos, presente.ouro .. " Gold")
+    end
+
+    if flag then heroi.flags[flag] = true end
+    if npc then npc.deuPresente = true end
+
+    if #recebidos > 0 then
+        if addLog then addLog("Received from " .. (npc and npc.nome or "NPC") .. ": " .. table.concat(recebidos, " + ") .. "!") end
+        if Efeitos and Efeitos.flash then Efeitos.flash(heroi.x, heroi.y, { 1.0, 0.85, 0.30 }, 42) end
+        if Efeitos and Efeitos.texto then Efeitos.texto(heroi.x, heroi.y, "GIFT!", { 1.0, 0.88, 0.32 }) end
+    end
+    return true
+end
+
 function Dialogos.ativo()
     return atual ~= nil
 end
@@ -60,6 +138,8 @@ function Dialogos.abrir(npc, heroi, addLog, dialogoIdOverride)
     local noInicial = "inicio"
     if dId == "velhinho_peasantbulil" and heroi and heroi.flags and heroi.flags.missao_benzac and arvore.ja_aceito then
         noInicial = "ja_aceito"
+    elseif arvore.flagPresente and heroi and heroi.flags and heroi.flags[arvore.flagPresente] and arvore.ja_entregou then
+        noInicial = "ja_entregou"
     end
 
     atual = {
@@ -81,6 +161,15 @@ local function escolherOpcao(idx)
         return
     end
 
+    local proxNo = op.prox
+
+    if op.presente then
+        local ok = entregarPresente(op.presente, atual.npc, atual.heroi, atual.addLog)
+        if not ok then
+            proxNo = op.proxCheio or nil
+        end
+    end
+
     if op.acao and ACOES[op.acao] then
         ACOES[op.acao](atual.npc, atual.heroi, atual.addLog)
     end
@@ -92,8 +181,8 @@ local function escolherOpcao(idx)
         return
     end
 
-    if op.prox and atual.arvore[op.prox] then
-        atual.no = atual.arvore[op.prox]
+    if proxNo and atual.arvore[proxNo] then
+        atual.no = atual.arvore[proxNo]
         atual.cursor = 1
     else
         Dialogos.fechar()
@@ -130,15 +219,26 @@ function Dialogos.keypressed(key)
     end
 end
 
+local function calcularLayoutDialogo()
+    local w, h = love.graphics.getDimensions()
+    local dw = math.min(740, w - 40)
+    local font = love.graphics.getFont()
+    local _, linhas = font:getWrap(atual.no.fala or "", dw - 44)
+    local falaH = math.max(2, #linhas) * (font:getHeight() + 2)
+    local opcoes = atual.no.opcoes or {}
+    local opY0 = 46 + falaH + 10
+    local dh = math.max(196, opY0 + #opcoes * 28 + 30)
+    local dx, dy = (w - dw) / 2, h - dh - 20
+    return dx, dy, dw, dh, opY0
+end
+
 function Dialogos.mousepressed(mx, my, button)
     if not atual or button ~= 1 then return false end
-    local w, h = love.graphics.getDimensions()
-    local dw, dh = 700, 196
-    local dx, dy = (w - dw) / 2, h - dh - 24
+    local dx, dy, dw, _, opY0 = calcularLayoutDialogo()
 
     for i, _ in ipairs(atual.no.opcoes or {}) do
-        local oy = dy + 110 + (i - 1) * 28
-        if mx >= dx + 20 and mx <= dx + dw - 20 and my >= oy - 2 and my <= oy + 24 then
+        local oy = dy + opY0 + (i - 1) * 28
+        if mx >= dx + 20 and mx <= dx + dw - 20 and my >= oy - 3 and my <= oy + 23 then
             escolherOpcao(i)
             return true
         end
@@ -148,17 +248,19 @@ end
 
 function Dialogos.draw()
     if not atual or not atual.no then return end
-    local w, h = love.graphics.getDimensions()
-    local dw, dh = 700, 196
-    local dx, dy = (w - dw) / 2, h - dh - 24
+    local dx, dy, dw, dh, opY0 = calcularLayoutDialogo()
 
     UI.painel(dx, dy, dw, dh, P.painelEscuro, true)
 
-    UI.printSombra(atual.npc.nome or "NPC", dx + 22, dy + 14, nil, nil, P.ouro)
+    local titulo = atual.npc.nome or "NPC"
+    if atual.npc.titulo and atual.npc.titulo ~= "" then
+        titulo = titulo .. "  (" .. atual.npc.titulo .. ")"
+    end
+    UI.printSombra(titulo, dx + 22, dy + 14, dw - 44, "left", P.ouro)
     UI.printSombra(atual.no.fala or "", dx + 22, dy + 42, dw - 44, "left", P.pergaminho)
 
     for i, op in ipairs(atual.no.opcoes or {}) do
-        local oy = dy + 110 + (i - 1) * 28
+        local oy = dy + opY0 + (i - 1) * 28
         local sel = (i == atual.cursor)
         if sel then
             love.graphics.setColor(0.24, 0.20, 0.15, 0.95)

@@ -9,9 +9,10 @@ local Bestiario = {}
 Bestiario.mob = Monstros
 
 -- Preset ativo: "normal" | "dificil" | "vovogaroto"
-Bestiario.DIFICULDADE = "vovogaroto"
+Bestiario.DIFICULDADE = "facil"
 
 local PRESETS = {
+    facil     = { hp = 0.80, pod = 0.90, arm = 0.80, mag = 0.80, bossHp = 1.00, bossPod = 1.00 },
     normal     = { hp = 1.00, pod = 1.00, arm = 1.00, mag = 1.00, bossHp = 1.25, bossPod = 1.15 },
     dificil    = { hp = 1.35, pod = 1.20, arm = 1.20, mag = 1.25, bossHp = 1.65, bossPod = 1.30 },
     vovogaroto = { hp = 1.65, pod = 1.35, arm = 1.35, mag = 1.45, bossHp = 2.20, bossPod = 1.45 },
@@ -26,10 +27,10 @@ local function calcularMultiplicadorTier(molde, b)
     -- Patamar 1 (Comeco — Ato I / Lv 1-10): facil-justo, sem ser passeio
     if xpBase <= 45 and hpBase <= 35 and b <= 2 then
         return { hp = 1.05, pod = 1.05, arm = 1.00, mag = 1.10 }
-    -- Patamar 2 (Meio — Atos II-IV / Lv 11-30): igual pra igual, exige Feats/Curas/Buffs
+        -- Patamar 2 (Meio — Atos II-IV / Lv 11-30): igual pra igual, exige Feats/Curas/Buffs
     elseif xpBase <= 160 and hpBase <= 120 and b <= 8 then
         return { hp = 1.45, pod = 1.25, arm = 1.25, mag = 1.35 }
-    -- Patamar 3 (Final — Atos V-VI / Lv 31-50): VOVOGAROTO (aguenta Dragon Breath / Oreon)
+        -- Patamar 3 (Final — Atos V-VI / Lv 31-50): VOVOGAROTO (aguenta Dragon Breath / Oreon)
     else
         return { hp = 2.15, pod = 1.45, arm = 1.45, mag = 1.65 }
     end

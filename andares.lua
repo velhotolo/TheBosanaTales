@@ -576,12 +576,16 @@ local function gerarAndarIndividual(num)
         end
     end
 
-    -- Mercador do andar posicionado em (5, 2)
+    -- Mercador do andar posicionado em (5, 2) ou casa livre se ocupada
     local mercador = Npcs.obterMercadorPorAndar(num)
     if mercador then
         local nx, ny = 5, 2
-        mapa[ny][nx] = 2
-        ocupados[nx .. "," .. ny] = true
+        if not mapa[ny] or not mapa[ny][nx] or mapa[ny][nx] == 3 or mapa[ny][nx] == 4 or ocupados[nx .. "," .. ny] then
+            nx, ny = acharPosicaoLivre(mapa, ocupados, 3, 2)
+        else
+            mapa[ny][nx] = 2
+            ocupados[nx .. "," .. ny] = true
+        end
         table.insert(npcs, {
             nome   = mercador.nome,
             titulo = mercador.titulo,
@@ -748,6 +752,49 @@ function Andares.obter(num)
         Andares.criar()
     end
     return Andares.cache[num] or Andares.cache[0]
+end
+
+-- Garante que saves antigos recebam os novos NPCs de dungeon sem precisar reiniciar a campanha!
+function Andares.sincronizarNpcs(listaAndares)
+    if not listaAndares or not Npcs.obterPorAndar then return end
+    for num = 1, Andares.TOTAL_ANDARES do
+        local a = listaAndares[num]
+        if a and a.mapa then
+            a.npcs = a.npcs or {}
+            local existentes = {}
+            local ocupados = {
+                ["3,3"] = true, ["2,3"] = true, ["4,3"] = true, ["3,2"] = true, ["3,4"] = true,
+            }
+            for _, n in ipairs(a.npcs) do
+                if n.id then existentes[n.id] = true end
+                if n.x and n.y then ocupados[n.x .. "," .. n.y] = true end
+            end
+            for _, b in ipairs(a.baus or {}) do
+                if b.x and b.y then ocupados[b.x .. "," .. b.y] = true end
+            end
+            for _, e in ipairs(a.inimigos or {}) do
+                if e.x and e.y then ocupados[e.x .. "," .. e.y] = true end
+            end
+
+            for idxNpc, nExtra in ipairs(Npcs.obterPorAndar(num)) do
+                if nExtra.id and not existentes[nExtra.id] then
+                    local nx = nExtra.x or (4 + idxNpc)
+                    local ny = nExtra.y or 2
+                    local mapa = a.mapa
+                    if not mapa[ny] or not mapa[ny][nx] or mapa[ny][nx] == 3 or mapa[ny][nx] == 4 or ocupados[nx .. "," .. ny] then
+                        nx, ny = acharPosicaoLivre(mapa, ocupados, 3, 2)
+                    else
+                        mapa[ny][nx] = 2
+                        ocupados[nx .. "," .. ny] = true
+                    end
+                    local copia = clonarTabelaSimples(nExtra)
+                    copia.x, copia.y = nx, ny
+                    table.insert(a.npcs, copia)
+                    existentes[nExtra.id] = true
+                end
+            end
+        end
+    end
 end
 
 return Andares

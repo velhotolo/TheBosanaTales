@@ -266,6 +266,18 @@ local function finalizarTurnoHeroi()
                             Som.tocar("magia", 0.85)
                             adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
                             if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
+                            -- Toxic / venomous monster spells inflict Poison (curable by Pure Antidote!)
+                            local mLow = tostring(mag.nome or ""):lower()
+                            if Batalha.heroi.vivo and (mLow:find("venom") or mLow:find("toxic") or mLow:find("spore") or mLow:find("acid") or mLow:find("chemical")) then
+                                if (Batalha.heroi.turnosImuneStatus or 0) > 0 then
+                                    adicionarLog("Pure Antidote warded off the poison!")
+                                else
+                                    local pDmg = math.max(2, math.floor((mag.potencia or 8) / 4))
+                                    Batalha.heroi.turnosVeneno = 3
+                                    Batalha.heroi.danoVeneno = math.max(Batalha.heroi.danoVeneno or 0, pDmg)
+                                    adicionarLog(string.format("You were poisoned (-%d HP/turn for 3 turns)!", Batalha.heroi.danoVeneno))
+                                end
+                            end
                         end
                         usouMagia = true
                     end
@@ -296,9 +308,14 @@ local function finalizarTurnoHeroi()
 
     if not obterAlvo() or not obterAlvo().vivo then proximoAlvoValido(1) end
 
-    -- Tick de buffs e regeneração do herói
+    -- Tick de buffs, regeneração e status negativos do herói
     if Batalha.heroi.tickCombate then
         for _, m in ipairs(Batalha.heroi:tickCombate()) do adicionarLog(m) end
+    end
+    if not Batalha.heroi.vivo then
+        Batalha.ativa = false
+        if Batalha.callbacks.onDerrota then Batalha.callbacks.onDerrota() end
+        return
     end
 
     Batalha.turnoHeroi = true
@@ -658,13 +675,21 @@ function Batalha.draw(w, h, heroi, sprites)
         hx - 130, hy + 94, 260, "center", P.ouro)
 
     local buffs = {}
-    if (heroi.turnosHazanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffHazanza .. " HAZ(" .. heroi.turnosHazanza .. "t)") end
     if (heroi.turnosPodanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffPodanza .. " POD(" .. heroi.turnosPodanza .. "t)") end
+    if (heroi.turnosArmanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffArmanza .. " ARM(" .. heroi.turnosArmanza .. "t)") end
+    if (heroi.turnosHazanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffHazanza .. " HAZ(" .. heroi.turnosHazanza .. "t)") end
     if (heroi.turnosArmadura or 0) > 0 then table.insert(buffs, "Shield(" .. heroi.turnosArmadura .. "t)") end
     if (heroi.turnosFuria or 0) > 0 then table.insert(buffs, "Fury(" .. heroi.turnosFuria .. "t)") end
     if (heroi.turnosRegen or 0) > 0 then table.insert(buffs, "Regen(" .. heroi.turnosRegen .. "t)") end
+    if (heroi.turnosImuneStatus or 0) > 0 then table.insert(buffs, "Antidote(" .. heroi.turnosImuneStatus .. "t)") end
     if #buffs > 0 then
-        UI.printSombra(table.concat(buffs, " | "), hx - 150, hy + 114, 300, "center", P.verdeOk)
+        UI.printSombra(table.concat(buffs, " | "), hx - 170, hy + 114, 340, "center", P.verdeOk)
+    end
+    local debuffs = {}
+    if (heroi.turnosVeneno or 0) > 0 then table.insert(debuffs, "POISON -" .. (heroi.danoVeneno or 2) .. "(" .. heroi.turnosVeneno .. "t)") end
+    if (heroi.turnosSangramento or 0) > 0 then table.insert(debuffs, "BLEED -" .. (heroi.danoSangramento or 1) .. "(" .. heroi.turnosSangramento .. "t)") end
+    if #debuffs > 0 then
+        UI.printSombra(table.concat(debuffs, " | "), hx - 170, hy + (#buffs > 0 and 130 or 114), 340, "center", P.vermelhoErro)
     end
 
     -- Painel inferior estilo Wizardry

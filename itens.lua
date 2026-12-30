@@ -45,67 +45,168 @@ function Itens.aplicarConsumivel(item, alvo)
     if not item or not alvo then return false, "Invalid target or item." end
     local molde = Itens.catalogo[item.id] or item
 
-    if molde.curaTotal then
-        if alvo.hp >= alvo.maxHp then
-            return false, alvo.nome .. " is already at full health!"
+    -- 1. Pure Antidote (limpaStatus): cures poison, bleeding, paralysis, confusion + 3t immunity!
+    if molde.limpaStatus then
+        local curados = {}
+        if (alvo.turnosVeneno or 0) > 0 then
+            alvo.turnosVeneno, alvo.danoVeneno = 0, 0
+            table.insert(curados, "poison")
         end
-        local curado = alvo.maxHp - alvo.hp
-        alvo.hp = alvo.maxHp
-        return true, string.format("%s restored full health (+%d HP)!", alvo.nome, curado)
+        if (alvo.turnosSangramento or 0) > 0 then
+            alvo.turnosSangramento, alvo.danoSangramento = 0, 0
+            table.insert(curados, "bleeding")
+        end
+        if alvo.paralisado then
+            alvo.paralisado = false
+            table.insert(curados, "paralysis")
+        end
+        if alvo.confuso then
+            alvo.confuso = false
+            table.insert(curados, "confusion")
+        end
+        local jaImune = (alvo.turnosImuneStatus or 0) >= 3
+        if #curados == 0 and jaImune then
+            return false, alvo.nome .. " already has Pure Antidote immunity active!"
+        end
+        alvo.turnosImuneStatus = math.max(alvo.turnosImuneStatus or 0, 3)
+        if #curados > 0 then
+            return true, string.format("%s cured %s and gained Status Immunity (3 turns)!",
+                alvo.nome, table.concat(curados, ", "))
+        end
+        return true, string.format("%s drank Pure Antidote: Status & Poison Immunity for 3 turns!", alvo.nome)
     end
 
-    if molde.cura and molde.cura > 0 then
-        if alvo.hp >= alvo.maxHp then
-            return false, alvo.nome .. " is already at full health!"
+    -- 2. Hemostatic Bandage (limpaSangramento + optional heal)
+    if molde.limpaSangramento then
+        local estancou = (alvo.turnosSangramento or 0) > 0
+        local podeCurar = (molde.cura or 0) > 0 and (alvo.hp or 0) < (alvo.maxHp or 1)
+        if not estancou and not podeCurar then
+            return false, alvo.nome .. " is not bleeding and is already at full health!"
         end
-        local antes = alvo.hp
-        alvo.hp = math.min(alvo.maxHp, alvo.hp + molde.cura)
-        return true, string.format("%s recovered +%d HP!", alvo.nome, alvo.hp - antes)
+        alvo.turnosSangramento, alvo.danoSangramento = 0, 0
+        local partes = {}
+        if estancou then table.insert(partes, "stopped bleeding") end
+        if podeCurar then
+            local antes = alvo.hp
+            alvo.hp = math.min(alvo.maxHp, alvo.hp + molde.cura)
+            table.insert(partes, string.format("+%d HP", alvo.hp - antes))
+        end
+        return true, string.format("%s used %s (%s)!", alvo.nome, molde.nome or "Bandage", table.concat(partes, ", "))
     end
 
-    if molde.mana and molde.mana > 0 then
-        if (alvo.maxMana or 0) <= 0 then
-            return false, alvo.nome .. " does not use Mana!"
+    -- 3. Restorative Potions (supports single AND multi-resource elixirs like Ambrosia / Hero's Elixir)
+    local temRestauracao = molde.curaTotal or (molde.cura and molde.cura > 0)
+        or molde.manaTotal or (molde.mana and molde.mana > 0)
+        or molde.featsTotal or (molde.feats and molde.feats > 0)
+
+    if temRestauracao then
+        local efeitosMsg = {}
+        local aplicou = false
+        local motivoFalha = nil
+
+        if molde.curaTotal then
+            if (alvo.hp or 0) < (alvo.maxHp or 1) then
+                local curado = alvo.maxHp - alvo.hp
+                alvo.hp = alvo.maxHp
+                table.insert(efeitosMsg, string.format("+%d HP (Full)", curado))
+                aplicou = true
+            else
+                motivoFalha = alvo.nome .. " is already at full health!"
+            end
+        elseif molde.cura and molde.cura > 0 then
+            if (alvo.hp or 0) < (alvo.maxHp or 1) then
+                local antes = alvo.hp
+                local ganho = molde.cura
+                if alvo.desvantagens and alvo.desvantagens.curadevagar then
+                    ganho = math.max(1, math.floor(ganho * 0.4))
+                end
+                alvo.hp = math.min(alvo.maxHp, alvo.hp + ganho)
+                table.insert(efeitosMsg, string.format("+%d HP", alvo.hp - antes))
+                aplicou = true
+            else
+                motivoFalha = alvo.nome .. " is already at full health!"
+            end
         end
-        if (alvo.mana or 0) >= alvo.maxMana then
-            return false, alvo.nome .. " is already at full Mana!"
+
+        if molde.manaTotal then
+            if (alvo.maxMana or 0) > 0 and (alvo.mana or 0) < alvo.maxMana then
+                local ganho = alvo.maxMana - (alvo.mana or 0)
+                alvo.mana = alvo.maxMana
+                table.insert(efeitosMsg, string.format("+%d Mana (Full)", ganho))
+                aplicou = true
+            elseif not motivoFalha then
+                motivoFalha = ((alvo.maxMana or 0) <= 0) and (alvo.nome .. " does not use Mana!") or (alvo.nome .. " is already at full Mana!")
+            end
+        elseif molde.mana and molde.mana > 0 then
+            if (alvo.maxMana or 0) > 0 and (alvo.mana or 0) < alvo.maxMana then
+                local antes = alvo.mana or 0
+                alvo.mana = math.min(alvo.maxMana, antes + molde.mana)
+                table.insert(efeitosMsg, string.format("+%d Mana", alvo.mana - antes))
+                aplicou = true
+            elseif not motivoFalha then
+                motivoFalha = ((alvo.maxMana or 0) <= 0) and (alvo.nome .. " does not use Mana!") or (alvo.nome .. " is already at full Mana!")
+            end
         end
-        local antes = alvo.mana or 0
-        alvo.mana = math.min(alvo.maxMana, antes + molde.mana)
-        return true, string.format("%s recovered +%d Mana!", alvo.nome, alvo.mana - antes)
+
+        if molde.featsTotal then
+            if (alvo.feats or 0) < (alvo.maxFeats or 1) then
+                local ganho = (alvo.maxFeats or 1) - (alvo.feats or 0)
+                alvo.feats = alvo.maxFeats or 1
+                table.insert(efeitosMsg, string.format("+%d Feats (Full)", ganho))
+                aplicou = true
+            elseif not motivoFalha then
+                motivoFalha = alvo.nome .. " already has full Feats!"
+            end
+        elseif molde.feats and molde.feats > 0 then
+            if (alvo.feats or 0) < (alvo.maxFeats or 1) then
+                local antes = alvo.feats or 0
+                alvo.feats = math.min(alvo.maxFeats or 1, antes + molde.feats)
+                table.insert(efeitosMsg, string.format("+%d Feats", alvo.feats - antes))
+                aplicou = true
+            elseif not motivoFalha then
+                motivoFalha = alvo.nome .. " already has full Feats!"
+            end
+        end
+
+        if aplicou then
+            return true, string.format("%s recovered %s!", alvo.nome, table.concat(efeitosMsg, ", "))
+        end
+        return false, motivoFalha or "Already at full capacity!"
     end
 
-    if molde.feats and molde.feats > 0 then
-        if (alvo.feats or 0) >= (alvo.maxFeats or 1) then
-            return false, alvo.nome .. " already has full Feats!"
-        end
-        local antes = alvo.feats or 0
-        alvo.feats = math.min(alvo.maxFeats, antes + molde.feats)
-        return true, string.format("%s recovered +%d Feats!", alvo.nome, alvo.feats - antes)
-    end
-
+    -- 4. Buff Consumables (including bencao_bosana -> tipo == "todos"!)
     if molde.buff then
         local b = molde.buff
         if b.tipo == "podanza" then
             alvo.buffPodanza   = math.max(alvo.buffPodanza or 0, b.valor)
-            alvo.turnosPodanza = b.turnos
+            alvo.turnosPodanza = math.max(alvo.turnosPodanza or 0, b.turnos)
             return true, string.format("%s gained +%d Podanza for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "hazanza" then
             alvo.buffHazanza   = math.max(alvo.buffHazanza or 0, b.valor)
-            alvo.turnosHazanza = b.turnos
+            alvo.turnosHazanza = math.max(alvo.turnosHazanza or 0, b.turnos)
             return true, string.format("%s gained +%d Hazanza for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "armanza" then
             alvo.absorcaoArmadura = math.max(alvo.absorcaoArmadura or 0, b.valor)
-            alvo.turnosArmadura   = b.turnos
+            alvo.turnosArmadura   = math.max(alvo.turnosArmadura or 0, b.turnos)
             return true, string.format("%s absorbs %d damage for %d turns!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "furia" then
-            alvo.buffFuria      = math.max(alvo.buffFuria or 0, b.valor)
-            alvo.turnosFuria    = b.turnos
+            alvo.buffFuria   = math.max(alvo.buffFuria or 0, b.valor)
+            alvo.turnosFuria = math.max(alvo.turnosFuria or 0, b.turnos)
             return true, string.format("%s entered Fury (+%dd6 for %d turns)!", alvo.nome, b.valor, b.turnos)
         elseif b.tipo == "regen" then
             alvo.buffRegen   = math.max(alvo.buffRegen or 0, b.valor)
-            alvo.turnosRegen = b.turnos
+            alvo.turnosRegen = math.max(alvo.turnosRegen or 0, b.turnos)
             return true, string.format("%s will regenerate +%d HP/turn for %d turns!", alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "todos" then
+            -- Bosano Blessing (bencao_bosana): +valor Podanza, Armanza, and Hazanza for b.turnos!
+            alvo.buffPodanza   = math.max(alvo.buffPodanza or 0, b.valor)
+            alvo.turnosPodanza = math.max(alvo.turnosPodanza or 0, b.turnos)
+            alvo.buffArmanza   = math.max(alvo.buffArmanza or 0, b.valor)
+            alvo.turnosArmanza = math.max(alvo.turnosArmanza or 0, b.turnos)
+            alvo.buffHazanza   = math.max(alvo.buffHazanza or 0, b.valor)
+            alvo.turnosHazanza = math.max(alvo.turnosHazanza or 0, b.turnos)
+            return true, string.format("%s received Bosano Blessing (+%d POD/ARM/HAZ for %d turns)!",
+                alvo.nome, b.valor, b.turnos)
         end
     end
 

@@ -1,8 +1,25 @@
 -- =========================================================================
 -- SPRITES.LUA — 24x24 Pixel Art Generator with Shading, Lighting, and Outline
 -- Supports automatic override via 24x24 PNGs in assets/<name>.png!
+-- Updated with +12 Dungeon NPCs (2 themed per Act, usable across all dungeons)
 -- =========================================================================
 local Sprites = { imagens = {} }
+
+-- Lista ordenada dos 12 novos NPCs de dungeon (facilita spawn/sorteio por Ato!)
+Sprites.NPCS_DUNGEON = {
+    { id = "npc_cartografo",       nome = "Cartografo Perdido",       ato = 1, piso = "chao_pedra" },
+    { id = "npc_cavaleiro_ferido", nome = "Cavaleiro Ferido",         ato = 1, piso = "pedra" },
+    { id = "npc_contrabandista",   nome = "Contrabandista do Esgoto", ato = 2, piso = "chao_lodo" },
+    { id = "npc_alquimista_louco", nome = "Alquimista dos Becos",     ato = 2, piso = "estrada_lodo" },
+    { id = "npc_ferreiro_anao",    nome = "Ferreiro Anao da Forja",   ato = 3, piso = "chao_lava" },
+    { id = "npc_minerador",        nome = "Minerador Encurralado",    ato = 3, piso = "chao_lava" },
+    { id = "npc_eremita_gelo",     nome = "Eremita da Geada",         ato = 4, piso = "chao_cripta" },
+    { id = "npc_espirito_sabio",   nome = "Espectro Bibliotecario",   ato = 4, piso = "chao_cripta" },
+    { id = "npc_hacker",           nome = "Hacker Clandestina",       ato = 5, piso = "chao_hightech" },
+    { id = "npc_engenheiro",       nome = "Tecnico de Manutencao",    ato = 5, piso = "chao_hightech" },
+    { id = "npc_oraculo_vazio",    nome = "Oraculo do Vazio",         ato = 6, piso = "chao_abismo" },
+    { id = "npc_prisioneiro",      nome = "Prisioneiro Esquecido",    ato = 6, piso = "chao_abismo" },
+}
 
 -- -------------------------------------------------------------------------
 -- 24x24 CANVAS BUILDER WITH DIRECTIONAL SHADING & AUTOMATIC OUTLINE
@@ -261,7 +278,7 @@ local function criarBau24(aberto)
 end
 
 -- -------------------------------------------------------------------------
--- 24x24 ARCHETYPES FOR HEROES, NPCS, AND 52 MONSTERS (WITH COLOR DETAILING)
+-- 24x24 ARCHETYPES FOR HEROES, NPCS (VILLAGE + 12 DUNGEON), AND 52 MONSTERS
 -- -------------------------------------------------------------------------
 local function criarHumanoide(opts)
     local c = novoCanvas(24, 24)
@@ -273,14 +290,22 @@ local function criarHumanoide(opts)
     local arma    = opts.arma
     local olho    = opts.olho    or { 0.06, 0.06, 0.08 }
 
-    -- Capa atrás
+    -- Mochila / Capa atrás
     if capa then
         c:rect(6, 9, 12, 11, capa)
     end
+    if opts.mochila then
+        c:rect(4, 10, 3, 7, opts.mochila)
+    end
 
-    -- Botas e pernas
-    c:rect(8, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
-    c:rect(13, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
+    -- Botas e pernas (ou barra flutuante se for espectro)
+    if opts.espectro then
+        c:rect(7, 17, 10, 3, roupa)
+        c:px(8, 20, roupa); c:px(11, 21, roupa); c:px(13, 20, roupa); c:px(16, 21, roupa)
+    else
+        c:rect(8, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
+        c:rect(13, 17, 3, 5, opts.bota or { 0.26, 0.18, 0.12 })
+    end
 
     -- Tronco / Armadura / Manto
     if opts.mantoLongo then
@@ -292,6 +317,19 @@ local function criarHumanoide(opts)
         c:rect(11, 15, 2, 2, { 0.96, 0.84, 0.30 })
     end
 
+    -- Avental de couro / faixa de ferimento / suspensório
+    if opts.avental then
+        c:rect(8, 11, 8, 9, opts.avental)
+    end
+    if opts.faixaFerida then
+        c:line(8, 11, 15, 16, { 0.92, 0.90, 0.86 })
+        c:px(11, 13, { 0.78, 0.14, 0.14 }, "raw")
+        c:px(12, 14, { 0.78, 0.14, 0.14 }, "raw")
+    end
+    if opts.golaPele then
+        c:rect(7, 9, 10, 2, opts.golaPele)
+    end
+
     -- Braços
     c:rect(5, 11, 2, 5, opts.manga or roupa)
     c:rect(17, 11, 2, 5, opts.manga or roupa)
@@ -301,12 +339,20 @@ local function criarHumanoide(opts)
     -- Cabeça
     c:rect(8, 4, 8, 6, pele)
 
-    -- Chapéu / Elmo / Capuz / Cabelo
+    -- Chapéu / Elmo / Capuz / Capacete / Cabelo
     if opts.chapeuMago then
         c:rect(6, 4, 12, 2, roupa)
         c:rect(8, 2, 8, 2, roupa)
         c:rect(10, 1, 4, 1, roupa)
         c:rect(7, 4, 10, 1, detalhe)
+    elseif opts.chapeuExplorador then
+        c:rect(5, 4, 14, 2, opts.chapeuExplorador)
+        c:rect(8, 2, 8, 2, opts.chapeuExplorador)
+        c:rect(8, 4, 8, 1, detalhe)
+    elseif opts.capaceteMinerador then
+        c:rect(7, 3, 10, 3, opts.capaceteMinerador)
+        c:rect(8, 2, 8, 1, opts.capaceteMinerador)
+        c:rect(11, 3, 2, 2, opts.luzCapacete or { 1.0, 0.94, 0.36 }, "raw")
     elseif opts.elmo then
         c:rect(7, 3, 10, 4, opts.elmo)
         c:rect(11, 2, 2, 2, detalhe) -- Penacho/crista
@@ -319,22 +365,37 @@ local function criarHumanoide(opts)
         c:rect(15, 4, 2, 3, cabelo)
     end
 
-    -- Olhos
-    c:px(10, 7, olho, "raw")
-    c:px(14, 7, olho, "raw")
+    -- Olhos / Visor / Óculos / Máscara
+    if opts.visor then
+        c:rect(9, 6, 6, 2, opts.visor, "raw")
+    elseif opts.oculos then
+        c:rect(9, 6, 2, 2, opts.oculos, "raw")
+        c:rect(13, 6, 2, 2, opts.oculos, "raw")
+        c:px(11, 7, { 0.32, 0.34, 0.38 }, "raw")
+        c:px(12, 7, { 0.32, 0.34, 0.38 }, "raw")
+    else
+        c:px(10, 7, olho, "raw")
+        c:px(14, 7, olho, "raw")
+    end
 
-    -- Barba (ex: Velhinho de Preto!)
+    if opts.lenco then
+        c:rect(9, 8, 6, 2, opts.lenco)
+    end
+
+    -- Barba (ex: Velhinho de Preto, Ferreiro Anão, Eremita!)
     if opts.barba then
         c:rect(9, 9, 6, 4, opts.barba)
         c:rect(10, 12, 4, 2, opts.barba)
     end
 
-    -- Chifres / Coroa
+    -- Chifres / Coroa / Halo
     if opts.coroa then
         c:rect(8, 2, 8, 2, { 0.98, 0.84, 0.25 })
         c:px(9, 1, { 1, 0.92, 0.4 }, "raw"); c:px(12, 1, { 1, 0.92, 0.4 }, "raw"); c:px(15, 1, { 1, 0.92, 0.4 }, "raw")
     elseif opts.chifres then
         c:line(7, 4, 5, 2, opts.chifres); c:line(16, 4, 18, 2, opts.chifres)
+    elseif opts.halo then
+        c:rect(9, 2, 6, 1, opts.halo, "raw")
     end
 
     -- Arma ou acessório na mão direita/esquerda
@@ -342,6 +403,10 @@ local function criarHumanoide(opts)
         c:line(19, 5, 19, 16, { 0.80, 0.84, 0.90 })
         c:rect(18, 14, 3, 1, detalhe)
         c:rect(3, 11, 3, 6, detalhe) -- Escudo na outra mão
+    elseif arma == "espada_apoio" then
+        -- Espada cravada no chão como muleta/apoio (Cavaleiro Ferido)
+        c:line(19, 12, 19, 22, { 0.78, 0.82, 0.88 })
+        c:rect(18, 13, 3, 1, detalhe)
     elseif arma == "adagas" then
         c:line(4, 12, 4, 17, { 0.82, 0.86, 0.92 })
         c:line(19, 12, 19, 17, { 0.82, 0.86, 0.92 })
@@ -351,9 +416,51 @@ local function criarHumanoide(opts)
     elseif arma == "martelo" then
         c:line(19, 6, 19, 18, { 0.50, 0.32, 0.18 })
         c:rect(17, 5, 5, 3, { 0.62, 0.66, 0.72 })
+    elseif arma == "martelo_brasa" then
+        c:line(19, 6, 19, 19, { 0.46, 0.28, 0.16 })
+        c:rect(17, 5, 5, 3, { 0.50, 0.52, 0.58 })
+        c:px(17, 6, { 1.0, 0.48, 0.12 }, "raw")
+        c:px(21, 5, { 1.0, 0.80, 0.24 }, "raw")
+    elseif arma == "picareta" then
+        c:line(19, 6, 19, 19, { 0.54, 0.34, 0.18 })
+        c:line(16, 7, 19, 5, { 0.68, 0.72, 0.78 })
+        c:line(19, 5, 22, 7, { 0.68, 0.72, 0.78 })
     elseif arma == "pocao" then
-        c:oval(19, 15, 2, 2.5, { 0.25, 0.88, 0.45 })
+        c:oval(19, 15, 2, 2.5, opts.gema or { 0.25, 0.88, 0.45 })
         c:px(19, 12, { 0.85, 0.85, 0.92 }, "raw")
+    elseif arma == "frasco_alquimico" then
+        c:oval(19, 16, 2.2, 2.5, opts.gema or { 0.72, 0.28, 0.96 })
+        c:px(19, 13, { 0.86, 0.90, 0.96 }, "raw")
+        c:px(19, 11, { 0.42, 0.96, 0.68 }, "raw") -- Bolha subindo
+        c:px(20, 10, { 0.42, 0.96, 0.68 }, "raw")
+    elseif arma == "lanterna" then
+        c:rect(19, 13, 3, 5, { 0.30, 0.26, 0.22 })
+        c:rect(20, 14, 1, 3, { 1.0, 0.84, 0.28 }, "raw")
+        c:px(20, 12, { 0.46, 0.42, 0.34 })
+    elseif arma == "mapa" then
+        c:rect(18, 12, 4, 6, { 0.92, 0.84, 0.64 })
+        c:px(19, 14, { 0.78, 0.22, 0.18 }, "raw") -- X vermelho no mapa!
+        c:px(20, 15, { 0.42, 0.32, 0.20 }, "raw")
+    elseif arma == "grimorio" then
+        c:rect(18, 12, 4, 5, { 0.36, 0.20, 0.56 })
+        c:rect(19, 13, 2, 3, { 0.65, 0.94, 1.0 }, "raw") -- Paginas brilhantes
+    elseif arma == "holopad" then
+        c:rect(18, 13, 4, 4, { 0.18, 0.22, 0.28 })
+        c:rect(19, 14, 2, 2, { 0.22, 0.96, 1.0 }, "raw")
+        c:px(20, 12, { 0.95, 0.30, 0.85 }, "raw")
+    elseif arma == "chave_inglesa" then
+        c:line(19, 8, 19, 18, { 0.74, 0.78, 0.84 })
+        c:rect(18, 7, 3, 2, { 0.74, 0.78, 0.84 })
+        c:px(19, 7, { 0.20, 0.24, 0.30 })
+    elseif arma == "orbe" then
+        c:oval(19, 11, 2.2, 2.2, opts.gema or { 0.78, 0.32, 1.0 })
+        c:px(19, 10, { 1.0, 0.94, 1.0 }, "raw")
+    elseif arma == "correntes" then
+        local ferro = { 0.52, 0.56, 0.62 }
+        c:rect(4, 16, 3, 2, ferro)
+        c:rect(17, 16, 3, 2, ferro)
+        c:px(4, 19, ferro); c:px(3, 21, ferro)
+        c:px(20, 19, ferro); c:px(21, 21, ferro)
     elseif arma == "machado" then
         c:line(19, 6, 19, 19, { 0.50, 0.30, 0.16 })
         c:rect(17, 6, 4, 4, { 0.74, 0.78, 0.84 })
@@ -362,7 +469,7 @@ local function criarHumanoide(opts)
         c:oval(19, 16, 2.5, 2.5, { 0.88, 0.16, 0.20 })
     end
 
-    return c:finalizar(true)
+    return c:finalizar(true, opts.corContorno)
 end
 
 local function criarGosma(corCorpo, corOlho, corBrilho, coroa)
@@ -476,7 +583,7 @@ local function criarAbissal(corCorpo, corOlho, tentaculos)
 end
 
 -- -------------------------------------------------------------------------
--- REGISTRATION OF ALL SPRITES (TILES + HEROES + NPCS + 52 MONSTERS)
+-- REGISTRATION OF ALL SPRITES (TILES + HEROES + NPCS + 12 DUNGEON NPCS + 52 MONSTERS)
 -- -------------------------------------------------------------------------
 function Sprites.carregar()
     local S = {}
@@ -534,6 +641,132 @@ function Sprites.carregar()
     S.mercador_armaduras = criarHumanoide({ pele = { 0.58, 0.38, 0.24 }, elmo = { 0.60, 0.64, 0.72 }, roupa = { 0.32, 0.38, 0.52 }, detalhe = { 0.92, 0.78, 0.26 }, arma = "espada" })
     S.mercador_pocoes    = criarHumanoide({ pele = { 0.90, 0.74, 0.62 }, capuz = true, mantoLongo = true, roupa = { 0.18, 0.46, 0.40 }, detalhe = { 0.92, 0.80, 0.30 }, arma = "pocao" })
     S.npc                = S.mercador_pocoes
+
+    -- 3B. +12 NPCS DE DUNGEON (24x24 — 2 POR ATO, USÁVEIS EM QUALQUER SALA!)
+    -- Ato I (Ruínas): Cartógrafo Perdido & Cavaleiro Ferido
+    S.npc_cartografo = criarHumanoide({
+        pele = { 0.90, 0.74, 0.58 },
+        chapeuExplorador = { 0.54, 0.36, 0.20 },
+        roupa = { 0.66, 0.56, 0.36 },
+        detalhe = { 0.38, 0.24, 0.14 },
+        mochila = { 0.46, 0.30, 0.16 },
+        bota = { 0.32, 0.20, 0.12 },
+        arma = "mapa",
+    })
+    S.npc_cavaleiro_ferido = criarHumanoide({
+        pele = { 0.86, 0.70, 0.58 },
+        cabelo = { 0.46, 0.32, 0.20 },
+        roupa = { 0.58, 0.62, 0.70 },
+        detalhe = { 0.76, 0.64, 0.26 },
+        capa = { 0.64, 0.16, 0.18 },
+        faixaFerida = true,
+        arma = "espada_apoio",
+    })
+
+    -- Ato II (Esgotos): Contrabandista & Alquimista dos Becos
+    S.npc_contrabandista = criarHumanoide({
+        pele = { 0.76, 0.58, 0.44 },
+        capuz = true,
+        lenco = { 0.22, 0.24, 0.18 },
+        roupa = { 0.30, 0.32, 0.24 },
+        detalhe = { 0.74, 0.58, 0.22 },
+        capa = { 0.20, 0.22, 0.16 },
+        arma = "lanterna",
+    })
+    S.npc_alquimista_louco = criarHumanoide({
+        pele = { 0.88, 0.76, 0.62 },
+        cabelo = { 0.84, 0.84, 0.88 },
+        oculos = { 0.38, 0.94, 0.72 },
+        mantoLongo = true,
+        roupa = { 0.24, 0.38, 0.30 },
+        detalhe = { 0.64, 0.46, 0.24 },
+        arma = "frasco_alquimico",
+        gema = { 0.74, 0.26, 0.96 },
+    })
+
+    -- Ato III (Forja): Ferreiro Anão & Minerador Encurralado
+    S.npc_ferreiro_anao = criarHumanoide({
+        pele = { 0.86, 0.66, 0.52 },
+        cabelo = { 0.76, 0.30, 0.12 },
+        barba = { 0.78, 0.32, 0.12 },
+        roupa = { 0.42, 0.22, 0.16 },
+        avental = { 0.30, 0.18, 0.12 },
+        detalhe = { 0.82, 0.52, 0.18 },
+        arma = "martelo_brasa",
+    })
+    S.npc_minerador = criarHumanoide({
+        pele = { 0.62, 0.44, 0.30 },
+        capaceteMinerador = { 0.86, 0.64, 0.18 },
+        luzCapacete = { 1.0, 0.96, 0.45 },
+        roupa = { 0.52, 0.40, 0.26 },
+        detalhe = { 0.32, 0.24, 0.18 },
+        arma = "picareta",
+    })
+
+    -- Ato IV (Cripta Gélida): Eremita da Geada & Espectro Bibliotecário
+    S.npc_eremita_gelo = criarHumanoide({
+        pele = { 0.88, 0.78, 0.72 },
+        capuz = true,
+        mantoLongo = true,
+        roupa = { 0.74, 0.82, 0.90 },
+        golaPele = { 0.94, 0.96, 0.99 },
+        barba = { 0.92, 0.95, 0.98 },
+        detalhe = { 0.36, 0.62, 0.84 },
+        arma = "cajado",
+        gema = { 0.52, 0.92, 1.0 },
+    })
+    S.npc_espirito_sabio = criarHumanoide({
+        pele = { 0.66, 0.88, 0.98, 0.85 },
+        capuz = true,
+        espectro = true,
+        roupa = { 0.32, 0.64, 0.86, 0.82 },
+        detalhe = { 0.76, 0.94, 1.0, 0.90 },
+        olho = { 1.0, 0.98, 0.72 },
+        corContorno = { 0.12, 0.26, 0.42, 0.95 },
+        arma = "grimorio",
+    })
+
+    -- Ato V (Setor High-Tech): Hacker Clandestina & Técnico de Manutenção
+    S.npc_hacker = criarHumanoide({
+        pele = { 0.84, 0.68, 0.56 },
+        cabelo = { 0.86, 0.22, 0.62 },
+        visor = { 0.20, 0.96, 1.0 },
+        roupa = { 0.18, 0.22, 0.30 },
+        detalhe = { 0.90, 0.26, 0.76 },
+        bota = { 0.14, 0.16, 0.22 },
+        arma = "holopad",
+    })
+    S.npc_engenheiro = criarHumanoide({
+        pele = { 0.52, 0.34, 0.22 },
+        capaceteMinerador = { 0.94, 0.78, 0.16 },
+        luzCapacete = { 0.24, 0.92, 0.96 },
+        roupa = { 0.22, 0.46, 0.64 },
+        detalhe = { 0.92, 0.68, 0.18 },
+        bota = { 0.20, 0.22, 0.26 },
+        arma = "chave_inglesa",
+    })
+
+    -- Ato VI (Núcleo do Abismo): Oráculo do Vazio & Prisioneiro Esquecido
+    S.npc_oraculo_vazio = criarHumanoide({
+        pele = { 0.72, 0.64, 0.82 },
+        capuz = true,
+        mantoLongo = true,
+        roupa = { 0.24, 0.12, 0.40 },
+        detalhe = { 0.94, 0.78, 0.28 },
+        halo = { 0.98, 0.86, 0.34 },
+        olho = { 1.0, 0.96, 1.0 },
+        arma = "orbe",
+        gema = { 0.82, 0.32, 1.0 },
+    })
+    S.npc_prisioneiro = criarHumanoide({
+        pele = { 0.82, 0.72, 0.62 },
+        cabelo = { 0.36, 0.32, 0.28 },
+        barba = { 0.38, 0.34, 0.30 },
+        roupa = { 0.56, 0.52, 0.44 },
+        detalhe = { 0.36, 0.34, 0.30 },
+        bota = { 0.44, 0.36, 0.28 },
+        arma = "correntes",
+    })
 
     -- 4. MONSTROS — ATO I (Ruínas de Pedra)
     S.slime             = criarGosma({ 0.28, 0.68, 0.34 }, { 0.08, 0.12, 0.08 }, { 0.74, 0.96, 0.76 }, false)
