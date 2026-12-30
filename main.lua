@@ -518,6 +518,20 @@ end
 -- =========================================================================
 -- CALLBACKS LÖVE2D
 -- =========================================================================
+local function atualizarMusicaEstado()
+    if estadoJogo == "intro" then
+        Som.tocarMusica("intro")
+    elseif estadoJogo == "jogo" or estadoJogo == "batalha" then
+        local andar = obterAndar()
+        local tema = andar and andar.tema or "vila"
+        Som.tocarMusica(tema)
+    elseif estadoJogo == "vitoria" then
+        Som.tocarMusica("vila")
+    else
+        Som.pararMusica()
+    end
+end
+
 function love.load()
     math.randomseed(os.time())
     love.graphics.setDefaultFilter("nearest", "nearest")
@@ -537,6 +551,8 @@ function love.load()
 end
 
 function love.update(dt)
+    atualizarMusicaEstado()
+    Som.update(dt)
     if estadoJogo == "intro" then
         introTimer = introTimer + dt
         local w, h = love.graphics.getDimensions()
@@ -573,6 +589,13 @@ function love.update(dt)
 end
 
 function love.keypressed(key)
+    if key == "f8" then
+        local ligada = Som.alternarMusica()
+        if estadoJogo == "jogo" then
+            mostrarAviso(ligada and "Music: ON [F8]" or "Music: OFF [F8]", 1.8)
+        end
+        return
+    end
     if estadoJogo == "intro" then
         if key == "return" or key == "kpenter" or key == "space" or key == "escape" then
             estadoJogo = "jogo"

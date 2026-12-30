@@ -1,12 +1,33 @@
 -- =========================================================================
--- SOM.LUA — Procedural Retro RPG Sound Engine (Zero external files needed!)
--- Tip: Drop any .ogg or .wav inside assets/sons/<name>.ogg to override!
+-- SOM.LUA — Procedural Retro RPG Sound Engine + Streaming Music Manager
+-- Tip: Drop any .ogg or .wav inside assets/sons/<name>.ogg to override SFX!
 -- =========================================================================
 local Som = {
-    banco = {},
-    ativo = true,
-    volume = 0.65
+    banco        = {},
+    ativo        = true,
+    volume       = 0.65,
+    musicaAtiva  = true,
+    volumeMusica = 0.45,
 }
+
+-- Mapeamento de trilhas por estado/bioma (streaming para baixo uso de RAM)
+Som.MUSICAS = {
+    intro    = "assets/before_the_winter_breaks.mp3",
+    vila     = "assets/vows_of_peasantbulil.mp3",
+    floresta = "assets/where_the_stone_breathes.mp3",
+    lodo     = "assets/beneath_the_sluice_gates.mp3",
+    lava     = "assets/the_iron_maw.mp3",
+    cripta   = "assets/beneath_the_glacial_grave.mp3",
+    hightech = "assets/cathedral_of_iron.mp3",
+    abismo   = "assets/before_the_last_strike.mp3",
+}
+
+local musicaChaveAtual = nil
+local musicaAtual      = nil
+local musicaAtualVol   = 0
+local musicasSaindo    = {} -- lista de { src = Source, vol = number } para crossfade suave
+local FADE_IN_SPEED    = 0.75
+local FADE_OUT_SPEED   = 1.15
 
 local TAXA = 44100
 
@@ -40,6 +61,7 @@ end
 function Som.carregar()
     if not love.audio or not love.sound then
         Som.ativo = false
+        Som.musicaAtiva = false
         return
     end
     Som.banco = {
@@ -110,6 +132,99 @@ function Som.tocar(nome, pitch, vol)
     clone:setPitch(math.max(0.5, p))
     clone:setVolume((vol or 1.0) * Som.volume)
     clone:play()
+end
+
+-- -------------------------------------------------------------------------
+-- SISTEMA DE TRILHA SONORA (Crossfade suave por cena / bioma)
+-- -------------------------------------------------------------------------
+function Som.tocarMusica(chave)
+    if not Som.ativo or not love.audio then return end
+    if chave == musicaChaveAtual then
+        -- Se já é a faixa atual e está ativa, garante que está tocando
+        if musicaAtual and Som.musicaAtiva and not musicaAtual:isPlaying() then
+            pcall(function() musicaAtual:play() end)
+        end
+        return
+    end
+
+    -- Empurra a música anterior para a fila de fade-out
+    if musicaAtual then
+        table.insert(musicasSaindo, { src = musicaAtual, vol = musicaAtualVol })
+        musicaAtual = nil
+        musicaAtualVol = 0
+    end
+
+    musicaChaveAtual = chave
+    if not chave then return end
+
+    local caminho = Som.MUSICAS[chave]
+    if not caminho or not love.filesystem.getInfo(caminho) then return end
+
+    local ok, src = pcall(love.audio.newSource, caminho, "stream")
+    if not ok or not src then return end
+
+    src:setLooping(true)
+    src:setVolume(0)
+    if Som.musicaAtiva then
+        pcall(function() src:play() end)
+    end
+    musicaAtual = src
+    musicaAtualVol = 0
+end
+
+function Som.pararMusica()
+    Som.tocarMusica(nil)
+end
+
+function Som.alternarMusica()
+    Som.musicaAtiva = not Som.musicaAtiva
+    if musicaAtual then
+        if Som.musicaAtiva then
+            pcall(function() musicaAtual:play() end)
+        else
+            musicaAtual:setVolume(0)
+            pcall(function() musicaAtual:pause() end)
+        end
+    end
+    if not Som.musicaAtiva then
+        for _, item in ipairs(musicasSaindo) do
+            pcall(function() item.src:stop() end)
+        end
+        musicasSaindo = {}
+    end
+    return Som.musicaAtiva
+end
+
+function Som.update(dt)
+    if not Som.ativo or not love.audio then return end
+    dt = math.min(dt or 0.016, 0.1)
+
+    -- Fade-in da música atual
+    if musicaAtual then
+        if Som.musicaAtiva then
+            local alvo = Som.volumeMusica
+            if musicaAtualVol < alvo then
+                musicaAtualVol = math.min(alvo, musicaAtualVol + dt * FADE_IN_SPEED * alvo)
+            elseif musicaAtualVol > alvo then
+                musicaAtualVol = math.max(alvo, musicaAtualVol - dt * FADE_OUT_SPEED * alvo)
+            end
+            musicaAtual:setVolume(musicaAtualVol)
+        else
+            musicaAtual:setVolume(0)
+        end
+    end
+
+    -- Fade-out das músicas anteriores
+    for i = #musicasSaindo, 1, -1 do
+        local item = musicasSaindo[i]
+        item.vol = item.vol - dt * FADE_OUT_SPEED * math.max(0.2, Som.volumeMusica)
+        if item.vol <= 0.005 then
+            pcall(function() item.src:stop() end)
+            table.remove(musicasSaindo, i)
+        else
+            item.src:setVolume(item.vol)
+        end
+    end
 end
 
 return Som
