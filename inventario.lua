@@ -2,9 +2,31 @@
 -- INVENTARIO.LUA — Backpack (14 slots), Equipment (Weapon/Armor/Ring)
 -- =========================================================================
 local Itens = require("itens")
+local Classes = require("dados.classes")
 
 local Inventario = {}
 Inventario.MAX_SLOTS = 14
+
+function Inventario.podeUsar(heroi, item)
+    if not heroi or not item then return false, "Invalid item." end
+    local cfg = Classes[heroi.classeId or "guerreiro"]
+    if not cfg then return true end
+    -- 1. Restrição específica do item (ex: apenasClasses = { mago = true })
+    if item.apenasClasses and not item.apenasClasses[heroi.classeId] then
+        return false, cfg.nome .. " cannot use " .. (item.nome or "this item")
+    end
+    -- 2. Restrição de armas pelo subtipo
+    if item.tipo == "arma" and item.subtipo and not
+        cfg.armasPermitidas[item.subtipo] then
+        return false, cfg.nome .. " cannot wield " .. item.subtipo .. " weapons!"
+    end
+    -- 3. Restrição de armaduras pela categoria
+    if item.tipo == "armadura" and item.categoria and not
+        cfg.armadurasPermitidas[item.categoria] then
+        return false, cfg.nome .. " cannot wear " .. item.categoria .. " armor!"
+    end
+    return true
+end
 
 function Inventario.layout(screenWidth)
     local w = screenWidth or love.graphics.getWidth()
@@ -93,6 +115,10 @@ function Inventario.usarSlot(heroi, slotIdx)
     if not heroi or not heroi.inventario then return false, "Invalid hero." end
     local item = heroi.inventario[slotIdx]
     if not item then return false, "Empty slot!" end
+    local permitido, motivo = Inventario.podeUsar(heroi, item)
+    if not permitido then
+        return false, motivo
+    end
 
     if item.tipo == "arma" then
         local antiga = heroi.arma

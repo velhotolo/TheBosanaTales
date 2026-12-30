@@ -170,8 +170,17 @@ end
 -- INICIALIZAÇÃO DA AVENTURA (COMEÇA NA VILA DE PEASANTBULIL — ANDAR 0)
 -- =========================================================================
 local function iniciarAventura(ficha)
+    local Classes = require("dados.classes")
+    local classeId = ficha.classeId or "guerreiro"
+    local cfgClasse = Classes[classeId] or Classes.guerreiro
     ficha = ficha or {}
     local carregado = ficha.versao ~= nil
+    local vant = {}
+    for k, v in pairs(ficha.vantagens or {}) do vant[k] = v end
+    for k, v in pairs(cfgClasse.vantagensIniciais or {}) do vant[k] = v end
+    local peri = {}
+    for k, v in pairs(ficha.pericias or {}) do peri[k] = v end
+    for k, v in pairs(cfgClasse.periciasIniciais or {}) do peri[k] = v end
     if ficha.mundo and ficha.mundo[0] then
         -- Restaura o mundo salvo (mapas, baús, inimigos e itens no chão)
         andares = ficha.mundo
@@ -255,6 +264,15 @@ local function iniciarAventura(ficha)
         pericias         = ficha.pericias or {},
         ultimoUsoCura    = ficha.ultimoUsoCura or 0,
         flags            = ficha.flags or {},
+        classeId = classeId,
+        classe
+        = cfgClasse.nome,
+        podeMagia = cfgClasse.podeMagia or (vant.mago == true),
+        arma
+        = ficha.arma or Itens.criar(cfgClasse.armaInicial),
+        armadura = ficha.armadura or Itens.criar(cfgClasse.armaduraInicial),
+        vantagens = vant,
+        pericias = peri,
     })
 
     if not carregado and #heroi.inventario == 0 then
@@ -968,8 +986,8 @@ local function desenharTela()
 
                 -- 1. Piso isométrico (24x12 @ 3x = 72x36)
                 local imgPiso = (tile == 2) and sprEstrada
-                or ((tile == 4 or tile == 6) and sprites.escada)
-                or sprChao
+                    or ((tile == 4 or tile == 6) and sprites.escada)
+                    or sprChao
                 if imgPiso then
                     love.graphics.setColor(1, 1, 1, 1)
                     love.graphics.draw(imgPiso, px - halfW, py, 0, sc, sc)
@@ -1084,8 +1102,8 @@ local function desenharTela()
     if heroi then
         local temPts = (heroi.pontosAtributo or 0) > 0
         UI.botao(362, 140, 134, 30,
-        temPts and string.format("[C] Sheet (%d)", heroi.pontosAtributo) or "[C] Sheet",
-        temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
+            temPts and string.format("[C] Sheet (%d)", heroi.pontosAtributo) or "[C] Sheet",
+            temPts and UI.PALETA.btnOuro or UI.PALETA.btnNeutro)
     end
 
     -- Botão [F1] Ajuda (estilo Wizardry)
@@ -1140,7 +1158,7 @@ local function desenharTela()
         local rw = pw - 284
         UI.printSombra(string.format("%s — Level %d", heroi.nome, heroi.nivel), rx, py + 48, nil, nil, UI.PALETA.pergaminho)
         UI.printSombra(string.format("XP: %d / %d   |   Points: %d", heroi.xp, heroi.xpProximo, heroi.pontosAtributo or 0),
-        rx, py + 72, nil, nil, (heroi.pontosAtributo or 0) > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
+            rx, py + 72, nil, nil, (heroi.pontosAtributo or 0) > 0 and UI.PALETA.verdeOk or UI.PALETA.cinza)
 
         local pts = heroi.pontosAtributo or 0
         local attrs = {
@@ -1162,8 +1180,8 @@ local function desenharTela()
         end
 
         UI.printSombra(string.format("HP %d/%d  |  Mana %d/%d  |  Feats %d/%d",
-        heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats),
-        rx, py + 224, rw, "center", UI.PALETA.pergaminho)
+            heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats),
+            rx, py + 224, rw, "center", UI.PALETA.pergaminho)
 
         -- SEÇÃO DE PERÍCIAS NA FICHA
         UI.printSombra("SKILLS", rx, py + 258, nil, nil, UI.PALETA.ciano)
@@ -1176,7 +1194,7 @@ local function desenharTela()
             love.graphics.rectangle("line", rx, pyRow, rw, 30)
             local tag = tem and "[OK] " or "[--] "
             UI.printSombra(tag .. p.nome .. " — " .. p.desc, rx + 8, pyRow + 6, rw - 92, "left",
-            tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
+                tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
             if p.id == "cura" and tem then
                 UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Use [K]", UI.PALETA.btnJogar)
             end

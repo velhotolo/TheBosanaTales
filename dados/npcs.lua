@@ -75,20 +75,20 @@ Npcs.mercadores = {
         andar = 2, nome = "Brakko the Scrapper", titulo = "Scrap Dealer", sprite = "mercador_armas",
         fala = "It ain't pretty, but it cracks goblin skulls like watermelons!",
         itens = {
-            { id = "faca_pedra",         preco = 14 },
-            { id = "porrete_osso",       preco = 12 },
-            { id = "armadura_couro_cru", preco = 25 },
-            { id = "pocao_cura_leve",    preco = 8 },
+            { id = "faca_pedra",         preco = 28 },
+            { id = "porrete_osso",       preco = 24 },
+            { id = "armadura_couro_cru", preco = 50 },
+            { id = "pocao_cura_leve",    preco = 16 },
         }
     },
     {
         andar = 5, nome = "Blacksmith Doran", titulo = "Bronze Artificer", sprite = "mercador_armas",
         fala = "The goblin chief is just below. Don't go down there with stone and bone!",
         itens = {
-            { id = "espada_bronze",         preco = 35 },
-            { id = "machado_bronze",        preco = 38 },
-            { id = "armadura_couro_batido", preco = 40 },
-            { id = "pocao_cura_moderada",   preco = 18 },
+            { id = "espada_bronze",         preco = 70 },
+            { id = "machado_bronze",        preco = 80 },
+            { id = "armadura_couro_batido", preco = 80 },
+            { id = "pocao_cura_moderada",   preco = 36 },
         }
     },
 
@@ -97,20 +97,20 @@ Npcs.mercadores = {
         andar = 8, nome = "Crawler Vael", titulo = "Subterranean Hunter", sprite = "mercador_pocoes",
         fala = "Drink this and you'll hit as hard as a sledgehammer.",
         itens = {
-            { id = "pocao_podanza",           preco = 45 },
-            { id = "lanca_bronze",            preco = 40 },
-            { id = "armadura_escamas_bronze", preco = 75 },
-            { id = "pocao_hanzanabil",        preco = 25 },
+            { id = "pocao_podanza",           preco = 90 },
+            { id = "lanca_bronze",            preco = 90 },
+            { id = "armadura_escamas_bronze", preco = 180 },
+            { id = "pocao_hanzanabil",        preco = 50 },
         }
     },
     {
         andar = 11, nome = "Captain Kaelen", titulo = "Deserter Guard", sprite = "mercador_armaduras",
         fala = "I left the royal guard, but I still have the finest iron weapons.",
         itens = {
-            { id = "espada_ferro",     preco = 55 },
-            { id = "martelo_ferro",    preco = 64 },
-            { id = "cota_malha_ferro", preco = 110 },
-            { id = "tonico_proeza",    preco = 30 },
+            { id = "espada_ferro",     preco = 110 },
+            { id = "martelo_ferro",    preco = 128 },
+            { id = "cota_malha_ferro", preco = 220 },
+            { id = "tonico_proeza",    preco = 60 },
         }
     },
 
@@ -119,20 +119,20 @@ Npcs.mercadores = {
         andar = 14, nome = "Ignis", titulo = "Foundry Master", sprite = "mercador_armas",
         fala = "Steel tempered in lava never loses its edge. Careful not to burn your hands.",
         itens = {
-            { id = "machado_ferro",    preco = 62 },
-            { id = "machadinha_aco",   preco = 98 },
-            { id = "pocao_bosana",     preco = 35 },
-            { id = "anel_vitalidade",  preco = 165 },
+            { id = "machado_ferro",    preco = 124 },
+            { id = "machadinha_aco",   preco = 200 },
+            { id = "pocao_bosana",     preco = 70 },
+            { id = "anel_vitalidade",  preco = 370 },
         }
     },
     {
         andar = 17, nome = "Armorer Vulcan", titulo = "Imperial Smith", sprite = "mercador_armaduras",
         fala = "Real weapons for anyone planning to challenge the Wyvern.",
         itens = {
-            { id = "espada_aco",   preco = 95 },
-            { id = "alabarda_aco", preco = 105 },
-            { id = "placas_aco",   preco = 180 },
-            { id = "pocao_furia",  preco = 50 },
+            { id = "espada_aco",   preco = 200 },
+            { id = "alabarda_aco", preco = 210 },
+            { id = "placas_aco",   preco = 360 },
+            { id = "pocao_furia",  preco = 100 },
         }
     },
 
@@ -141,20 +141,20 @@ Npcs.mercadores = {
         andar = 20, nome = "Sylvan the Scribe", titulo = "Spectral Scholar", sprite = "mercador_pocoes",
         fala = "Death froze me here centuries ago... yet commerce remains eternal.",
         itens = {
-            { id = "pocao_xibalahanzaril", preco = 55 },
-            { id = "pocao_armanza",        preco = 45 },
-            { id = "varinha_prateada",     preco = 110 },
-            { id = "anel_eter",            preco = 120 },
+            { id = "pocao_xibalahanzaril", preco = 110 },
+            { id = "pocao_armanza",        preco = 90 },
+            { id = "varinha_prateada",     preco = 220 },
+            { id = "anel_eter",            preco = 240 },
         }
     },
     {
         andar = 23, nome = "Freya", titulo = "Banished Valkyrie", sprite = "mercador_armas",
         fala = "Silver wards off the horrors of the crypt. Take sacred steel with you.",
         itens = {
-            { id = "lamina_prata",       preco = 115 },
-            { id = "martelo_guerra_aco", preco = 100 },
-            { id = "armadura_prata",     preco = 230 },
-            { id = "anel_armanza",       preco = 110 },
+            { id = "lamina_prata",       preco = 230 },
+            { id = "martelo_guerra_aco", preco = 200 },
+            { id = "armadura_prata",     preco = 560 },
+            { id = "anel_armanza",       preco = 220 },
         }
     },
 
@@ -163,20 +163,20 @@ Npcs.mercadores = {
         andar = 26, nome = "Unit RX-77", titulo = "Merchant Android", sprite = "mercador_armaduras",
         fala = "BEEP. Supply protocol active. Organic currency accepted.",
         itens = {
-            { id = "montante_titanio",     preco = 185 },
-            { id = "maca_estelar_titanio", preco = 175 },
-            { id = "armadura_titanio",     preco = 350 },
-            { id = "tonico_proeza",        preco = 30 },
+            { id = "montante_titanio",     preco = 360 },
+            { id = "maca_estelar_titanio", preco = 360 },
+            { id = "armadura_titanio",     preco = 700 },
+            { id = "tonico_proeza",        preco = 60 },
         }
     },
     {
         andar = 29, nome = "Dr. Synthex", titulo = "Renegade Biochemist", sprite = "mercador_pocoes",
         fala = "My purified formulas regenerate cellular tissue instantaneously.",
         itens = {
-            { id = "pocao_dalibosilbosana", preco = 120 },
-            { id = "pocao_podanza",         preco = 45 },
-            { id = "pocao_armanza",         preco = 45 },
-            { id = "pocao_furia",           preco = 50 },
+            { id = "pocao_dalibosilbosana", preco = 240 },
+            { id = "pocao_podanza",         preco = 90 },
+            { id = "pocao_armanza",         preco = 90 },
+            { id = "pocao_furia",           preco = 100 },
         }
     },
 
@@ -185,20 +185,20 @@ Npcs.mercadores = {
         andar = 32, nome = "Xur'Koth", titulo = "Void Merchant", sprite = "mercador_armas",
         fala = "The abyss devours all... save the gleam of gold and the strength of adamantine.",
         itens = {
-            { id = "glaive_adamante",      preco = 200 },
-            { id = "tridente_profundezas", preco = 185 },
-            { id = "armadura_adamante",    preco = 420 },
-            { id = "anel_vitalidade",      preco = 165 },
+            { id = "glaive_adamante",      preco = 400 },
+            { id = "tridente_profundezas", preco = 280 },
+            { id = "armadura_adamante",    preco = 840 },
+            { id = "anel_vitalidade",      preco = 340 },
         }
     },
     {
         andar = 35, nome = "The Bosano Hermit", titulo = "Keeper of the Spark", sprite = "mercador_pocoes",
         fala = "You have reached the threshold of the end. Take the primordial relics for the final battle.",
         itens = {
-            { id = "espada_bosana",         preco = 600 },
-            { id = "armadura_bosana",       preco = 900 },
-            { id = "pocao_dalibosilbosana", preco = 120 },
-            { id = "tonico_proeza",         preco = 30 },
+            { id = "espada_bosana",         preco = 1800 },
+            { id = "armadura_bosana",       preco = 1900 },
+            { id = "pocao_dalibosilbosana", preco = 240 },
+            { id = "tonico_proeza",         preco = 60 },
         }
     },
 }
@@ -215,6 +215,16 @@ Npcs.andares = {
         x = 6, y = 2,
     },
     {
+        andar = 4,
+        id = "catador_de_sucata",
+        nome = "Catador Jeuri",
+        titulo = "Scavenger",
+        sprite = "npc",
+        dialogoId = "catador_de_sucata",
+        ehLoja = false,
+        x = 4, y = 2,
+    },
+    {
         andar = 7,
         id = "sobrevivente_esgoto",
         nome = "Old Stray",
@@ -223,6 +233,96 @@ Npcs.andares = {
         dialogoId = "sobrevivente_esgoto",
         ehLoja = false,
         x = 6, y = 2,
+    },
+    {
+        andar = 8,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 12,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 16,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 18,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 21,
+        id = "sabio_do_esgot",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 24,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 28,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 32,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
+    },
+    {
+        andar = 34,
+        id = "sabio_do_esgoto",
+        nome = "Sage Tobias Malloney",
+        titulo = "The Ezergonal Sage",
+        sprite = "velhinho_preto",
+        dialogoId = "sabio_do_esgoto",
+        ehLoja = false,
+        x = 5, y = 2,
     },
 }
 

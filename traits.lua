@@ -4,28 +4,39 @@
 local Traits = {}
 
 Traits.VANTAGENS = {
-    { id = "mago",        nome = "Mage",        custo = 2, desc = "Casts spells" },
+
     { id = "mais_mana",   nome = "+ Mana",      custo = 1, desc = "+4 Max Mana" },
     { id = "mais_vida",   nome = "+ Health",    custo = 1, desc = "+6 Max HP" },
-    { id = "resistencia", nome = "Resistance",  custo = 2, desc = "-2 damage taken",
+    { id = "mais_feat",   nome = "+ Feat",    custo = 3, desc = "+2 Max Feats" },
+    { id = "resistencia", nome = "Resistance",  custo = 1, desc = "-2 damage taken",
         onDefense = function(_, dmg) return math.max(0, dmg - 2) end },
-    { id = "manadrainer", nome = "Mana Drain",  custo = 3, desc = "+1 Mana per defense",
+    { id = "manadrainer", nome = "Mana Drain",  custo = 3, desc = "+1 Mana per hit",
         onHit = function(h, dmg) if dmg > 0 and (h.maxMana or 0) > 0 then h.mana = math.min(h.maxMana, (h.mana or 0) + 1) end end },
     { id = "pulo_duplo",  nome = "Firm Strike", custo = 2, desc = "+2 physical damage",
         onAttack = function(_, dmg) return dmg > 0 and (dmg + 2) or 0 end },
-    { id = "lutador",     nome = "Fighter",     custo = 2, desc = "+1d6 on physical atk" },
-    { id = "regeneracao", nome = "Regeneration",custo = 2, desc = "Regens 1 HP every 4 steps" },
-    { id = "ambi",        nome = "Ambidexterity", custo = 2, desc = "+50% damage" },
+    { id = "regeneracao", nome = "Regeneration",custo = 1, desc = "Regens 1 HP every 4 steps" },
+    { id = "ambi",        nome = "Ambidexterity", custo = 3, desc = "+50% damage" },
+    { id = "reflexes",        nome = "Super Reflexes", custo = 3, desc = "+1d6 defense" },
+    { id = "luck",        nome = "Lucky", custo = 3, desc = "one die is always 6" },
+    { id = "masteradaga",   nome = "Master: Daggers",    custo = 1, desc = "+2 Dmg" },
+    { id = "masterlanca",   nome = "Master: Spears",    custo = 2, desc = "+2 Dmg" },
+    { id = "masterespada",   nome = "Master: Swords",    custo = 4, desc = "+3 Dmg" },
+    { id = "mastermachado",   nome = "Master: Axes",    custo = 4, desc = "+4 Dmg" },
+    { id = "mastercajado",   nome = "Master: Staff",    custo = 2, desc = "+8 Mana" },
+    { id = "mastermartelo",   nome = "Master: Hammer",    custo = 4, desc = "+4 Dmg" },
+
 }
 
 Traits.DESVANTAGENS = {
     { id = "medroso",     nome = "Cowardly",       ganho = 3, desc = "-1d6 in combat" },
-    { id = "pele_mole",   nome = "Soft Skin",      ganho = 2, desc = "Takes +2 damage" },
-    { id = "amaldicoado", nome = "Cursed",         ganho = 2, desc = "1st die is always 1" },
-    { id = "lento",       nome = "Slow",           ganho = 2, desc = "-2 to attack mod" },
-    { id = "ponto_fraco", nome = "Weak Spot",      ganho = 2, desc = "1 in 6 chance of taking crit" },
+    { id = "pele_mole",   nome = "Soft Skin",      ganho = 1, desc = "Takes +2 damage" },
+    { id = "amaldicoado", nome = "Cursed",         ganho = 1, desc = "1st die is always 1" },
+    { id = "lento",       nome = "Slow",           ganho = 1, desc = "-2 to attack mod" },
+    { id = "ponto_fraco", nome = "Weak Spot",      ganho = 1, desc = "1 in 6 chance of taking crit" },
     { id = "easy",        nome = "Easy to Kill",   ganho = 2, desc = "Falls at 5 HP or less" },
-    { id = "fragil",      nome = "Fragile",        ganho = 1, desc = "Loses 1 die at half HP" },
+    { id = "hemofilia",   nome = "Hemophila",      ganho = 2, desc = "Loses 1 HP/turn for 10 turns" },
+    { id = "curadevagar", nome = "Bad healing",    ganho = 3, desc = "Cure only 40% from healing items" },
+    { id = "fragil",      nome = "Fragile",        ganho = 2, desc = "Loses 1 die at half HP" },
     { id = "desastrado",  nome = "Clumsy",         ganho = 1, desc = "1 in 6 chance to miss attack",
         onAttack = function(_, dmg)
             if math.random(1, 6) == 1 then return 0 end

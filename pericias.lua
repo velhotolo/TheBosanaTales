@@ -9,26 +9,26 @@ Pericias.LISTA = {
     {
         id    = "luta",
         nome  = "Combat",
-        custo = 2,
+        custo = 3,
         desc  = "+1d6 on physical",
     },
     {
         id    = "magia",
         nome  = "Magic",
         custo = 2,
-        desc  = "+2d6 on magical",
-    },
-    {
-        id    = "arrombamento",
-        nome  = "Lockpicking",
-        custo = 2,
-        desc  = "Opens chests",
+        desc  = "+1d6 on magical",
     },
     {
         id    = "cura",
         nome  = "Healing",
         custo = 1,
-        desc  = "Heals 2d6 HP",
+        desc  = "Heals 3d6 HP",
+    },
+    {
+        id    = "lore",
+        nome  = "Lore",
+        custo = 3,
+        desc  = "Can know monsters' stats",
     },
 }
 

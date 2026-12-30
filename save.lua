@@ -34,6 +34,7 @@ function Save.salvar(heroi, andarAtual, andares)
     if not heroi then return false, "No active hero." end
     local dados = {
         versao           = 3,
+        classeId = heroi.classeId,
         mundo            = andares,
         andarAtual       = andarAtual or 0,
         x                = heroi.x,

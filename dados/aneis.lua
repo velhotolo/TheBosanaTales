@@ -49,6 +49,11 @@ return {
         bonusPod = 3, bonusHaz = 3, bonusArm = 3, regenHp = 3,
         desc = "Supreme relic: +3 to all attributes and +3 HP/turn."
     },
+     anel_especialista = {
+        nome = "Specialist Ring", preco = 1950, raridade = "bosana",
+        bonusPod = 0, bonusHaz = 6, bonusArm = 4, regenHp = 0,
+        desc = "The specialist's fearsome ring!"
+    },
     anel_omandine = {
         nome = "Ring of the Omandine", preco = 7850, raridade = "bosana",
         bonusPod = 6, bonusHaz = 6, bonusArm = 6, regenHp = 10,

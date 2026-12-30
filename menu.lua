@@ -4,6 +4,8 @@
 local Traits   = require("traits")
 local Pericias = require("pericias")
 local Sprites  = require("sprites")
+local Classes  = require("dados.classes")
+local ORDEM_CLASSES = { "guerreiro", "especialista", "mago" }
 
 local VANTAGENS    = Traits.VANTAGENS
 local DESVANTAGENS = Traits.DESVANTAGENS
@@ -93,7 +95,8 @@ local function drawBotaoRPG(b)
     love.graphics.setColor(hover and PALETA.ouro or { 0.45, 0.42, 0.36 })
     love.graphics.rectangle("line", x, y, w, h, 3, 3)
 
-    local fh = love.graphics.getFont():getHeight()
+    local font = love.graphics.getFont()
+    local fh = font:getHeight()
     if b.spriteImg then
         love.graphics.setColor(1, 1, 1, 1)
         local sc = b.spriteScale or 1.8
@@ -103,40 +106,47 @@ local function drawBotaoRPG(b)
             printSombra(b.label, x + 2, y + h - fh - 4, w - 4, "center", hover and PALETA.ouro or PALETA.pergaminho)
         end
     else
-        printSombra(b.label, x + 8, y + math.floor((h - fh) / 2), w - 16, b.align or "left", hover and PALETA.ouro or PALETA.pergaminho)
+        -- Centraliza verticalmente mesmo se o texto quebrar em 2 linhas
+        local _, linhas = font:getWrap(b.label or "", w - 16)
+        local textoH = math.max(1, #linhas) * fh
+        local ty = y + math.max(2, math.floor((h - textoH) / 2))
+        printSombra(b.label, x + 8, ty, w - 16, b.align or "left", hover and PALETA.ouro or PALETA.pergaminho)
     end
 end
 
 local PRONTOS = {
     {
         nome = "Botazopa", sprite = "guerreiro_1",
-        podanza = 3, hazanza = 1, armanza = 4,
+        classeId = "guerreiro",
+        podanza = 5, hazanza = 1, armanza = 4,
         vantagens = { resistencia = true }, desvantagens = {},
-        pericias = { luta = true },
         desc = "High vitality, Resistance, and Combat skill."
     },
     {
         nome = "Lilazipa", sprite = "mago_1",
-        podanza = 2, hazanza = 5, armanza = 5,
-        vantagens = { mago = true, mais_mana = true, mais_vida = true },
+        classeId = "mago",
+        podanza = 1, hazanza = 5, armanza = 3,
+        vantagens = { mais_mana = true },
         desvantagens = { medroso = true },
         pericias = { magia = true, cura = true },
         desc = "High Mana, arcane spells, and Magic & Healing skills."
     },
     {
         nome = "Vulto", sprite = "ladino_2",
+        classeId = "especialista",
         podanza = 5, hazanza = 1, armanza = 4,
-        vantagens = { mais_vida = true, ambi = true },
-        desvantagens = {},
-        pericias = { arrombamento = true, luta = true },
+        vantagens = { ambi = true },
+        desvantagens = { pele_mole = true },
+        pericias = {},
         desc = "5 Podanza, Ambidexterity, and Lockpicking skill."
     },
     {
         nome = "Brutus Malditus", sprite = "guerreiro_2",
-        podanza = 4, hazanza = 1, armanza = 5,
+        classeId = "guerreiro",
+        podanza = 4, hazanza = 1, armanza = 4,
         vantagens = { regeneracao = true },
         desvantagens = { amaldicoado = true },
-        pericias = { luta = true, cura = true },
+        pericias = { cura = true },
         desc = "Regenerates HP while exploring and masters Combat & Healing."
     }
 }
@@ -147,12 +157,27 @@ function Menu.resetarFicha()
     visualIndex = 1
     ficha = {
         nome = "Hero of the Forge",
+        classeId = "guerreiro",
         sprite = VISUAIS_HEROI[1].id,
         podanza = 1, hazanza = 1, armanza = 1,
-        vantagens = {},
+        vantagens = { lutador = true },
         desvantagens = {},
         pericias = {},
     }
+end
+
+local function selecionarClasse(novoId)
+    local antiga = Classes[ficha.classeId]
+    if antiga then
+        for id in pairs(antiga.vantagensIniciais or {}) do ficha.vantagens[id] = nil end
+        for id in pairs(antiga.periciasIniciais or {}) do ficha.pericias[id] = nil end
+    end
+    ficha.classeId = novoId
+    local nova = Classes[novoId]
+    if nova then
+        for id in pairs(nova.vantagensIniciais or {}) do ficha.vantagens[id] = true end
+        for id in pairs(nova.periciasIniciais or {}) do ficha.pericias[id] = true end
+    end
 end
 
 function Menu.abrir()
@@ -166,13 +191,20 @@ local function calcularPontos()
         if ficha.desvantagens[d.id] then ganhos = ganhos + d.ganho end
     end
     local gastosAttr = (ficha.podanza - 1) + (ficha.hazanza - 1) + (ficha.armanza - 1)
+    local cfgClasse = Classes[ficha.classeId or "guerreiro"]
     local gastosVant = 0
     for _, v in ipairs(VANTAGENS) do
-        if ficha.vantagens[v.id] then gastosVant = gastosVant + v.custo end
+        local gratis = cfgClasse.vantagensIniciais and cfgClasse.vantagensIniciais[v.id]
+        if ficha.vantagens[v.id] and not gratis then
+            gastosVant = gastosVant + v.custo
+        end
     end
     local gastosPeri = 0
     for _, p in ipairs(PERICIAS) do
-        if ficha.pericias[p.id] then gastosPeri = gastosPeri + p.custo end
+        local gratis = cfgClasse.periciasIniciais and cfgClasse.periciasIniciais[p.id]
+        if ficha.pericias[p.id] and not gratis then
+            gastosPeri = gastosPeri + p.custo
+        end
     end
     return 10 + ganhos - gastosAttr - gastosVant - gastosPeri, ganhos
 end
@@ -263,96 +295,142 @@ function Menu.draw(onIniciar, spritesLoaded)
         local pts, ganhos = calcularPontos()
         printSombra("CHARACTER CREATOR", 28, 12, nil, nil, PALETA.ouro)
         printSombra(string.format("Remaining Points: %d   (Disadvantages: +%d / max +4)", pts, ganhos),
-        28, 36, nil, nil, pts >= 0 and PALETA.verdeOk or PALETA.vermelhoErro)
+            28, 36, nil, nil, pts >= 0 and PALETA.verdeOk or PALETA.vermelhoErro)
 
-        -- COLUNA ESQUERDA: SPRITES + ATRIBUTOS + RESUMO
-        drawPainelRPG(28, 66, 364, 184)
-        printSombra("CHOOSE LOOK (Click or A/D):", 40, 74, nil, nil, PALETA.ouro)
+        -- =========================================================
+        -- COLUNA ESQUERDA: CLASSES + SPRITES + ATRIBUTOS + RESUMO
+        -- =========================================================
+        local cfgClasse = Classes[ficha.classeId or "guerreiro"]
 
+        -- 1. Seletor das 3 classes (y = 66)
+        for i, cid in ipairs(ORDEM_CLASSES) do
+            local c = Classes[cid]
+            local bx = 28 + (i - 1) * 124
+            local ativo = (ficha.classeId == cid)
+            addBotao(bx, 66, 116, 34, c.nome,
+                ativo and PALETA.btnAtivoVant or PALETA.btnNeutro,
+                function() selecionarClasse(cid) end, "center")
+        end
+
+        -- 2. Seletor de Visual (y = 108)
+        drawPainelRPG(28, 108, 364, 174)
+        printSombra("CHOOSE LOOK (Click or A/D):", 40, 116, nil, nil, PALETA.ouro)
         for i, vis in ipairs(VISUAIS_HEROI) do
             local col = (i - 1) % 3
             local row = math.floor((i - 1) / 3)
             local sx = 40 + col * 114
-            local sy = 100 + row * 72
+            local sy = 140 + row * 68
             local sel = (i == visualIndex)
-            addBotao(sx, sy, 106, 66, vis.titulo,
-            sel and PALETA.btnAtivoVant or PALETA.btnNeutro,
-            function() selecionarVisual(i) end,
-            "center", imgs[vis.id], 1.65)
+            addBotao(sx, sy, 106, 62, vis.titulo,
+                sel and PALETA.btnAtivoVant or PALETA.btnNeutro,
+                function() selecionarVisual(i) end,
+                "center", imgs[vis.id], 1.55)
         end
 
-        printSombra("ATTRIBUTES (1 to 5)", 28, 260, nil, nil, PALETA.ouro)
+        -- 3. Atributos (y = 290)
+        printSombra("ATTRIBUTES (1 to 5)", 28, 290, nil, nil, PALETA.ouro)
         local attrs = {
             { k = "podanza", nome = "Podanza (Attack)" },
             { k = "hazanza", nome = "Hazanza (Mana / Escape / Feats)" },
             { k = "armanza", nome = "Armanza (Defense / HP)" },
         }
         for i, a in ipairs(attrs) do
-            local ay = 286 + (i - 1) * 40
-            printSombra(a.nome .. ": " .. ficha[a.k], 28, ay + 6)
-            addBotao(308, ay, 38, 32, "-", PALETA.btnVoltar, function()
+            local ay = 314 + (i - 1) * 36
+            printSombra(a.nome .. ": " .. ficha[a.k], 28, ay + 5)
+            addBotao(308, ay, 38, 30, "-", PALETA.btnVoltar, function()
                 if ficha[a.k] > 1 then ficha[a.k] = ficha[a.k] - 1 end
             end, "center")
-            addBotao(354, ay, 38, 32, "+", PALETA.btnJogar, function()
+            addBotao(354, ay, 38, 30, "+", PALETA.btnJogar, function()
                 if ficha[a.k] < 5 and pts > 0 then ficha[a.k] = ficha[a.k] + 1 end
             end, "center")
         end
 
+        -- 4. Resumo da Classe (y = 430)
         local hp = 15 + ficha.armanza * 4 + (ficha.vantagens.mais_vida and 6 or 0)
-        local conj = ficha.vantagens.mago == true
+        local conj = (cfgClasse.podeMagia == true) or (ficha.vantagens.mago == true)
         local mana = conj and (8 + ficha.hazanza * 3 + (ficha.vantagens.mais_mana and 4 or 0)) or 0
-        local feats = 2 + math.floor((ficha.podanza + ficha.hazanza) / 2)
+        local feats = 2 + math.floor((ficha.podanza + ficha.hazanza) / 2) + (ficha.vantagens.mais_feat and 2 or 0)
 
-        drawPainelRPG(28, 414, 364, 178)
-        printSombra("CHARACTER SUMMARY", 42, 424, nil, nil, PALETA.ouro)
-        printSombra(string.format("HP: %d  |  Mana: %d  |  Feats: %d", hp, mana, feats), 42, 452)
-        if conj then
-            printSombra("SPELLS ENABLED!", 42, 482, 225, "left", PALETA.magia)
+        drawPainelRPG(28, 430, 364, 170)
+        printSombra(string.format("CLASS: %s", cfgClasse.nome), 40, 440, 340, "left", PALETA.ouro)
+        printSombra(string.format("HP: %d  |  Mana: %d  |  Feats: %d", hp, mana, feats), 40, 466, 340, "left", PALETA.pergaminho)
+
+        local descClasse
+        if ficha.classeId == "guerreiro" then
+            descClasse = "The warrior starts with better equipment and can use all types of weapons and armor. Their attacks cause one extra die of damage."
+        elseif ficha.classeId == "especialista" then
+            descClasse = "The specialist knows how to open locked chests and can use light and medium gear."
         else
-            printSombra("Requires 'Mage' advantage to cast spells.", 42, 482, 225, "left", PALETA.cinza)
+            descClasse = "The mage has the worst initial equipment, but can cast powerful spells."
         end
-        local sprAtivo = imgs[ficha.sprite]
-        if sprAtivo then
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.draw(sprAtivo, 290, 466, 0, 3.5, 3.5)
-        end
+        printSombra(descClasse, 40, 496, 340, "left", PALETA.cinza)
 
-        -- COLUNA CENTRAL: VANTAGENS (topo) + PERÍCIAS (base)
+        -- =========================================================
+        -- COLUNA CENTRAL: VANTAGENS (16 itens, espaçamento compacto)
+        -- =========================================================
         printSombra("ADVANTAGES", 408, 66, nil, nil, PALETA.verdeOk)
+        local vantPasso = 35
+        local vantAlt   = 32
         for i, v in ipairs(VANTAGENS) do
-            local vy = 90 + (i - 1) * 38
-            local ativo = ficha.vantagens[v.id]
-            addBotao(408, vy, 422, 34, string.format("[%s] %s (%dpt) - %s", ativo and "X" or " ", v.nome, v.custo, v.desc),
-            ativo and PALETA.btnAtivoVant or PALETA.btnNeutro,
-            function()
-                if ativo then ficha.vantagens[v.id] = nil
-                elseif pts >= v.custo then ficha.vantagens[v.id] = true end
-            end)
+            local vy = 88 + (i - 1) * vantPasso
+            local daClasse = cfgClasse.vantagensIniciais and cfgClasse.vantagensIniciais[v.id]
+            local ativo = ficha.vantagens[v.id] or daClasse
+            local tag = daClasse and "CLASS" or (ativo and "X" or " ")
+            local custoTxt = daClasse and "FREE" or (v.custo .. "pt")
+            addBotao(408, vy, 422, vantAlt,
+                string.format("[%s] %s (%s) - %s", tag, v.nome, custoTxt, v.desc),
+                ativo and PALETA.btnAtivoVant or PALETA.btnNeutro,
+                function()
+                    if daClasse then return end -- travado pela classe!
+                    if ativo then ficha.vantagens[v.id] = nil
+                    elseif pts >= v.custo then ficha.vantagens[v.id] = true end
+                end)
         end
 
-        printSombra("SKILLS", 408, 444, nil, nil, PALETA.ciano)
-        for i, p in ipairs(PERICIAS) do
-            local py = 468 + (i - 1) * 38
-            local ativo = ficha.pericias[p.id]
-            addBotao(408, py, 422, 34, string.format("[%s] %s (%dpt) - %s", ativo and "X" or " ", p.nome, p.custo, p.desc),
-            ativo and PALETA.btnAtivoPeri or PALETA.btnNeutro,
-            function()
-                if ativo then ficha.pericias[p.id] = nil
-                elseif pts >= p.custo then ficha.pericias[p.id] = true end
-            end)
-        end
+        -- =========================================================
+        -- COLUNA DIREITA: DESVANTAGENS (topo) + PERÍCIAS (base)
+        -- =========================================================
+        local colDirX = 846
+        local colDirW = 408
+        local desvY0    = 88
+        local desvPasso = 38
+        local desvAlt   = 36
 
-        -- COLUNA DIREITA: DESVANTAGENS
-        printSombra("DISADVANTAGES (+4 pts max)", 846, 66, nil, nil, PALETA.vermelhoErro)
+        printSombra("DISADVANTAGES (+4 pts max)", colDirX, 66, nil, nil, PALETA.vermelhoErro)
         for i, d in ipairs(DESVANTAGENS) do
-            local dy = 90 + (i - 1) * 40
+            local dy = desvY0 + (i - 1) * desvPasso
             local ativo = ficha.desvantagens[d.id]
-            addBotao(846, dy, 408, 36, string.format("[%s] %s (+%dpt) - %s", ativo and "X" or " ", d.nome, d.ganho, d.desc),
-            ativo and PALETA.btnAtivoDesv or PALETA.btnNeutro,
-            function()
-                if ativo then ficha.desvantagens[d.id] = nil
-                elseif ganhos + d.ganho <= 4 then ficha.desvantagens[d.id] = true end
-            end)
+            addBotao(colDirX, dy, colDirW, desvAlt,
+                string.format("[%s] %s (+%dpt) - %s", ativo and "X" or " ", d.nome, d.ganho, d.desc),
+                ativo and PALETA.btnAtivoDesv or PALETA.btnNeutro,
+                function()
+                    if ativo then ficha.desvantagens[d.id] = nil
+                    elseif ganhos + d.ganho <= 4 then ficha.desvantagens[d.id] = true end
+                end)
+        end
+
+        -- Perícias posicionadas dinamicamente abaixo das Desvantagens
+        local yFimDesv      = desvY0 + (#DESVANTAGENS - 1) * desvPasso + desvAlt
+        local ySkillsTitulo = yFimDesv + 16
+        local ySkillsLista  = ySkillsTitulo + 22
+        local skillPasso    = 35
+        local skillAlt      = 32
+
+        printSombra("SKILLS", colDirX, ySkillsTitulo, nil, nil, PALETA.ciano)
+        for i, p in ipairs(PERICIAS) do
+            local py = ySkillsLista + (i - 1) * skillPasso
+            local daClasse = cfgClasse.periciasIniciais and cfgClasse.periciasIniciais[p.id]
+            local ativo = ficha.pericias[p.id] or daClasse
+            local tag = daClasse and "CLASS" or (ativo and "X" or " ")
+            local custoTxt = daClasse and "FREE" or (p.custo .. "pt")
+            addBotao(colDirX, py, colDirW, skillAlt,
+                string.format("[%s] %s (%s) - %s", tag, p.nome, custoTxt, p.desc),
+                ativo and PALETA.btnAtivoPeri or PALETA.btnNeutro,
+                function()
+                    if daClasse then return end -- travado pela classe!
+                    if ativo then ficha.pericias[p.id] = nil
+                    elseif pts >= p.custo then ficha.pericias[p.id] = true end
+                end)
         end
 
         addBotao(28, h - 58, 170, 42, "Back", PALETA.btnVoltar, function() tela = "inicio" end, "center")

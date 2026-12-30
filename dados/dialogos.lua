@@ -57,7 +57,7 @@ return {
         inicio = {
             fala = "Greetings, traveler! The mold and monsters grow thicker on the lower floors.",
             opcoes = {
-                { texto = "Can you bless me?", acao = "bencao_forja", prox = "depois" },
+                { texto = "Can you bless me?", acao = "bencao_forja", prox = "later." },
                 { texto = "See you around", prox = nil },
             }
         },
@@ -78,10 +78,20 @@ return {
     },
     sobrevivente_esgoto = {
         inicio = {
-            fala = "Watch out for the mold and grease down here. The bosses drop great loot and gold!",
+            fala = "Watch out for the mold and grease down here. The bosses drop great loot and gold! But the merchants... the merchants are scum! They double the prices!!!",
             opcoes = {
                 { texto = "Receive the road's blessing", acao = "bencao_forja", prox = nil },
                 { texto = "Press onward", prox = nil },
+            }
+        },
+    },
+    sabio_do_esgoto = {
+        inicio = {
+            fala = "There's a great weapon out there. It belonged to a mighty hero, knight of the castle. His name was Johnny Delgado. I think you might look for it.",
+            opcoes = {
+                { texto = "What's this fearsome weapon?", prox = "It's a spear. It's stronger than the Omandine weapons, the Bosana weapons, all the weapons!",
+                    texto = "Do you now its whereabouts?", prox = "Higher in the castle, close to the terrible Benzac Omandine. Look for the chests!!", prox = nil},
+                { texto = "Go away", prox = nil },
             }
         },
     },

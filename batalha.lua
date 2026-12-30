@@ -4,6 +4,8 @@
 local Efeitos    = require("efeitos")
 local Inventario = require("inventario")
 local Som        = require("som")
+local Armas      = require("dados.armas")
+local Classes    = require("dados.classes")
 
 local Batalha = {
     ativa      = false,
@@ -16,6 +18,88 @@ local Batalha = {
     turnoHeroi = true,
     animTimer  = 0,
 }
+
+local MAESTRIA_DANO = {
+    adaga = 2, lanca = 2, espada = 3, machado = 4, martelo = 4,
+}
+
+local HudStats = {}
+Batalha.HudStats = HudStats
+
+-- Devolve: qtdDados, bonusTotal, textoPronto (ex: "2d6 + 5")
+function HudStats.ataque(h)
+    local dados = 1 -- 1d6 padrao
+    local cfgClasse = Classes[h.classeId or "guerreiro"]
+
+    -- Dados extras: classe Guerreiro, pericia combate, buff Furia
+    if cfgClasse and cfgClasse.dadoExtraDano then dados = dados + 1 end
+    if h.pericias and (h.pericias.combate or h.pericias.luta) then dados = dados + 1 end
+    if (h.buffs and h.buffs.furia and (h.buffs.furia.turnos or 0) > 0)
+        or (h.turnosFuria or 0) > 0 then
+        dados = dados + 1
+    end
+
+    -- Penalidades de dados: medroso ou fragil com <= 50% HP
+    if h.desvantagens and h.desvantagens.medroso then
+        dados = dados - 1
+    end
+    local maxHp = h.maxHp or 1
+    if h.desvantagens and h.desvantagens.fragil and (h.hp or maxHp) <= (maxHp * 0.5) then
+        dados = dados - 1
+    end
+
+    dados = math.max(1, dados)
+
+    -- Bonus fixo: Podanza + arma + maestria + pulo_duplo - lento + buff Podanza
+    local bonus = (h.getPodanza and h:getPodanza()) or h.podanza or 0
+    local arma = h.arma or (h.armaId and Armas[h.armaId]) or nil
+    if arma then
+        bonus = bonus + (arma.bonus or arma.dano or 0)
+        if h.vantagens and arma.subtipo and h.vantagens[arma.subtipo] then
+            bonus = bonus + (MAESTRIA_DANO[arma.subtipo] or 0)
+        end
+    end
+    if h.vantagens and h.vantagens.pulo_duplo then bonus = bonus + 2 end
+    if h.desvantagens and h.desvantagens.lento then bonus = bonus - 2 end
+    if h.buffs and h.buffs.podanza and (h.buffs.podanza.turnos or 0) > 0 then
+        bonus = bonus + (h.buffs.podanza.valor or 0)
+    end
+
+    local sinal = bonus >= 0 and "+" or "-"
+    local texto = (bonus == 0)
+        and string.format("%dd6", dados)
+        or string.format("%dd6 %s %d", dados, sinal, math.abs(bonus))
+    return dados, bonus, texto
+end
+
+-- Devolve: qtdDados, bonusTotal, textoPronto para qualquer pericia
+function HudStats.pericia(h, id)
+    local dados, bonus = 2, 0 -- padrao 2d6
+    local haz = (h.getHazanza and h:getHazanza()) or h.hazanza or 0
+    local bonusNivel = (h.bonusPericia and h.bonusPericia[id]) or 0
+
+    if id == "cura" then
+        dados = 3 -- Healing: 3d6 HP
+        bonus = ((h.vantagens and h.vantagens.mais_vida) and 2 or 0) + bonusNivel
+    elseif id == "magia" then
+        dados = 2
+        bonus = haz + bonusNivel
+    elseif id == "lore" then
+        dados = 2
+        bonus = math.floor(haz / 2) + bonusNivel
+    elseif id == "combate" then
+        dados = 2
+        bonus = ((h.getPodanza and h:getPodanza()) or h.podanza or 0) + bonusNivel
+    else
+        bonus = bonusNivel
+    end
+
+    local sinal = bonus >= 0 and "+" or "-"
+    local texto = (bonus == 0)
+        and string.format("%dd6", dados)
+        or string.format("%dd6 %s %d", dados, sinal, math.abs(bonus))
+    return dados, bonus, texto
+end
 
 function Batalha.iniciar(heroi, tropaInimigos, callbacks)
     Batalha.ativa      = true
@@ -116,6 +200,27 @@ local function listarConsumiveisBatalha()
         end
     end
     return lista
+end
+
+function Batalha.bonusMaestria(heroi, arma)
+    if not arma or not arma.subtipo then return 0 end
+    if heroi.vantagens and heroi.vantagens[arma.subtipo] then
+        return MAESTRIA_DANO[arma.subtipo] or 0
+    end
+    return 0
+end
+
+function Batalha.rolarDados(heroi, qtdBase, tipo)
+    local qtd = qtdBase
+    if tipo == "defesa" and heroi.vantagens and heroi.vantagens.reflexes then qtd = qtd + 1 end
+    if heroi.desvantagens and heroi.desvantagens.medroso then qtd = qtd - 1 end
+    qtd = math.max(1, qtd)
+
+    local dados = {}
+    for i = 1, qtd do dados[i] = math.random(1, 6) end
+    -- Ordem de prioridade: amaldicoado trava o 1º dado em 1; luck trava o último em 6
+    if heroi.vantagens and heroi.vantagens.luck then dados[#dados] = 6 end
+    return dados
 end
 
 local function finalizarTurnoHeroi()
@@ -233,6 +338,29 @@ local function heroiAtacar(usarFeat)
     end
     Batalha.turnoHeroi = false
     finalizarTurnoHeroi()
+end
+
+function Batalha.usarLore(heroi, monstro)
+    local d1, d2 = math.random(1, 6), math.random(1, 6)
+    local total = d1 + d2
+    local cd = monstro.cd or 9
+
+    if total >= cd then
+        local habs = (monstro.habilidades and #monstro.habilidades > 0)
+            and table.concat(monstro.habilidades, ", ")
+            or "None"
+        Batalha.modalLore = {
+            titulo = monstro.nome,
+            linhas = {
+                string.format("Roll: %d + %d = %d (CD %d) - SUCCESS", d1, d2, total, cd),
+                string.format("HP: %d / %d", monstro.hp, monstro.maxHp),
+                string.format("Podanza: %d", monstro.podanza or 0),
+                "Special Abilities: " .. habs,
+            }
+        }
+    else
+        adicionarLog(string.format("Lore failed (%d + %d = %d vs CD %d).", d1, d2, total, cd))
+    end
 end
 
 local function heroiLancarMagia(idMagia)
@@ -418,13 +546,13 @@ function Batalha.mousepressed(mx, my, button, heroi)
             { x = 36,  y = barY + 18, w = 135, h = 46, fn = function() heroiAtacar(false) end },
             { x = 180, y = barY + 18, w = 145, h = 46, fn = function() heroiAtacar(true) end },
             { x = 334, y = barY + 18, w = 125, h = 46, fn = function()
-                    if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then abrirSubmenu("magias")
-                    else adicionarLog("No Magic — trust your steel!") end
-                end },
+                if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then abrirSubmenu("magias")
+                else adicionarLog("No Magic — trust your steel!") end
+            end },
             { x = 36,  y = barY + 74, w = 210, h = 46, fn = function()
-                    if #listarConsumiveisBatalha() == 0 then adicionarLog("No potions/buffs in your backpack!")
-                    else abrirSubmenu("itens") end
-                end },
+                if #listarConsumiveisBatalha() == 0 then adicionarLog("No potions/buffs in your backpack!")
+                else abrirSubmenu("itens") end
+            end },
             { x = 254, y = barY + 74, w = 205, h = 46, fn = tentarFugir },
         }
         for _, b in ipairs(btns) do
@@ -523,9 +651,11 @@ function Batalha.draw(w, h, heroi, sprites)
     UI.barra(hx - 90, hy + 58, 180, 10, heroi.hp, heroi.maxHp, { 0.24, 0.76, 0.32 })
 
     UI.printSombra(string.format("HP: %d/%d  |  MP: %d/%d", heroi.hp or 0, heroi.maxHp or 1, heroi.mana or 0, heroi.maxMana or 0),
-    hx - 130, hy + 74, 260, "center", P.pergaminho)
-    UI.printSombra(string.format("FEATS: %d/%d", heroi.feats or 0, heroi.maxFeats or 1),
-    hx - 130, hy + 94, 260, "center", P.ouro)
+        hx - 130, hy + 74, 260, "center", P.pergaminho)
+
+    local _, _, txtAtk = HudStats.ataque(heroi)
+    UI.printSombra(string.format("FEATS: %d/%d  |  ATK: %s", heroi.feats or 0, heroi.maxFeats or 1, txtAtk),
+        hx - 130, hy + 94, 260, "center", P.ouro)
 
     local buffs = {}
     if (heroi.turnosHazanza or 0) > 0 then table.insert(buffs, "+" .. heroi.buffHazanza .. " HAZ(" .. heroi.turnosHazanza .. "t)") end
@@ -544,19 +674,19 @@ function Batalha.draw(w, h, heroi, sprites)
     if Batalha.menuAberto == "principal" then
         UI.botao(36,  barY + 18, 135, 46, "[1] Attack", P.btnCriar)
         UI.botao(180, barY + 18, 145, 46, string.format("[2] Feat (%d)", heroi.feats or 0),
-        (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
+            (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
         local podeM = heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago)
         UI.botao(334, barY + 18, 125, 46, "[3] Spells", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
         UI.botao(36,  barY + 74, 210, 46, "[4] Potions & Buffs", P.btnJogar)
         UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Boss (No Flee)" or "[5] Flee",
-        temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
+            temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
     elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
         local ehMagia = Batalha.menuAberto == "magias"
         local lista = listaDoMenu(heroi)
         local total = totalPaginas(lista)
         if Batalha.pagina > total then Batalha.pagina = total end
         UI.printSombra(ehMagia and "SPELLS [1-6 or Click]  (ESC back):" or "POTIONS & BUFFS [1-6 or Click]  (ESC back):",
-        38, barY + 12, nil, nil, ehMagia and P.ouro or P.verdeOk)
+            38, barY + 12, nil, nil, ehMagia and P.ouro or P.verdeOk)
         for n = 1, POR_PAGINA do
             local e = entradaDaPagina(lista, n)
             if e then

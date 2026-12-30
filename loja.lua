@@ -256,6 +256,11 @@ function Loja.draw()
 
     local tabY = py + 84
     UI.botao(px + 20, tabY, 130, 28, "Buy", abaAtual == "comprar" and P.btnJogar or P.btnNeutro)
+    local podeEquipar = Inventario.podeUsar(heroiRef, obj)
+    local sufixo = podeEquipar and "" or " [Class Locked]"
+    local corNome = podeEquipar and P.pergaminho or P.vermelhoErro
+    UI.printSombra(string.format("[%d] %s%s", i, obj and obj.nome or it.id, sufixo),
+        px + 30, itemY + 4, nil, nil, corNome)
     UI.botao(px + 160, tabY, 150, 28, "Sell (1/3)", abaAtual == "vender" and P.btnOuro or P.btnNeutro)
 
     UI.printSombra("Your Gold: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 90, painelW - 40, "right", P.ouro)
