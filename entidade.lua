@@ -120,6 +120,7 @@ function Entidade:new(dados)
 
         -- Traços, Habilidades, Chefe, Magias e Flags de Missão
         vantagens      = dados.vantagens or {},
+        dadosExtras    = dados.dadosExtras or dados.dados_extras or 0,
         desvantagens   = dados.desvantagens or {},
         habilidades    = dados.habilidades or {},
         magias         = dados.magias or {},
@@ -434,18 +435,38 @@ function Entidade:receberDano(dano)
     return dano, evento, absorvido
 end
 
+function Entidade:adicionarDadoExtra(qtd)
+    self.dadosExtras = math.max(0, (self.dadosExtras or 0) + (qtd or 1))
+    return self.dadosExtras
+end
+
 function Entidade:rolarDados(qtd)
     local dadosQtd = qtd or 1
     if self.desvantagens and self.desvantagens.medroso then dadosQtd = dadosQtd - 1 end
-    if self.vantagens and self.vantagens.lutador then dadosQtd = dadosQtd + 1 end
+    if self.vantagens and self.vantagens.lutador then
+        local bonusLut = (type(self.vantagens.lutador) == "number") and self.vantagens.lutador or 1
+        dadosQtd = dadosQtd + bonusLut
+    end
 
-    -- Chefes NÃO têm teto de 3d6; mortais respeitam teto 3d6
+    -- Teto base (mortais: até 3d6; chefes: até 6d6)
     if self.ehBoss then
         dadosQtd = math.max(1, math.min(6, dadosQtd))
     else
         dadosQtd = math.max(0, math.min(3, dadosQtd))
     end
-    if dadosQtd == 0 then return 0, "(0)" end
+
+    -- Parâmetro empilhável INFINITAMENTE (+1d6 por ponto, SEM TETO!)
+    local extras = math.max(0, math.floor(self.dadosExtras or 0))
+    if self.vantagens and self.vantagens.dados_extras then
+        if type(self.vantagens.dados_extras) == "number" then
+            extras = extras + math.max(0, math.floor(self.vantagens.dados_extras))
+        elseif self.vantagens.dados_extras == true then
+            extras = extras + 1
+        end
+    end
+    dadosQtd = dadosQtd + extras
+
+    if dadosQtd <= 0 then return 0, "(0)" end
 
     local soma, resultados = 0, {}
     for i = 1, dadosQtd do

@@ -1,0 +1,42 @@
+-- Load it with animated_sprite.lua.
+return {
+  ["cameraPitch"] = 30,
+  ["clips"] = {
+    {
+      ["columns"] = 16,
+      ["fps"] = 10,
+      ["frames"] = 16,
+      ["image"] = "Especialista_Negra_Idle.png",
+      ["loop"] = true,
+      ["name"] = "Idle",
+      ["rows"] = 8,
+    },
+    {
+      ["columns"] = 9,
+      ["fps"] = 10,
+      ["frames"] = 9,
+      ["image"] = "Especialista_Negra_Walk.png",
+      ["loop"] = true,
+      ["name"] = "Walk",
+      ["rows"] = 8,
+    },
+    {
+      ["columns"] = 8,
+      ["fps"] = 10,
+      ["frames"] = 8,
+      ["image"] = "Especialista_Negra_Attack.png",
+      ["loop"] = true,
+      ["name"] = "Attack",
+      ["rows"] = 8,
+    },
+  },
+  ["directions"] = { "S", "SW", "W", "NW", "N", "NE", "E", "SE" },
+  ["frameHeight"] = 128,
+  ["frameWidth"] = 128,
+  ["generator"] = "make_especialista.py (formato Model2Sprite 1.0)",
+  ["name"] = "Especialista_Negra",
+  ["originX"] = 64,
+  ["originY"] = 111,
+  ["pixelsPerUnit"] = 42.109794,
+  ["spacing"] = 0,
+}

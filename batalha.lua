@@ -50,6 +50,17 @@ function HudStats.ataque(h)
 
     dados = math.max(1, dados)
 
+    -- Dados extras empilhaveis infinitamente (+1d6 por ponto, sem teto)
+    local extras = math.max(0, math.floor(h.dadosExtras or 0))
+    if h.vantagens and h.vantagens.dados_extras then
+        if type(h.vantagens.dados_extras) == "number" then
+            extras = extras + math.max(0, math.floor(h.vantagens.dados_extras))
+        elseif h.vantagens.dados_extras == true then
+            extras = extras + 1
+        end
+    end
+    dados = dados + extras
+
     -- Bonus fixo: Podanza + arma + maestria + pulo_duplo - lento + buff Podanza
     local bonus = (h.getPodanza and h:getPodanza()) or h.podanza or 0
     local arma = h.arma or (h.armaId and Armas[h.armaId]) or nil
