@@ -47,7 +47,6 @@ function Save.salvar(heroi, andarAtual, andares)
         hazanza          = heroi.hazanza,
         armanza          = heroi.armanza,
         vantagens        = heroi.vantagens,
-        dadosExtras      = heroi.dadosExtras or 0,
         desvantagens     = heroi.desvantagens,
         nivel            = heroi.nivel,
         xp               = heroi.xp,

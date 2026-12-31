@@ -107,7 +107,6 @@ function Bestiario.criar(id, x, y, bonusNivel)
         maxMana      = manaCalc,
         magias       = mCopy,
         vantagens    = vCopy,
-        dadosExtras  = molde.dadosExtras or molde.dados_extras or 0,
         xpRecompensa = xpCalc,
         ouroDrop     = molde.ouro or { 5, 12 },
         loot         = molde.loot,
