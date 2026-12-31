@@ -12,6 +12,26 @@ local Itens      = require("itens")
 local Inventario = require("inventario")
 local Loja       = require("loja")
 local Camera     = require("camera")
+local AnimatedSprite = require("animated_sprite")
+local knightSheet = nil
+
+local function anexarSpriteAnimado(h)
+    if not h then return end
+    h.visX = h.x
+    h.visY = h.y
+    h.fromX = h.x
+    h.fromY = h.y
+    h.moving = false
+    h.moveTimer = 0
+    h.moveDuration = 0.14
+    if knightSheet and (h.classeId == "guerreiro" or h.sprite == "guerreiro_1" or h.sprite == "guerreiro_2") then
+        h.animSprite = knightSheet:new("Idle")
+        h.animSprite:setDirection("S")
+    else
+        h.animSprite = nil
+    end
+end
+
 local Batalha    = require("batalha")
 local HUD        = require("hud")
 local Dialogos   = require("dialogos")
@@ -280,6 +300,8 @@ local function iniciarAventura(ficha)
         Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 3)
     end
 
+    if heroi and not heroi.animSprite then anexarSpriteAnimado(heroi) end
+    if heroi then heroi.visX, heroi.visY, heroi.moving = heroi.x, heroi.y, false end
     Camera.centralizarAgora(heroi.x, heroi.y)
     if ficha.pularIntro or (heroi.flags and heroi.flags.viuIntro) or andarAtual ~= 0 then
         estadoJogo = "jogo"
@@ -452,6 +474,8 @@ local function mudarAndar(novoNum, spawnCustomX, spawnCustomY)
     heroi.y = spawnCustomY or novoAndar.spawnY or 2
     heroi.feats = heroi.maxFeats
     Efeitos.limpar()
+    if heroi and not heroi.animSprite then anexarSpriteAnimado(heroi) end
+    if heroi then heroi.visX, heroi.visY, heroi.moving = heroi.x, heroi.y, false end
     Camera.centralizarAgora(heroi.x, heroi.y)
     Save.salvar(heroi, andarAtual, andares)
     adicionarLog("Entered: " .. novoAndar.nome)
@@ -509,8 +533,16 @@ local function acaoJogador(nx, ny)
         return
     end
 
+    local dgx, dgy = nx - heroi.x, ny - heroi.y
+    heroi.fromX, heroi.fromY = heroi.x, heroi.y
     heroi.x, heroi.y = nx, ny
-    Som.tocar("passo")
+    heroi.moving = true
+    heroi.moveTimer = 0
+    heroi.moveDuration = 0.14
+    if heroi.animSprite then
+        heroi.animSprite:faceGridIso(dgx, dgy)
+        heroi.animSprite:play("Walk", false, { speed = 1.25 })
+    end
     pegarItensNoChao(andar, heroi.x, heroi.y)
     atualizarInimigosMapa()
 end
@@ -544,6 +576,9 @@ function love.load()
     end
     Som.carregar()
     sprites = Sprites.carregar()
+    if love.filesystem.getInfo("sprites/Knight/Knight.lua") then
+        knightSheet = AnimatedSprite.load("sprites/Knight/Knight.lua")
+    end
     if love.filesystem.getInfo("icon.png") then
         love.window.setIcon(love.image.newImageData("icon.png"))
     end
@@ -578,7 +613,33 @@ function love.update(dt)
     end
 
     if estadoJogo == "jogo" and heroi then
-        Camera.seguir(heroi.x, heroi.y, dt)
+        if heroi.moving then
+            heroi.moveTimer = (heroi.moveTimer or 0) + dt
+            local dur = heroi.moveDuration or 0.14
+            local t = math.min(1, heroi.moveTimer / dur)
+            local ease = t * t * (3 - 2 * t)
+            heroi.visX = (heroi.fromX or heroi.x) + (heroi.x - (heroi.fromX or heroi.x)) * ease
+            heroi.visY = (heroi.fromY or heroi.y) + (heroi.y - (heroi.fromY or heroi.y)) * ease
+            if t >= 1 then
+                heroi.visX, heroi.visY = heroi.x, heroi.y
+                heroi.moving = false
+            end
+        elseif heroi.vivo and not dialogoAtivo() and not lojaAtiva() and not ajudaAtiva() and not fichaAberta then
+            local k = love.keyboard.isDown
+            if k("w", "up") then acaoJogador(heroi.x, heroi.y - 1)
+            elseif k("s", "down") then acaoJogador(heroi.x, heroi.y + 1)
+            elseif k("a", "left") then acaoJogador(heroi.x - 1, heroi.y)
+            elseif k("d", "right") then acaoJogador(heroi.x + 1, heroi.y)
+            elseif heroi.animSprite then
+                heroi.animSprite:play("Idle", false, { speed = 1.0 })
+            end
+        elseif heroi.animSprite then
+            heroi.animSprite:play("Idle", false, { speed = 1.0 })
+        end
+        if heroi.animSprite then
+            heroi.animSprite:update(dt)
+        end
+        Camera.seguir(heroi.visX or heroi.x, heroi.visY or heroi.y, dt)
     end
     Loja.update(dt)
     if timerMensagem > 0 then
@@ -1105,10 +1166,17 @@ local function desenharTela()
 
                 -- 7. Herói
                 if heroi and gx == heroi.x and gy == heroi.y and heroi.vivo then
-                    local imgH = sprites[heroi.sprite] or sprites.guerreiro_1
-                    if imgH then
-                        love.graphics.setColor(1, 1, 1, 1)
-                        love.graphics.draw(imgH, px - halfW, py - Camera.TILE_H - 8, 0, sc, sc)
+                    if heroi.animSprite then
+                        local hpx, hpy = Camera.gridToScreen(heroi.visX or heroi.x, heroi.visY or heroi.y)
+                        local feetY = hpy + Camera.TILE_H * 0.55
+                        heroi.animSprite:drawShadow(hpx, feetY, 0.85)
+                        heroi.animSprite:draw(hpx, feetY, 0.85)
+                    else
+                        local imgH = sprites[heroi.sprite] or sprites.guerreiro_1
+                        if imgH then
+                            love.graphics.setColor(1, 1, 1, 1)
+                            love.graphics.draw(imgH, px - halfW, py - Camera.TILE_H - 8, 0, sc, sc)
+                        end
                     end
                 end
             end
@@ -1165,10 +1233,18 @@ local function desenharTela()
 
         UI.painel(px + 18, py + 48, 232, 412, UI.PALETA.painel, false)
 
-        local sprCorpo = sprites[heroi.sprite] or sprites.guerreiro_1
-        if sprCorpo then
-            love.graphics.setColor(1, 1, 1, 1)
-            love.graphics.draw(sprCorpo, px + 86, py + 62, 0, 4, 4)
+        if heroi.animSprite then
+            local dirAnterior = heroi.animSprite:getDirectionName()
+            heroi.animSprite:setDirection("S")
+            heroi.animSprite:drawShadow(px + 134, py + 168, 1.05)
+            heroi.animSprite:draw(px + 134, py + 168, 1.05)
+            heroi.animSprite:setDirection(dirAnterior)
+        else
+            local sprCorpo = sprites[heroi.sprite] or sprites.guerreiro_1
+            if sprCorpo then
+                love.graphics.setColor(1, 1, 1, 1)
+                love.graphics.draw(sprCorpo, px + 86, py + 62, 0, 4, 4)
+            end
         end
         UI.printSombra("Click: unequip | Drag out: drop", px + 22, py + 186, 224, "center", UI.PALETA.cinza)
 

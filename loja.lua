@@ -256,11 +256,6 @@ function Loja.draw()
 
     local tabY = py + 84
     UI.botao(px + 20, tabY, 130, 28, "Buy", abaAtual == "comprar" and P.btnJogar or P.btnNeutro)
-    local podeEquipar = Inventario.podeUsar(heroiRef, obj)
-    local sufixo = podeEquipar and "" or " [Class Locked]"
-    local corNome = podeEquipar and P.pergaminho or P.vermelhoErro
-    UI.printSombra(string.format("[%d] %s%s", i, obj and obj.nome or it.id, sufixo),
-        px + 30, itemY + 4, nil, nil, corNome)
     UI.botao(px + 160, tabY, 150, 28, "Sell (1/3)", abaAtual == "vender" and P.btnOuro or P.btnNeutro)
 
     UI.printSombra("Your Gold: " .. (heroiRef.ouro or 0) .. " G", px + 20, py + 90, painelW - 40, "right", P.ouro)
@@ -280,7 +275,10 @@ function Loja.draw()
             love.graphics.setColor(0.32, 0.28, 0.24)
             love.graphics.rectangle("line", px + 20, itemY, painelW - 40, 38)
 
-            UI.printSombra(string.format("[%d] %s", i, obj and obj.nome or it.id), px + 30, itemY + 4, nil, nil, P.pergaminho)
+            local podeEquipar = (not obj) or (not Inventario) or Inventario.podeUsar(heroiRef, obj)
+            local sufixo = podeEquipar and "" or " [Class Locked]"
+            local corNome = podeEquipar and P.pergaminho or (P.vermelhoErro or P.vermelho or { 0.92, 0.35, 0.35 })
+            UI.printSombra(string.format("[%d] %s%s", i, obj and obj.nome or it.id, sufixo), px + 30, itemY + 4, nil, nil, corNome)
             UI.printSombra(obj and Itens.descrever(obj) or "", px + 30, itemY + 21, nil, nil, P.ciano)
 
             local podeComprar = (heroiRef.ouro or 0) >= preco

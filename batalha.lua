@@ -334,6 +334,14 @@ local function heroiAtacar(usarFeat)
         Batalha.heroi.featsArmados = (Batalha.heroi.featsArmados or 0) + 1
     end
 
+    if Batalha.heroi and Batalha.heroi.animSprite then
+        Batalha.heroi.animSprite:setDirection("W")
+        Batalha.heroi.animSprite:play("Attack", true, {
+            loop = false,
+            speed = 1.25,
+            onComplete = function(s) s:play("Idle") end
+        })
+    end
     local dano = Batalha.heroi:atacar(alvo)
     if dano == 0 then
         Som.tocar("erro")
@@ -500,6 +508,7 @@ function Batalha.update(dt)
     if Batalha.heroi then
         if (Batalha.heroi.hitFlash or 0) > 0 then Batalha.heroi.hitFlash = math.max(0, Batalha.heroi.hitFlash - dt) end
         if (Batalha.heroi.hitRecuo or 0) > 0 then Batalha.heroi.hitRecuo = math.max(0, Batalha.heroi.hitRecuo - dt * 110) end
+        if Batalha.heroi.animSprite then Batalha.heroi.animSprite:update(dt) end
     end
 end
 
@@ -647,19 +656,32 @@ function Batalha.draw(w, h, heroi, sprites)
 
     -- Herói à direita (24x24 @ 4x = 96x96)
     local hx, hy = w - 270, h * 0.38
-    local sprH = sprites and (sprites[heroi.sprite] or sprites.guerreiro_1)
-    if sprH then
-        local sxShake, syShake = Efeitos.getShakeOffset()
-        local recuo = (heroi.hitRecuo or 0)
-        local dx = hx - 48 + recuo + sxShake
-        local dy = hy - 68 + syShake
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+    local sxShake, syShake = Efeitos.getShakeOffset()
+    local recuo = (heroi.hitRecuo or 0)
+    if heroi.animSprite then
+        heroi.animSprite:setDirection("W")
+        local fx = hx + recuo + sxShake
+        local fy = hy + 28 + syShake
+        heroi.animSprite:drawShadow(fx, fy, 1.30)
+        heroi.animSprite:draw(fx, fy, 1.30)
         if (heroi.hitFlash or 0) > 0 then
             love.graphics.setBlendMode("add")
-            love.graphics.setColor(1, 0.45, 0.40, 0.85)
-            love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+            heroi.animSprite:draw(fx, fy, 1.30, 0.75)
             love.graphics.setBlendMode("alpha")
+        end
+    else
+        local sprH = sprites and (sprites[heroi.sprite] or sprites.guerreiro_1)
+        if sprH then
+            local dx = hx - 48 + recuo + sxShake
+            local dy = hy - 68 + syShake
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+            if (heroi.hitFlash or 0) > 0 then
+                love.graphics.setBlendMode("add")
+                love.graphics.setColor(1, 0.45, 0.40, 0.85)
+                love.graphics.draw(sprH, dx, dy, 0, 4, 4)
+                love.graphics.setBlendMode("alpha")
+            end
         end
     end
 
