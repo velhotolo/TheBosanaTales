@@ -23,6 +23,7 @@ local function registrar(caminho, tipo)
         elseif tipo == "armadura" then
             item.defesa = item.defesa or item.bonus or 1
             item.bonus  = item.defesa
+            item.rd     = item.rd or 0
         elseif tipo == "pocao" or tipo == "buff" then
             item.empilhavel = true
             item.maxPilha   = item.maxPilha or 12
@@ -216,9 +217,14 @@ end
 function Itens.descrever(item)
     if not item then return "" end
     local molde = Itens.catalogo[item.id] or item
+    if molde.tipo == "armadura" then
+        local rd = molde.rd or item.rd or 0
+        local stats = string.format("+%d Def%s", molde.defesa or 0, rd > 0 and (", RD " .. rd) or "")
+        if molde.desc and molde.desc ~= "" then return stats .. " — " .. molde.desc end
+        return stats
+    end
     if molde.desc and molde.desc ~= "" then return molde.desc end
     if molde.tipo == "arma" then return "+" .. (molde.bonus or 0) .. " Damage" end
-    if molde.tipo == "armadura" then return "+" .. (molde.defesa or 0) .. " Defense" end
     if molde.cura then return "+" .. molde.cura .. " HP" end
     if molde.mana then return "+" .. molde.mana .. " Mana" end
     return ""

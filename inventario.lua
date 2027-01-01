@@ -140,7 +140,9 @@ function Inventario.usarSlot(heroi, slotIdx)
             table.remove(heroi.inventario, slotIdx)
         end
         if heroi.recalcularDerivados then heroi:recalcularDerivados(false) end
-        return true, string.format("Equipped armor: %s (+%d Defense)", item.nome, item.defesa or item.bonus or 0)
+        local rdArm = item.rd or 0
+        local rdTxt = rdArm > 0 and string.format(", RD %d", rdArm) or ""
+        return true, string.format("Equipped armor: %s (+%d Defense%s)", item.nome, item.defesa or item.bonus or 0, rdTxt)
 
     elseif item.tipo == "anel" then
         local antigo = heroi.anel

@@ -27,7 +27,7 @@ Pericias.LISTA = {
     {
         id    = "lore",
         nome  = "Lore",
-        custo = 3,
+        custo = 1,
         desc  = "Can know monsters' stats",
     },
 }

@@ -50,6 +50,17 @@ function HudStats.ataque(h)
 
     dados = math.max(1, dados)
 
+    -- Dados extras empilhaveis infinitamente (+1d6 por ponto, sem teto)
+    local extras = math.max(0, math.floor(h.dadosExtras or 0))
+    if h.vantagens and h.vantagens.dados_extras then
+        if type(h.vantagens.dados_extras) == "number" then
+            extras = extras + math.max(0, math.floor(h.vantagens.dados_extras))
+        elseif h.vantagens.dados_extras == true then
+            extras = extras + 1
+        end
+    end
+    dados = dados + extras
+
     -- Bonus fixo: Podanza + arma + maestria + pulo_duplo - lento + buff Podanza
     local bonus = (h.getPodanza and h:getPodanza()) or h.podanza or 0
     local arma = h.arma or (h.armaId and Armas[h.armaId]) or nil
@@ -111,6 +122,11 @@ function Batalha.iniciar(heroi, tropaInimigos, callbacks)
     Batalha.log        = { string.format("Battle started against %d enemy(ies)!", #Batalha.inimigos) }
     Batalha.turnoHeroi = true
     Batalha.animTimer  = 0
+
+    if Batalha.heroi and Batalha.heroi.animSprite then
+        Batalha.heroi.animSprite:setDirection("W")
+        Batalha.heroi.animSprite:play("Idle", true, { loop = true, speed = 1.0 })
+    end
 
     for i, ini in ipairs(Batalha.inimigos) do
         if ini.vivo then Batalha.alvoIndex = i; break end
@@ -260,12 +276,18 @@ local function finalizarTurnoHeroi()
                             ferido.hp = math.min(ferido.maxHp, ferido.hp + mag.potencia)
                             adicionarLog(string.format("%s repaired %s (+%d HP)!", ini.nome, ferido.nome, mag.potencia))
                         else
-                            local dmg = math.max(1, mag.potencia - math.floor(Batalha.heroi:getArmanza() / 2))
-                            Batalha.heroi:receberDano(dmg)
-                            efeitoDanoNoAlvo(Batalha.heroi, dmg, false, { 1.0, 0.35, 0.30 })
-                            Som.tocar("magia", 0.85)
-                            adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
-                            if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
+                            local rdArm = (Batalha.heroi.armadura and Batalha.heroi.armadura.rd) or 0
+                            local dmg = math.max(0, mag.potencia - math.floor(Batalha.heroi:getArmanza() / 2) - rdArm)
+                            if dmg > 0 then
+                                Batalha.heroi:receberDano(dmg)
+                                efeitoDanoNoAlvo(Batalha.heroi, dmg, false, { 1.0, 0.35, 0.30 })
+                                Som.tocar("magia", 0.85)
+                                adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
+                                if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
+                            else
+                                Som.tocar("erro", 1.15)
+                                adicionarLog(string.format("%s cast %s, absorbed by your armor RD!", ini.nome, mag.nome))
+                            end
                             -- Toxic / venomous monster spells inflict Poison (curable by Pure Antidote!)
                             local mLow = tostring(mag.nome or ""):lower()
                             if Batalha.heroi.vivo and (mLow:find("venom") or mLow:find("toxic") or mLow:find("spore") or mLow:find("acid") or mLow:find("chemical")) then
@@ -284,11 +306,20 @@ local function finalizarTurnoHeroi()
                 end
 
                 if not usouMagia then
-                    local dano = ini:atacar(Batalha.heroi)
-                    efeitoDanoNoAlvo(Batalha.heroi, dano, false, { 1.0, 0.28, 0.24 })
-                    Som.tocar("dano_heroi")
-                    adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
-                    if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.14) end
+                    local dano, strAtk, _, _, _, _, critico = ini:atacar(Batalha.heroi)
+                    if dano > 0 then
+                        efeitoDanoNoAlvo(Batalha.heroi, dano, critico, critico and { 1.0, 0.85, 0.25 } or { 1.0, 0.28, 0.24 })
+                        Som.tocar(critico and "critico" or "dano_heroi")
+                        if critico then
+                            adicionarLog(string.format("CRITICAL %s! %s attacked (-%d HP)!", strAtk or "", ini.nome, dano))
+                        else
+                            adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
+                        end
+                        if Efeitos and Efeitos.shake then Efeitos.shake(critico and 6 or 3, critico and 0.22 or 0.14) end
+                    else
+                        Som.tocar("erro", 1.15)
+                        adicionarLog(string.format("%s attacked, blocked by your armor!", ini.nome))
+                    end
                 end
             end
 
@@ -339,23 +370,32 @@ local function heroiAtacar(usarFeat)
         Batalha.heroi.animSprite:play("Attack", true, {
             loop = false,
             speed = 1.25,
-            onComplete = function(s) s:play("Idle") end
+            onComplete = function(s) s:play("Idle", true, { loop = true, speed = 1.0 }) end
         })
     end
-    local dano = Batalha.heroi:atacar(alvo)
+    local dano, strAtk, _, _, _, _, critico, limCrit = Batalha.heroi:atacar(alvo)
     if dano == 0 then
         Som.tocar("erro")
         adicionarLog("Your strike missed or was completely blocked!")
     else
-        efeitoDanoNoAlvo(alvo, dano, usarFeat, usarFeat and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
-        if usarFeat then
+        local destaque = usarFeat or critico
+        efeitoDanoNoAlvo(alvo, dano, destaque, destaque and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
+        if destaque then
             Som.tocar("critico")
-            if Efeitos and Efeitos.shake then Efeitos.shake(7, 0.22) end
+            if Efeitos and Efeitos.shake then Efeitos.shake(critico and 8 or 7, 0.24) end
         else
             Som.tocar("golpe")
             if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.11) end
         end
-        adicionarLog(string.format("You hit %s (-%d HP)!", alvo.nome, dano))
+        if critico then
+            if (limCrit or 6) < 6 then
+                adicionarLog(string.format("IMPROVED CRIT %s (%d,%d+)! Hit %s (-%d HP)!", strAtk or "", limCrit, limCrit, alvo.nome, dano))
+            else
+                adicionarLog(string.format("CRITICAL %s! Hit %s (-%d HP)!", strAtk or "", alvo.nome, dano))
+            end
+        else
+            adicionarLog(string.format("You hit %s (-%d HP)!", alvo.nome, dano))
+        end
     end
     if not alvo.vivo then
         adicionarLog(alvo.nome .. " was defeated!")
@@ -508,7 +548,13 @@ function Batalha.update(dt)
     if Batalha.heroi then
         if (Batalha.heroi.hitFlash or 0) > 0 then Batalha.heroi.hitFlash = math.max(0, Batalha.heroi.hitFlash - dt) end
         if (Batalha.heroi.hitRecuo or 0) > 0 then Batalha.heroi.hitRecuo = math.max(0, Batalha.heroi.hitRecuo - dt * 110) end
-        if Batalha.heroi.animSprite then Batalha.heroi.animSprite:update(dt) end
+        if Batalha.heroi.animSprite then
+            local cur = Batalha.heroi.animSprite.clipName
+            if cur ~= "Attack" and cur ~= "Idle" then
+                Batalha.heroi.animSprite:play("Idle", true, { loop = true, speed = 1.0 })
+            end
+            Batalha.heroi.animSprite:update(dt)
+        end
     end
 end
 

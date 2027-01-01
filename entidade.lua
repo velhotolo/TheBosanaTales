@@ -120,6 +120,7 @@ function Entidade:new(dados)
 
         -- Traços, Habilidades, Chefe, Magias e Flags de Missão
         vantagens      = dados.vantagens or {},
+        dadosExtras    = dados.dadosExtras or dados.dados_extras or 0,
         desvantagens   = dados.desvantagens or {},
         habilidades    = dados.habilidades or {},
         magias         = dados.magias or {},
@@ -434,27 +435,59 @@ function Entidade:receberDano(dano)
     return dano, evento, absorvido
 end
 
-function Entidade:rolarDados(qtd)
+function Entidade:adicionarDadoExtra(qtd)
+    self.dadosExtras = math.max(0, (self.dadosExtras or 0) + (qtd or 1))
+    return self.dadosExtras
+end
+
+-- Limite de critico fisico por classe/nivel (6 para todos; Especialista: 4 no Nv 10, 3 no Nv 20)
+function Entidade:getLimiteCritico()
+    if not self.ehMonstro and self.classeId == "especialista" then
+        local nv = self.nivel or 1
+        if nv >= 20 then return 3 end
+        if nv >= 10 then return 4 end
+    end
+    return 6
+end
+
+function Entidade:rolarDados(qtd, limiteCrit)
     local dadosQtd = qtd or 1
     if self.desvantagens and self.desvantagens.medroso then dadosQtd = dadosQtd - 1 end
-    if self.vantagens and self.vantagens.lutador then dadosQtd = dadosQtd + 1 end
+    if self.vantagens and self.vantagens.lutador then
+        local bonusLut = (type(self.vantagens.lutador) == "number") and self.vantagens.lutador or 1
+        dadosQtd = dadosQtd + bonusLut
+    end
 
-    -- Chefes NÃO têm teto de 3d6; mortais respeitam teto 3d6
+    -- Teto base (mortais: até 3d6; chefes: até 6d6)
     if self.ehBoss then
         dadosQtd = math.max(1, math.min(6, dadosQtd))
     else
         dadosQtd = math.max(0, math.min(3, dadosQtd))
     end
-    if dadosQtd == 0 then return 0, "(0)" end
 
-    local soma, resultados = 0, {}
+    -- Parâmetro empilhável INFINITAMENTE (+1d6 por ponto, SEM TETO!)
+    local extras = math.max(0, math.floor(self.dadosExtras or 0))
+    if self.vantagens and self.vantagens.dados_extras then
+        if type(self.vantagens.dados_extras) == "number" then
+            extras = extras + math.max(0, math.floor(self.vantagens.dados_extras))
+        elseif self.vantagens.dados_extras == true then
+            extras = extras + 1
+        end
+    end
+    dadosQtd = dadosQtd + extras
+
+    local limCrit = limiteCrit or 6
+    if dadosQtd <= 0 then return 0, "(0)", 0 end
+
+    local soma, resultados, qtdCrit = 0, {}, 0
     for i = 1, dadosQtd do
         local v = math.random(1, 6)
         if i == 1 and self.desvantagens and self.desvantagens.amaldicoado then v = 1 end
+        if v >= limCrit then qtdCrit = qtdCrit + 1 end
         soma = soma + v
         table.insert(resultados, tostring(v))
     end
-    return soma, "(" .. table.concat(resultados, "+") .. ")"
+    return soma, "(" .. table.concat(resultados, "+") .. ")", qtdCrit
 end
 
 function Entidade:atacar(alvo)
@@ -465,21 +498,31 @@ function Entidade:atacar(alvo)
     end
 
     local bonusArma = (self.arma and (self.arma.bonus or self.arma.dano)) or 0
-    local poderTotal = self:getPodanza() + bonusArma
+    local poderBase = self:getPodanza() + bonusArma
+    local poderTotal = poderBase
     if self.desvantagens and self.desvantagens.lento then poderTotal = math.max(0, poderTotal - 2) end
 
-    local rolAtk, strAtk = self:rolarDados(dadosAtk)
+    local limCrit = self:getLimiteCritico()
+    local rolAtk, strAtk, qtdCritAtk = self:rolarDados(dadosAtk, limCrit)
     local rolDef, strDef = alvo:rolarDados(1)
+
+    -- Critico fisico universal: dois (ou mais) dados >= limCrit (6,6 padrao; Especialista: 4,4 Nv 10 / 3,3 Nv 20)
+    -- Soma Poder + bonus da arma mais uma vez. Nao se aplica a magia.
+    local critico = ((qtdCritAtk or 0) >= 2)
+    local bonusCrit = critico and poderBase or 0
 
     local defTotal = alvo:getArmanza()
     if alvo.armadura then
         defTotal = defTotal + (alvo.armadura.defesa or alvo.armadura.bonus or 0)
     end
 
-    local danoFinal = math.max(1, (rolAtk + poderTotal) - (rolDef + defTotal))
+    local danoFinal = math.max(1, (rolAtk + poderTotal + bonusCrit) - (rolDef + defTotal))
     danoFinal = Traits.aplicar(self, "onAttack", danoFinal)
     if danoFinal > 0 then
         danoFinal = Traits.aplicar(alvo, "onDefense", danoFinal)
+        if alvo.armadura and (alvo.armadura.rd or 0) > 0 then
+            danoFinal = math.max(0, danoFinal - alvo.armadura.rd)
+        end
         if (alvo.turnosArmadura or 0) > 0 then
             local abs = (alvo.absorcaoArmadura and alvo.absorcaoArmadura > 0) and alvo.absorcaoArmadura or 3
             danoFinal = math.max(0, danoFinal - abs)
@@ -508,7 +551,7 @@ function Entidade:atacar(alvo)
     self.featsArmados = 0
     if (self.turnosFuria or 0) <= 0 then self.buffFuria = 0 end
 
-    return danoAplicado, strAtk, poderTotal, strDef, eventoAlvo, manaAbsorvida
+    return danoAplicado, strAtk, poderTotal, strDef, eventoAlvo, manaAbsorvida, critico, limCrit
 end
 
 function Entidade:lancarMagia(idMagia, alvos, alvoUnico)

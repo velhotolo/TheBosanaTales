@@ -13,7 +13,29 @@ local Inventario = require("inventario")
 local Loja       = require("loja")
 local Camera     = require("camera")
 local AnimatedSprite = require("animated_sprite")
-local knightSheet = nil
+local heroSheets = {}
+
+local HERO_SHEET_PATHS = {
+    guerreiro_1 = "sprites/Knight/Knight.lua",
+    guerreiro_2 = "sprites/Knight/Knight.lua",
+    ladino_1    = "sprites/especialista/Especialista_Caucasiana/Especialista_Caucasiana.lua",
+    ladino_2    = "sprites/especialista/Especialista_Negra/Especialista_Negra.lua",
+    mago_1      = "sprites/sprites_mago/Mago/Mago_Caucasiana/Mago_Caucasiana.lua",
+    mago_2      = "sprites/sprites_mago/Mago/Mago_Negra/Mago_Negra.lua",
+}
+
+local function carregarHeroSheets()
+    heroSheets = {}
+    local cache = {}
+    for id, caminho in pairs(HERO_SHEET_PATHS) do
+        if love.filesystem.getInfo(caminho) then
+            if not cache[caminho] then
+                cache[caminho] = AnimatedSprite.load(caminho)
+            end
+            heroSheets[id] = cache[caminho]
+        end
+    end
+end
 
 local function anexarSpriteAnimado(h)
     if not h then return end
@@ -24,8 +46,20 @@ local function anexarSpriteAnimado(h)
     h.moving = false
     h.moveTimer = 0
     h.moveDuration = 0.14
-    if knightSheet and (h.classeId == "guerreiro" or h.sprite == "guerreiro_1" or h.sprite == "guerreiro_2") then
-        h.animSprite = knightSheet:new("Idle")
+
+    local sheet = heroSheets[h.sprite]
+    if not sheet then
+        if h.classeId == "especialista" then
+            sheet = heroSheets.ladino_1
+        elseif h.classeId == "mago" then
+            sheet = heroSheets.mago_1
+        else
+            sheet = heroSheets.guerreiro_1
+        end
+    end
+
+    if sheet then
+        h.animSprite = sheet:new("Idle")
         h.animSprite:setDirection("S")
     else
         h.animSprite = nil
@@ -576,8 +610,9 @@ function love.load()
     end
     Som.carregar()
     sprites = Sprites.carregar()
-    if love.filesystem.getInfo("sprites/Knight/Knight.lua") then
-        knightSheet = AnimatedSprite.load("sprites/Knight/Knight.lua")
+    carregarHeroSheets()
+    if Menu.setAnimSheets then
+        Menu.setAnimSheets(heroSheets)
     end
     if love.filesystem.getInfo("icon.png") then
         love.window.setIcon(love.image.newImageData("icon.png"))
@@ -588,6 +623,10 @@ end
 function love.update(dt)
     atualizarMusicaEstado()
     Som.update(dt)
+    if estadoJogo == "menu" then
+        if Menu.update then Menu.update(dt) end
+        return
+    end
     if estadoJogo == "intro" then
         introTimer = introTimer + dt
         local w, h = love.graphics.getDimensions()

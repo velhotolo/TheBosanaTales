@@ -19,8 +19,8 @@ return {
     especialista = {
         id = "especialista",
         nome = "Specialist",
-        desc = "Starts with lockpicking. Uses light/medium gear and agile blades.",
-        resumoBonus = "Free: Lockpicking",
+        desc = "Starts with lockpicking and improved critic (4,4 Lv10 / 3,3 Lv20). Uses light/medium gear and agile blades.",
+        resumoBonus = "Free: Lockpicking | Improved Critic",
         resumoGear = "Gear: Daggers, Spears | Light/Med armor",
         podeMagia = false,
         vantagensIniciais = {},

@@ -4,6 +4,7 @@
 -- Main fields:
 --   nome, sprite (24x24), pod, haz, arm, maxHp, xp, ouro = {min, max}
 --   ehBoss = true (no 3d6 dice cap and prevents fleeing)
+--   dadosExtras = N (adds +Nd6 with NO CAP, infinitely stackable; also works as vantagens = { dados_extras = N })
 --   magias = { { nome, custo, tipo = "ataque"|"cura", potencia, chanceUso } }
 --   loot   = { item = "id_em_dados", chance = 0..100 }
 -- =========================================================================

@@ -80,7 +80,7 @@ function Nivel.subir(h, armasCatalogo, recalcularFn)
     local ganho = Nivel.obterGanho(classeRef, h.nivel) or {}
     local resumo = { "LEVEL UP! Alcancou o Nivel " .. h.nivel .. "!" }
 
-    -- 1. HP rolado (1d6, 1d4, 1d5, 1d3 ou 0)
+    -- 1. HP rolado (1d8, 1d6, 1d3 ou 0)
     if ganho.hpDado and ganho.hpDado > 0 then
         local rolado = math.random(1, ganho.hpDado)
         h.hpRoladoNivel = (h.hpRoladoNivel or 0) + rolado

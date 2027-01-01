@@ -83,7 +83,9 @@ function HUD.draw(hero, andar, totalFloors, currentFloor, combatLog, inventoryOp
     local anelNome = (hero.anel and hero.anel.nome) or "None"
     UI.printSombra(string.format("Weapon: %s (+%d)", arma.nome or "Unarmed", arma.bonus or 0),
         26, 112, 325, "left", P.ouroBrilho)
-    UI.printSombra(string.format("Armor: %s (+%d)", armadura.nome or "Rags", armadura.defesa or armadura.bonus or 0),
+    local rdArm = armadura.rd or 0
+    local rdTxt = rdArm > 0 and string.format(", RD %d", rdArm) or ""
+    UI.printSombra(string.format("Armor: %s (+%d%s)", armadura.nome or "Rags", armadura.defesa or armadura.bonus or 0, rdTxt),
         26, 134, 325, "left", P.ouroBrilho)
     UI.printSombra("Ring: " .. anelNome, 26, 156, 325, "left", P.ciano)
 

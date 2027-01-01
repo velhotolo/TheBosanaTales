@@ -14,6 +14,46 @@ local PERICIAS     = Pericias.LISTA
 local Menu = {}
 local tela = "inicio"
 local botoes = {}
+local animSheets = {}
+local previewAnim = nil
+local previewId = nil
+local iconAnims = {}
+local premadeAnims = {}
+
+local function sincronizarPreviewAnim(spriteId)
+    if previewId == spriteId and previewAnim then return end
+    previewId = spriteId
+    local sheet = animSheets and animSheets[spriteId]
+    if sheet then
+        previewAnim = sheet:new("Idle")
+        previewAnim:setDirection("S")
+    else
+        previewAnim = nil
+    end
+end
+
+function Menu.setAnimSheets(sheets)
+    animSheets = sheets or {}
+    iconAnims = {}
+    premadeAnims = {}
+    previewAnim = nil
+    previewId = nil
+    for id, sheet in pairs(animSheets) do
+        local ic = sheet:new("Idle")
+        ic:setDirection("S")
+        iconAnims[id] = ic
+    end
+end
+
+function Menu.update(dt)
+    if tela == "criar" and previewAnim then
+        previewAnim:update(dt)
+    elseif tela == "escolher" then
+        for _, anim in pairs(premadeAnims) do
+            anim:update(dt)
+        end
+    end
+end
 
 -- 6 visuais livres (o jogador escolhe o sprite e monta a ficha como quiser!)
 local VISUAIS_HEROI = {
@@ -97,7 +137,16 @@ local function drawBotaoRPG(b)
 
     local font = love.graphics.getFont()
     local fh = font:getHeight()
-    if b.spriteImg then
+    if b.animIcon then
+        love.graphics.setColor(1, 1, 1, 1)
+        local sc = b.animScale or 0.42
+        local cx = math.floor(x + w * 0.5)
+        local cy = math.floor(y + h - fh - 7)
+        b.animIcon:draw(cx, cy, sc)
+        if b.label and b.label ~= "" then
+            printSombra(b.label, x + 2, y + h - fh - 4, w - 4, "center", hover and PALETA.ouro or PALETA.pergaminho)
+        end
+    elseif b.spriteImg then
         love.graphics.setColor(1, 1, 1, 1)
         local sc = b.spriteScale or 1.8
         local sw = 24 * sc
@@ -209,16 +258,18 @@ local function calcularPontos()
     return 10 + ganhos - gastosAttr - gastosVant - gastosPeri, ganhos
 end
 
-local function addBotao(x, y, w, h, label, cor, acao, align, spriteImg, spriteScale)
+local function addBotao(x, y, w, h, label, cor, acao, align, spriteImg, spriteScale, animIcon, animScale)
     table.insert(botoes, {
         x = x, y = y, w = w, h = h, label = label, cor = cor,
-        acao = acao, align = align, spriteImg = spriteImg, spriteScale = spriteScale
+        acao = acao, align = align, spriteImg = spriteImg, spriteScale = spriteScale,
+        animIcon = animIcon, animScale = animScale
     })
 end
 
 local function selecionarVisual(idx)
     visualIndex = ((idx - 1) % #VISUAIS_HEROI) + 1
     ficha.sprite = VISUAIS_HEROI[visualIndex].id
+    sincronizarPreviewAnim(ficha.sprite)
 end
 
 function Menu.keypressed(key)
@@ -272,10 +323,20 @@ function Menu.draw(onIniciar, spritesLoaded)
             local py = 80 + row * 244
             drawPainelRPG(px, py, 460, 224)
 
-            local spr = imgs[p.sprite]
-            if spr then
-                love.graphics.setColor(1, 1, 1, 1)
-                love.graphics.draw(spr, px + 362, py + 22, 0, 3, 3)
+            local pSheet = animSheets and animSheets[p.sprite]
+            if pSheet then
+                if not premadeAnims[i] then
+                    premadeAnims[i] = pSheet:new("Idle")
+                    premadeAnims[i]:setDirection("S")
+                end
+                premadeAnims[i]:drawShadow(px + 398, py + 132, 0.95)
+                premadeAnims[i]:draw(px + 398, py + 132, 0.95)
+            else
+                local spr = imgs[p.sprite]
+                if spr then
+                    love.graphics.setColor(1, 1, 1, 1)
+                    love.graphics.draw(spr, px + 362, py + 22, 0, 3, 3)
+                end
             end
 
             printSombra(p.nome, px + 18, py + 16, nil, nil, PALETA.ouro)
@@ -324,7 +385,7 @@ function Menu.draw(onIniciar, spritesLoaded)
             addBotao(sx, sy, 106, 62, vis.titulo,
                 sel and PALETA.btnAtivoVant or PALETA.btnNeutro,
                 function() selecionarVisual(i) end,
-                "center", imgs[vis.id], 1.55)
+                "center", imgs[vis.id], 1.55, iconAnims[vis.id], 0.42)
         end
 
         -- 3. Atributos (y = 290)
@@ -352,18 +413,34 @@ function Menu.draw(onIniciar, spritesLoaded)
         local feats = 2 + math.floor((ficha.podanza + ficha.hazanza) / 2) + (ficha.vantagens.mais_feat and 2 or 0)
 
         drawPainelRPG(28, 430, 364, 170)
-        printSombra(string.format("CLASS: %s", cfgClasse.nome), 40, 440, 340, "left", PALETA.ouro)
-        printSombra(string.format("HP: %d  |  Mana: %d  |  Feats: %d", hp, mana, feats), 40, 466, 340, "left", PALETA.pergaminho)
+        printSombra(string.format("CLASS: %s", cfgClasse.nome), 40, 440, 224, "left", PALETA.ouro)
+        printSombra(string.format("HP: %d | MP: %d | Ft: %d", hp, mana, feats), 40, 464, 224, "left", PALETA.pergaminho)
 
         local descClasse
         if ficha.classeId == "guerreiro" then
-            descClasse = "The warrior starts with better equipment and can use all types of weapons and armor. Their attacks cause one extra die of damage."
+            descClasse = "Better initial gear, uses all weapons/armor, +1 attack die."
         elseif ficha.classeId == "especialista" then
-            descClasse = "The specialist knows how to open locked chests and can use light and medium gear."
+            descClasse = "Opens locked chests, light/med gear, improved critic (4,4 Lv10 / 3,3 Lv20)."
         else
-            descClasse = "The mage has the worst initial equipment, but can cast powerful spells."
+            descClasse = "Weak initial gear, but casts powerful arcane spells."
         end
-        printSombra(descClasse, 40, 496, 340, "left", PALETA.cinza)
+        printSombra(descClasse, 40, 492, 224, "left", PALETA.cinza)
+
+        -- Moldura de Preview 3D em animação Idle do Look selecionado
+        sincronizarPreviewAnim(ficha.sprite)
+        local pvx, pvy, pvw, pvh = 272, 440, 110, 150
+        love.graphics.setColor(0.08, 0.07, 0.10, 0.92)
+        love.graphics.rectangle("fill", pvx, pvy, pvw, pvh, 4, 4)
+        love.graphics.setColor(0.50, 0.45, 0.36, 0.85)
+        love.graphics.rectangle("line", pvx, pvy, pvw, pvh, 4, 4)
+        printSombra("PREVIEW", pvx, pvy + 4, pvw, "center", PALETA.ouro)
+        if previewAnim then
+            previewAnim:drawShadow(pvx + pvw * 0.5, pvy + pvh - 22, 1.05)
+            previewAnim:draw(pvx + pvw * 0.5, pvy + pvh - 22, 1.05)
+        elseif imgs[ficha.sprite] then
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(imgs[ficha.sprite], pvx + 19, pvy + 40, 0, 3, 3)
+        end
 
         -- =========================================================
         -- COLUNA CENTRAL: VANTAGENS (16 itens, espaçamento compacto)
