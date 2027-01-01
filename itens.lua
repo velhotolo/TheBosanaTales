@@ -208,6 +208,30 @@ function Itens.aplicarConsumivel(item, alvo)
             alvo.turnosHazanza = math.max(alvo.turnosHazanza or 0, b.turnos)
             return true, string.format("%s received Bosano Blessing (+%d POD/ARM/HAZ for %d turns)!",
                 alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "veneno" then
+            alvo.buffVenenoArma   = math.max(alvo.buffVenenoArma or 0, b.valor)
+            alvo.turnosVenenoArma = math.max(alvo.turnosVenenoArma or 0, b.turnos)
+            return true, string.format("%s coated weapon in Venom Oil (+%d poison dmg/hit for %d turns)!",
+                alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "defesa_dado" then
+            alvo.buffDefesaDado   = math.max(alvo.buffDefesaDado or 0, b.valor)
+            alvo.turnosDefesaDado = math.max(alvo.turnosDefesaDado or 0, b.turnos)
+            return true, string.format("%s gained +%dd6 defense for %d turns!", alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "mana_regen" then
+            alvo.buffManaRegen   = math.max(alvo.buffManaRegen or 0, b.valor)
+            alvo.turnosManaRegen = math.max(alvo.turnosManaRegen or 0, b.turnos)
+            return true, string.format("%s will restore +%d Mana/turn for %d turns!", alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "luck" then
+            alvo.turnosLuck = math.max(alvo.turnosLuck or 0, b.turnos)
+            return true, string.format("%s is blessed by Lucky Dust (one die rolls 6 for %d turns)!", alvo.nome, b.turnos)
+        elseif b.tipo == "espinhos" then
+            alvo.buffEspinhos   = math.max(alvo.buffEspinhos or 0, b.valor)
+            alvo.turnosEspinhos = math.max(alvo.turnosEspinhos or 0, b.turnos)
+            return true, string.format("%s gained Thorn Oil (reflects %d dmg for %d turns)!", alvo.nome, b.valor, b.turnos)
+        elseif b.tipo == "roubo_vida" then
+            alvo.buffRouboVida   = math.max(alvo.buffRouboVida or 0, b.valor)
+            alvo.turnosRouboVida = math.max(alvo.turnosRouboVida or 0, b.turnos)
+            return true, string.format("%s drank Vampiric Draught (heals +%d HP/hit for %d turns)!", alvo.nome, b.valor, b.turnos)
         end
     end
 

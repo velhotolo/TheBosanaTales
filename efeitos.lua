@@ -13,7 +13,7 @@ local Camera = require("camera")
 local fonteDano = nil
 
 function Efeitos.shake(forca, duracao)
-    Efeitos.shakeForca = math.max(Efeitos.shakeForca or 0, forca or 10)
+    Efeitos.shakeForca = math.max(Efeitos.shakeForca or 0, forca or 5)
     Efeitos.shakeTimer = math.max(Efeitos.shakeTimer or 0, duracao or 0.15)
 end
 

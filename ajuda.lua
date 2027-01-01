@@ -97,11 +97,11 @@ function Ajuda.draw()
         },
         [3] = {
             "FEATS & SPELLS",
-            "• In battle, [2] Feat spends 1 Feat point to add +1d6 to your attack.",
-            "• Your Feats are fully restored at the Village Fountain or when descending stairs.",
-            "• Mages (or heroes with the Mage advantage) unlock 16 spells from Lv. 1 to 20.",
-            "• Area spells (Nuvem, Tentacolayn, Blizzardayn, Meteorayn) hit the ENTIRE group!",
-            "• Use [4] Potions & Buffs during battle to heal or activate temporary bonuses."
+            "• [2] Feat spends 1 Feat point for +1d6 attack. Physical crits trigger on 6,6+ (Esp: 4,4+ Lv10 / 3,3+ Lv20).",
+            "• [6] Skills opens active class abilities and the Healing skill (3d6, 5-turn combat CD).",
+            "• [L] Lore reveals a monster's HP, attributes, spells and loot if you have Lore.",
+            "• Mages (or Mage trait) unlock 26 spells from Lv. 1 to 49, including area spells.",
+            "• Medium & Heavy armor grant Defense + Damage Reduction (RD) against attacks & enemy spells."
         },
         [4] = {
             "WEAPONS, ARMOR, RINGS, POTIONS & BUFFS",

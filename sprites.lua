@@ -844,7 +844,12 @@ function Sprites.carregar()
         local png = "assets/" .. nome .. ".png"
         if love.filesystem.getInfo(png) then
             local img = love.graphics.newImage(png)
-            img:setFilter("nearest", "nearest")
+            local sw, sh = img:getDimensions()
+            if sw > 48 or sh > 48 then
+                img:setFilter("linear", "linear")
+            else
+                img:setFilter("nearest", "nearest")
+            end
             S[nome] = img
         end
     end

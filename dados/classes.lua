@@ -2,7 +2,7 @@ return {
     guerreiro = {
         id = "guerreiro",
         nome = "Warrior",
-        desc = "Starts with Fighter advantage (+1d6 physical). Uses all weapons and armor.",
+        desc = "Starts with Fighter advantage (+1d6 physical) and Podanza 2. Uses all weapons and armor.",
         resumoBonus = "Free: Fighter (+1d6 physical)",
         resumoGear = "Gear: All weapons | All armor",
         podeMagia = false,
@@ -19,7 +19,7 @@ return {
     especialista = {
         id = "especialista",
         nome = "Specialist",
-        desc = "Starts with lockpicking and improved critic (4,4 Lv10 / 3,3 Lv20). Uses light/medium gear and agile blades.",
+        desc = "Starts with lockpicking, improved critic (4,4 Lv10 / 3,3 Lv20) and Hanzanza 2. Uses light/medium gear and agile blades.",
         resumoBonus = "Free: Lockpicking | Improved Critic",
         resumoGear = "Gear: Daggers, Spears | Light/Med armor",
         podeMagia = false,

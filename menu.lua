@@ -4,8 +4,68 @@
 local Traits   = require("traits")
 local Pericias = require("pericias")
 local Sprites  = require("sprites")
-local Classes  = require("dados.classes")
+local Classes    = require("dados.classes")
+local Progressao = require("dados.progressao")
 local ORDEM_CLASSES = { "guerreiro", "especialista", "mago" }
+
+-- Le os bonus gratis de nivel 1 diretamente de dados/progressao.lua ([1])
+local function bonusNivel1(classeId)
+    local tab = Progressao[classeId or "guerreiro"]
+    local g = tab and tab[1]
+    if not g then return { pod = 0, han = 0, arm = 0, feats = 0, raw = nil } end
+    return {
+        pod   = g.pod or 0,
+        han   = g.han or g.haz or 0,
+        arm   = g.arm or 0,
+        feats = g.feats or 0,
+        raw   = g,
+    }
+end
+
+local function copiarTabelaSimples(t)
+    local out = {}
+    for k, v in pairs(t or {}) do out[k] = v end
+    return out
+end
+
+local function aplicarBonusNivel1NaFicha(base)
+    local cid = base.classeId or "guerreiro"
+    local b = bonusNivel1(cid)
+    local novo = {}
+    for k, v in pairs(base) do
+        if type(v) == "table" then novo[k] = copiarTabelaSimples(v) else novo[k] = v end
+    end
+    novo.podanza = (base.podanza or 1) + b.pod
+    novo.hazanza = (base.hazanza or 1) + b.han
+    novo.armanza = (base.armanza or 1) + b.arm
+    novo.featsBonusNivel = (base.featsBonusNivel or 0) + b.feats
+    if b.raw then
+        if b.raw.habilidade and b.raw.habilidade.id then
+            novo.habilidades = novo.habilidades or {}
+            novo.habilidades[b.raw.habilidade.id] = b.raw.habilidade
+        end
+        if b.raw.pericias then
+            novo.bonusPericia = novo.bonusPericia or { cura = 0, combate = 0, magia = 0, lore = 0 }
+            for pk, pv in pairs(b.raw.pericias) do
+                if pv and pv > 0 then
+                    novo.bonusPericia[pk] = (novo.bonusPericia[pk] or 0) + pv
+                end
+            end
+        end
+    end
+    novo.aplicouNivel1 = true
+    return novo
+end
+
+local function formatarResumoBonusNivel1(b)
+    local partes = {}
+    if b.pod > 0 then table.insert(partes, "+" .. b.pod .. " Podanza") end
+    if b.han > 0 then table.insert(partes, "+" .. b.han .. " Hazanza") end
+    if b.arm > 0 then table.insert(partes, "+" .. b.arm .. " Armanza") end
+    if b.feats > 0 then table.insert(partes, "+" .. b.feats .. " Feats") end
+    if #partes == 0 then return nil end
+    return table.concat(partes, ", ") .. " FREE"
+end
 
 local VANTAGENS    = Traits.VANTAGENS
 local DESVANTAGENS = Traits.DESVANTAGENS
@@ -165,14 +225,14 @@ end
 
 local PRONTOS = {
     {
-        nome = "Botazopa", sprite = "guerreiro_1",
+        nome = "Kadaboom", sprite = "guerreiro_1",
         classeId = "guerreiro",
         podanza = 5, hazanza = 1, armanza = 4,
         vantagens = { resistencia = true }, desvantagens = {},
         desc = "High vitality, Resistance, and Combat skill."
     },
     {
-        nome = "Lilazipa", sprite = "mago_1",
+        nome = "Zaribah", sprite = "mago_1",
         classeId = "mago",
         podanza = 1, hazanza = 5, armanza = 3,
         vantagens = { mais_mana = true },
@@ -297,11 +357,11 @@ function Menu.draw(onIniciar, spritesLoaded)
         drawPainelRPG(px, py, pw, ph)
 
         printSombra("THE BOSANA TALES", px, py + 28, pw, "center", PALETA.ouro)
-        printSombra("Turn-Based Isometric RPG — 24x24 Edition", px, py + 58, pw, "center", PALETA.cinza)
+        printSombra("Turn-Based Isometric RPG", px, py + 58, pw, "center", PALETA.cinza)
 
         local bx = w / 2 - 180
         addBotao(bx, py + 110, 360, 52, "PLAY (Random Hero)", PALETA.btnJogar, function()
-            onIniciar(PRONTOS[math.random(1, #PRONTOS)])
+            onIniciar(aplicarBonusNivel1NaFicha(PRONTOS[math.random(1, #PRONTOS)]))
         end, "center")
         addBotao(bx, py + 176, 360, 52, "CREATE CHARACTER", PALETA.btnCriar, function()
             Menu.resetarFicha(); tela = "criar"
@@ -340,14 +400,22 @@ function Menu.draw(onIniciar, spritesLoaded)
             end
 
             printSombra(p.nome, px + 18, py + 16, nil, nil, PALETA.ouro)
-            local hp   = 15 + p.armanza * 4 + (p.vantagens.mais_vida and 6 or 0)
-            local mana = p.vantagens.mago and (8 + p.hazanza * 3 + (p.vantagens.mais_mana and 4 or 0)) or 0
-            printSombra(string.format("Pod: %d  |  Haz: %d  |  Arm: %d", p.podanza, p.hazanza, p.armanza), px + 18, py + 46)
+            local bp = bonusNivel1(p.classeId)
+            local podP = p.podanza + bp.pod
+            local hazP = p.hazanza + bp.han
+            local armP = p.armanza + bp.arm
+            local hp   = 15 + armP * 4 + (p.vantagens.mais_vida and 12 or 0)
+            local isConj = (p.classeId == "mago") or (p.vantagens and p.vantagens.mago)
+            local mana = isConj and (8 + hazP * 3 + (p.vantagens and p.vantagens.mais_mana and 8 or 0)) or 0
+            local podTxt = bp.pod > 0 and string.format("%d (%d+%d)", podP, p.podanza, bp.pod) or tostring(podP)
+            local hazTxt = bp.han > 0 and string.format("%d (%d+%d)", hazP, p.hazanza, bp.han) or tostring(hazP)
+            local armTxt = bp.arm > 0 and string.format("%d (%d+%d)", armP, p.armanza, bp.arm) or tostring(armP)
+            printSombra(string.format("Pod: %s | Haz: %s | Arm: %s", podTxt, hazTxt, armTxt), px + 18, py + 46)
             printSombra(string.format("HP: %d  |  Mana: %d", hp, mana), px + 18, py + 72)
             printSombra(p.desc, px + 18, py + 102, 330, "left", PALETA.cinza)
 
             addBotao(px + 18, py + 168, 210, 38, "Play as this hero", PALETA.btnJogar, function()
-                onIniciar(p)
+                onIniciar(aplicarBonusNivel1NaFicha(p))
             end, "center")
         end
         addBotao(w / 2 - 110, h - 68, 220, 44, "Back", PALETA.btnVoltar, function() tela = "inicio" end, "center")
@@ -388,16 +456,29 @@ function Menu.draw(onIniciar, spritesLoaded)
                 "center", imgs[vis.id], 1.55, iconAnims[vis.id], 0.42)
         end
 
-        -- 3. Atributos (y = 290)
-        printSombra("ATTRIBUTES (1 to 5)", 28, 290, nil, nil, PALETA.ouro)
+        -- 3. Atributos (y = 290) + Bonus gratis de Nivel 1 de dados/progressao.lua
+        local b1 = bonusNivel1(ficha.classeId or "guerreiro")
+        local podTotal = ficha.podanza + b1.pod
+        local hazTotal = ficha.hazanza + b1.han
+        local armTotal = ficha.armanza + b1.arm
+
+        local titAttr = (b1.pod > 0 or b1.han > 0 or b1.arm > 0)
+            and "ATTRIBUTES (1-5 + Class FREE)"
+            or  "ATTRIBUTES (1 to 5)"
+        printSombra(titAttr, 28, 290, nil, nil, PALETA.ouro)
         local attrs = {
-            { k = "podanza", nome = "Podanza (Attack)" },
-            { k = "hazanza", nome = "Hazanza (Mana / Escape / Feats)" },
-            { k = "armanza", nome = "Armanza (Defense / HP)" },
+            { k = "podanza", b = "pod", nome = "Podanza (Attack)", curto = "Podanza (Atk)" },
+            { k = "hazanza", b = "han", nome = "Hazanza (MP/Esc/Ft)", curto = "Hazanza (MP/Esc)" },
+            { k = "armanza", b = "arm", nome = "Armanza (Def/HP)", curto = "Armanza (Def/HP)" },
         }
         for i, a in ipairs(attrs) do
             local ay = 314 + (i - 1) * 36
-            printSombra(a.nome .. ": " .. ficha[a.k], 28, ay + 5)
+            local extra = b1[a.b] or 0
+            local total = ficha[a.k] + extra
+            local lblAttr = (extra > 0)
+                and string.format("%s: %d (%d +%d FREE)", a.curto, total, ficha[a.k], extra)
+                or  (a.nome .. ": " .. total)
+            printSombra(lblAttr, 28, ay + 5, nil, nil, extra > 0 and PALETA.verdeOk or PALETA.pergaminho)
             addBotao(308, ay, 38, 30, "-", PALETA.btnVoltar, function()
                 if ficha[a.k] > 1 then ficha[a.k] = ficha[a.k] - 1 end
             end, "center")
@@ -406,11 +487,11 @@ function Menu.draw(onIniciar, spritesLoaded)
             end, "center")
         end
 
-        -- 4. Resumo da Classe (y = 430)
-        local hp = 15 + ficha.armanza * 4 + (ficha.vantagens.mais_vida and 6 or 0)
+        -- 4. Resumo da Classe (y = 430) — ja reflete os bonus gratis de Nivel 1!
+        local hp = 15 + armTotal * 4 + (ficha.vantagens.mais_vida and 12 or 0)
         local conj = (cfgClasse.podeMagia == true) or (ficha.vantagens.mago == true)
-        local mana = conj and (8 + ficha.hazanza * 3 + (ficha.vantagens.mais_mana and 4 or 0)) or 0
-        local feats = 2 + math.floor((ficha.podanza + ficha.hazanza) / 2) + (ficha.vantagens.mais_feat and 2 or 0)
+        local mana = conj and (8 + hazTotal * 3 + (ficha.vantagens.mais_mana and 8 or 0)) or 0
+        local feats = 2 + math.floor((podTotal + hazTotal) / 2) + b1.feats + (ficha.vantagens.mais_feat and 2 or 0)
 
         drawPainelRPG(28, 430, 364, 170)
         printSombra(string.format("CLASS: %s", cfgClasse.nome), 40, 440, 224, "left", PALETA.ouro)
@@ -423,6 +504,10 @@ function Menu.draw(onIniciar, spritesLoaded)
             descClasse = "Opens locked chests, light/med gear, improved critic (4,4 Lv10 / 3,3 Lv20)."
         else
             descClasse = "Weak initial gear, but casts powerful arcane spells."
+        end
+        local txtBonus1 = formatarResumoBonusNivel1(b1)
+        if txtBonus1 then
+            descClasse = "Free: " .. txtBonus1 .. ". " .. descClasse
         end
         printSombra(descClasse, 40, 492, 224, "left", PALETA.cinza)
 
@@ -512,7 +597,7 @@ function Menu.draw(onIniciar, spritesLoaded)
 
         addBotao(28, h - 58, 170, 42, "Back", PALETA.btnVoltar, function() tela = "inicio" end, "center")
         addBotao(w - 270, h - 58, 242, 42, "START IN VILLAGE!", PALETA.btnJogar, function()
-            if pts >= 0 then onIniciar(ficha) end
+            if pts >= 0 then onIniciar(aplicarBonusNivel1NaFicha(ficha)) end
         end, "center")
     end
 

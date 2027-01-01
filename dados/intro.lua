@@ -3,7 +3,7 @@
 -- Enter your narrative lines inside `linhas` below.
 -- =========================================================================
 return {
-    titulo = "THE FALL OF PEASANTBULIL",
+    titulo = "THE FALL OF XALANGANGUIL",
     linhas = {
         "You are a resident of the peaceful Village of Peasantbulil, and were once friends with the kind Benzac Omandine.",
         "But when you grew up, something changed. Benzac Omandine left for military training and came back different...",

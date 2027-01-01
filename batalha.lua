@@ -6,6 +6,9 @@ local Inventario = require("inventario")
 local Som        = require("som")
 local Armas      = require("dados.armas")
 local Classes    = require("dados.classes")
+local Pericias   = require("pericias")
+local Itens      = require("itens")
+local Traits     = require("traits")
 
 local Batalha = {
     ativa      = false,
@@ -20,26 +23,21 @@ local Batalha = {
 }
 
 local MAESTRIA_DANO = {
-    adaga = 2, lanca = 2, espada = 3, machado = 4, martelo = 4,
+    adaga = 4, lanca = 4, espada = 6, machado = 8, martelo = 8,
 }
 
 local HudStats = {}
 Batalha.HudStats = HudStats
 
--- Devolve: qtdDados, bonusTotal, textoPronto (ex: "2d6 + 5")
+-- Devolve: qtdDados, bonusTotal, textoPronto (ex: "2d6+1d6 + 5")
 function HudStats.ataque(h)
     local dados = 1 -- 1d6 padrao
-    local cfgClasse = Classes[h.classeId or "guerreiro"]
-
-    -- Dados extras: classe Guerreiro, pericia combate, buff Furia
-    if cfgClasse and cfgClasse.dadoExtraDano then dados = dados + 1 end
-    if h.pericias and (h.pericias.combate or h.pericias.luta) then dados = dados + 1 end
-    if (h.buffs and h.buffs.furia and (h.buffs.furia.turnos or 0) > 0)
-        or (h.turnosFuria or 0) > 0 then
-        dados = dados + 1
+    if h.vantagens and h.vantagens.lutador then
+        dados = dados + ((type(h.vantagens.lutador) == "number") and h.vantagens.lutador or 1)
     end
-
-    -- Penalidades de dados: medroso ou fragil com <= 50% HP
+    if (h.turnosFuria or 0) > 0 then
+        dados = dados + (h.buffFuria or 1)
+    end
     if h.desvantagens and h.desvantagens.medroso then
         dados = dados - 1
     end
@@ -47,10 +45,8 @@ function HudStats.ataque(h)
     if h.desvantagens and h.desvantagens.fragil and (h.hp or maxHp) <= (maxHp * 0.5) then
         dados = dados - 1
     end
+    dados = math.max(0, math.min(3, dados))
 
-    dados = math.max(1, dados)
-
-    -- Dados extras empilhaveis infinitamente (+1d6 por ponto, sem teto)
     local extras = math.max(0, math.floor(h.dadosExtras or 0))
     if h.vantagens and h.vantagens.dados_extras then
         if type(h.vantagens.dados_extras) == "number" then
@@ -61,25 +57,26 @@ function HudStats.ataque(h)
     end
     dados = dados + extras
 
-    -- Bonus fixo: Podanza + arma + maestria + pulo_duplo - lento + buff Podanza
     local bonus = (h.getPodanza and h:getPodanza()) or h.podanza or 0
     local arma = h.arma or (h.armaId and Armas[h.armaId]) or nil
     if arma then
         bonus = bonus + (arma.bonus or arma.dano or 0)
-        if h.vantagens and arma.subtipo and h.vantagens[arma.subtipo] then
+        if h.vantagens and arma.subtipo and (h.vantagens["master" .. arma.subtipo] or h.vantagens[arma.subtipo]) then
             bonus = bonus + (MAESTRIA_DANO[arma.subtipo] or 0)
         end
     end
-    if h.vantagens and h.vantagens.pulo_duplo then bonus = bonus + 2 end
+    if h.vantagens and h.vantagens.pulo_duplo then bonus = bonus + 4 end
+    if h.habilidades and h.habilidades.skilled then bonus = bonus + 2 end
     if h.desvantagens and h.desvantagens.lento then bonus = bonus - 2 end
-    if h.buffs and h.buffs.podanza and (h.buffs.podanza.turnos or 0) > 0 then
-        bonus = bonus + (h.buffs.podanza.valor or 0)
-    end
+    if (h.turnosVenenoArma or 0) > 0 then bonus = bonus + (h.buffVenenoArma or 0) end
+    local temComb = h.pericias and (h.pericias.luta or h.pericias.combate)
+    local bComb = (h.bonusPericia and h.bonusPericia.combate) or 0
+    local extraLuta = temComb and ("+1d6" .. (bComb > 0 and ("+" .. bComb) or "")) or ""
 
     local sinal = bonus >= 0 and "+" or "-"
     local texto = (bonus == 0)
-        and string.format("%dd6", dados)
-        or string.format("%dd6 %s %d", dados, sinal, math.abs(bonus))
+        and string.format("%dd6%s", dados, extraLuta)
+        or string.format("%dd6%s %s %d", dados, extraLuta, sinal, math.abs(bonus))
     return dados, bonus, texto
 end
 
@@ -122,6 +119,12 @@ function Batalha.iniciar(heroi, tropaInimigos, callbacks)
     Batalha.log        = { string.format("Battle started against %d enemy(ies)!", #Batalha.inimigos) }
     Batalha.turnoHeroi = true
     Batalha.animTimer  = 0
+    Batalha.pagina     = 1
+    Batalha.modalLore  = nil
+
+    if Batalha.heroi and Batalha.heroi.limparEstadosCombate then
+        Batalha.heroi:limparEstadosCombate()
+    end
 
     if Batalha.heroi and Batalha.heroi.animSprite then
         Batalha.heroi.animSprite:setDirection("W")
@@ -145,11 +148,10 @@ local function atualizarPosicoesTela()
     for i, ini in ipairs(Batalha.inimigos or {}) do
         local ex = 155
         local ey = startY + (i - 1) * stepY
-        local sc = ini.ehBoss and 4 or 3
-        local sz = 24 * sc
+        local alvoSz = ini.ehBoss and 106 or 84
         ini.emBatalhaTela = true
-        ini.screenX = ex - sz / 2 + 12 + sz * 0.5
-        ini.screenY = ey + 32 - sz * 0.35
+        ini.screenX = ex + 6
+        ini.screenY = ey + 32 - alvoSz * 0.15
     end
     if Batalha.heroi then
         local hx, hy = w - 270, h * 0.38
@@ -219,8 +221,8 @@ local function listarConsumiveisBatalha()
 end
 
 function Batalha.bonusMaestria(heroi, arma)
-    if not arma or not arma.subtipo then return 0 end
-    if heroi.vantagens and heroi.vantagens[arma.subtipo] then
+    if not arma or not arma.subtipo or not heroi.vantagens then return 0 end
+    if heroi.vantagens["master" .. arma.subtipo] or heroi.vantagens[arma.subtipo] then
         return MAESTRIA_DANO[arma.subtipo] or 0
     end
     return 0
@@ -239,19 +241,61 @@ function Batalha.rolarDados(heroi, qtdBase, tipo)
     return dados
 end
 
+local function encerrarBatalha(cbName)
+    Batalha.ativa = false
+    Batalha.modalLore = nil
+    if Batalha.heroi and Batalha.heroi.limparEstadosCombate then
+        Batalha.heroi:limparEstadosCombate()
+    end
+    if cbName and Batalha.callbacks[cbName] then
+        Batalha.callbacks[cbName]()
+    end
+end
+
+local function onInimigoDerrotado(ini)
+    if not ini or ini.vivo or ini._contabilizadoDerrota then return end
+    ini._contabilizadoDerrota = true
+    adicionarLog(ini.nome .. " was defeated!")
+    local h = Batalha.heroi
+    if h and h.temHabilidade and h:temHabilidade("vigor_batalha") and h.vivo then
+        local cura = math.max(3, math.floor((h.maxHp or 1) * 0.10))
+        local antes = h.hp or 0
+        h.hp = math.min(h.maxHp or 1, antes + cura)
+        h.feats = math.min(h.maxFeats or 1, (h.feats or 0) + 1)
+        adicionarLog(string.format("BATTLE VIGOR! +%d HP and +1 Feat!", h.hp - antes))
+    end
+end
+
+local function logExtrasAtaque(extra)
+    if not extra then return end
+    if extra.rouboVida and extra.rouboVida > 0 then
+        adicionarLog(string.format("Vampiric Draught restored +%d HP!", extra.rouboVida))
+    end
+    if extra.envenenou then
+        adicionarLog(string.format("Target poisoned (-%d HP/t for 3t)!", extra.envenenou))
+    end
+    if extra.espinhos and extra.espinhos > 0 then
+        adicionarLog(string.format("Thorn Oil reflected %d damage!", extra.espinhos))
+    end
+    if extra.ultimoFolego then
+        adicionarLog("LAST STAND! Survived with 1 HP and gained +3 Feats!")
+    end
+end
+
 local function finalizarTurnoHeroi()
     if todosInimigosMortos() then
-        Batalha.ativa = false
-        if Batalha.callbacks.onVitoria then Batalha.callbacks.onVitoria() end
+        encerrarBatalha("onVitoria")
         return
     end
 
     -- Turno dos inimigos
     for _, ini in ipairs(Batalha.inimigos) do
         if ini.vivo and Batalha.heroi.vivo then
-            if ini.paralisado then
+            if (ini.turnosCongelado or 0) > 0 then
+                adicionarLog(string.format("%s is trapped in Time Prison (%dt left)!", ini.nome, ini.turnosCongelado))
+            elseif ini.paralisado then
                 ini.paralisado = false
-                adicionarLog(ini.nome .. " is frozen and lost their turn!")
+                adicionarLog(ini.nome .. " is stunned/frozen and lost their turn!")
             elseif ini.confuso and math.random(1, 2) == 1 then
                 ini.confuso = false
                 local autoDmg = math.max(2, math.floor(ini:getPodanza()))
@@ -279,11 +323,24 @@ local function finalizarTurnoHeroi()
                             local rdArm = (Batalha.heroi.armadura and Batalha.heroi.armadura.rd) or 0
                             local dmg = math.max(0, mag.potencia - math.floor(Batalha.heroi:getArmanza() / 2) - rdArm)
                             if dmg > 0 then
-                                Batalha.heroi:receberDano(dmg)
-                                efeitoDanoNoAlvo(Batalha.heroi, dmg, false, { 1.0, 0.35, 0.30 })
-                                Som.tocar("magia", 0.85)
-                                adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, dmg))
-                                if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
+                                dmg = Traits.aplicar(Batalha.heroi, "onDefense", dmg)
+                            end
+                            if dmg > 0 then
+                                local danoHp, evSpell, manaAbs = Batalha.heroi:receberDano(dmg)
+                                if evSpell == "mana_shield" and danoHp == 0 then
+                                    Som.tocar("magia", 1.1)
+                                    adicionarLog(string.format("Mana Shield absorbed %d dmg from %s's %s!", manaAbs or 0, ini.nome, mag.nome))
+                                else
+                                    efeitoDanoNoAlvo(Batalha.heroi, danoHp, false, { 1.0, 0.35, 0.30 })
+                                    Som.tocar("magia", 0.85)
+                                    adicionarLog(string.format("%s cast %s (-%d HP)!", ini.nome, mag.nome, danoHp))
+                                    if evSpell == "mana_shield_quebrou" then
+                                        adicionarLog("Mana Shield shattered!")
+                                    elseif evSpell == "ultimo_folego" then
+                                        adicionarLog("LAST STAND! Survived with 1 HP and gained +3 Feats!")
+                                    end
+                                    if Efeitos and Efeitos.shake then Efeitos.shake(4, 0.18) end
+                                end
                             else
                                 Som.tocar("erro", 1.15)
                                 adicionarLog(string.format("%s cast %s, absorbed by your armor RD!", ini.nome, mag.nome))
@@ -306,46 +363,67 @@ local function finalizarTurnoHeroi()
                 end
 
                 if not usouMagia then
-                    local dano, strAtk, _, _, _, _, critico = ini:atacar(Batalha.heroi)
-                    if dano > 0 then
-                        efeitoDanoNoAlvo(Batalha.heroi, dano, critico, critico and { 1.0, 0.85, 0.25 } or { 1.0, 0.28, 0.24 })
-                        Som.tocar(critico and "critico" or "dano_heroi")
-                        if critico then
-                            adicionarLog(string.format("CRITICAL %s! %s attacked (-%d HP)!", strAtk or "", ini.nome, dano))
-                        else
-                            adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
-                        end
-                        if Efeitos and Efeitos.shake then Efeitos.shake(critico and 6 or 3, critico and 0.22 or 0.14) end
+                    if (ini.turnosCego or 0) > 0 and math.random(100) <= 60 then
+                        Som.tocar("erro", 0.9)
+                        adicionarLog(string.format("%s is blinded by smoke and missed!", ini.nome))
                     else
-                        Som.tocar("erro", 1.15)
-                        adicionarLog(string.format("%s attacked, blocked by your armor!", ini.nome))
+                        local dano, strAtk, _, _, eventoAlvo, manaAbs, critico, _, extra = ini:atacar(Batalha.heroi)
+                        if eventoAlvo == "esquiva" or (extra and extra.esquiva) then
+                            Som.tocar("erro", 1.25)
+                            adicionarLog(string.format("PHANTOM DODGE! Evaded %s's attack!", ini.nome))
+                        elseif eventoAlvo == "mana_shield" and dano == 0 then
+                            Som.tocar("magia", 1.1)
+                            adicionarLog(string.format("Mana Shield absorbed %d dmg from %s!", manaAbs or 0, ini.nome))
+                        elseif dano > 0 then
+                            efeitoDanoNoAlvo(Batalha.heroi, dano, critico, critico and { 1.0, 0.85, 0.25 } or { 1.0, 0.28, 0.24 })
+                            Som.tocar(critico and "critico" or "dano_heroi")
+                            if critico then
+                                adicionarLog(string.format("CRITICAL %s! %s attacked (-%d HP)!", strAtk or "", ini.nome, dano))
+                            else
+                                adicionarLog(string.format("%s attacked (-%d HP)!", ini.nome, dano))
+                            end
+                            if eventoAlvo == "mana_shield_quebrou" then
+                                adicionarLog("Mana Shield shattered!")
+                            end
+                            logExtrasAtaque(extra)
+                            if not ini.vivo then onInimigoDerrotado(ini) end
+                            if Efeitos and Efeitos.shake then Efeitos.shake(critico and 6 or 3, critico and 0.22 or 0.14) end
+                        else
+                            Som.tocar("erro", 1.15)
+                            adicionarLog(string.format("%s attacked, blocked by your armor!", ini.nome))
+                        end
                     end
                 end
             end
 
             if not Batalha.heroi.vivo then
-                Batalha.ativa = false
-                if Batalha.callbacks.onDerrota then Batalha.callbacks.onDerrota() end
+                encerrarBatalha("onDerrota")
                 return
             end
         end
     end
 
+    -- Tick de status/debuffs nos inimigos (veneno, prisao temporal, cegueira, quebra-escudo)
+    for _, ini in ipairs(Batalha.inimigos) do
+        if ini.vivo and ini.tickCombate then
+            for _, m in ipairs(ini:tickCombate()) do adicionarLog(m) end
+            if not ini.vivo then onInimigoDerrotado(ini) end
+        end
+    end
+
     if todosInimigosMortos() then
-        Batalha.ativa = false
-        if Batalha.callbacks.onVitoria then Batalha.callbacks.onVitoria() end
+        encerrarBatalha("onVitoria")
         return
     end
 
     if not obterAlvo() or not obterAlvo().vivo then proximoAlvoValido(1) end
 
-    -- Tick de buffs, regeneração e status negativos do herói
+    -- Tick de buffs, regeneração, Fluxo Arcano e status negativos do herói
     if Batalha.heroi.tickCombate then
         for _, m in ipairs(Batalha.heroi:tickCombate()) do adicionarLog(m) end
     end
     if not Batalha.heroi.vivo then
-        Batalha.ativa = false
-        if Batalha.callbacks.onDerrota then Batalha.callbacks.onDerrota() end
+        encerrarBatalha("onDerrota")
         return
     end
 
@@ -373,12 +451,13 @@ local function heroiAtacar(usarFeat)
             onComplete = function(s) s:play("Idle", true, { loop = true, speed = 1.0 }) end
         })
     end
-    local dano, strAtk, _, _, _, _, critico, limCrit = Batalha.heroi:atacar(alvo)
+    local eraCheio = (alvo.hp or 0) >= (alvo.maxHp or 1)
+    local dano, strAtk, _, _, _, _, critico, limCrit, extra = Batalha.heroi:atacar(alvo)
     if dano == 0 then
         Som.tocar("erro")
         adicionarLog("Your strike missed or was completely blocked!")
     else
-        local destaque = usarFeat or critico
+        local destaque = usarFeat or critico or (extra and extra.powerBlow)
         efeitoDanoNoAlvo(alvo, dano, destaque, destaque and { 1.0, 0.92, 0.25 } or { 1.0, 0.28, 0.24 })
         if destaque then
             Som.tocar("critico")
@@ -387,44 +466,80 @@ local function heroiAtacar(usarFeat)
             Som.tocar("golpe")
             if Efeitos and Efeitos.shake then Efeitos.shake(3, 0.11) end
         end
-        if critico then
+        if extra and extra.powerBlow then
+            adicionarLog(string.format("POWER BLOW %s! Hit %s (-%d HP)!", strAtk or "", alvo.nome, dano))
+        elseif critico then
+            local oTag = (extra and extra.olhoAguiaCrit) and " [EAGLE EYE]" or ""
             if (limCrit or 6) < 6 then
-                adicionarLog(string.format("IMPROVED CRIT %s (%d,%d+)! Hit %s (-%d HP)!", strAtk or "", limCrit, limCrit, alvo.nome, dano))
+                adicionarLog(string.format("IMPROVED CRIT%s %s (%d,%d+)! Hit %s (-%d HP)!", oTag, strAtk or "", limCrit, limCrit, alvo.nome, dano))
             else
-                adicionarLog(string.format("CRITICAL %s! Hit %s (-%d HP)!", strAtk or "", alvo.nome, dano))
+                adicionarLog(string.format("CRITICAL%s %s! Hit %s (-%d HP)!", oTag, strAtk or "", alvo.nome, dano))
             end
         else
             adicionarLog(string.format("You hit %s (-%d HP)!", alvo.nome, dano))
         end
+        logExtrasAtaque(extra)
     end
     if not alvo.vivo then
-        adicionarLog(alvo.nome .. " was defeated!")
+        onInimigoDerrotado(alvo)
+        -- Cleave (Guerreiro Nv 10): golpe letal atinge o proximo inimigo na fila!
+        if Batalha.heroi:temHabilidade("cleave") and dano > 0 then
+            for _, prox in ipairs(Batalha.inimigos) do
+                if prox ~= alvo and prox.vivo then
+                    local cDmg = prox:receberDano(dano)
+                    efeitoDanoNoAlvo(prox, cDmg, true, { 1.0, 0.78, 0.20 })
+                    adicionarLog(string.format("CLEAVE! %s took -%d HP%s!", prox.nome, cDmg, eraCheio and " (1-shot)" or ""))
+                    if not prox.vivo then
+                        onInimigoDerrotado(prox)
+                    else
+                        break
+                    end
+                end
+            end
+        end
         proximoAlvoValido(1)
+    end
+    if not Batalha.heroi.vivo then
+        encerrarBatalha("onDerrota")
+        return
     end
     Batalha.turnoHeroi = false
     finalizarTurnoHeroi()
 end
 
 function Batalha.usarLore(heroi, monstro)
+    if not Pericias.tem(heroi, "lore") then
+        adicionarLog("You do not have the Lore skill.")
+        return
+    end
+    if not monstro or not monstro.vivo then return end
     local d1, d2 = math.random(1, 6), math.random(1, 6)
-    local total = d1 + d2
+    local bonusHaz = math.floor(((heroi.getHazanza and heroi:getHazanza()) or heroi.hazanza or 0) / 2)
+    local bonusLvl = (heroi.bonusPericia and heroi.bonusPericia.lore) or 0
+    local total = d1 + d2 + bonusHaz + bonusLvl
     local cd = monstro.cd or 9
 
     if total >= cd then
-        local habs = (monstro.habilidades and #monstro.habilidades > 0)
-            and table.concat(monstro.habilidades, ", ")
-            or "None"
+        local mags = {}
+        for _, m in ipairs(monstro.magias or {}) do
+            table.insert(mags, m.nome .. " (" .. tostring(m.potencia or "?") .. ")")
+        end
+        local habs = (#mags > 0) and table.concat(mags, ", ") or "None"
+        local lootTxt = (monstro.loot and monstro.loot.item) and (monstro.loot.item .. " (" .. tostring(monstro.loot.chance or 0) .. "%)") or "None"
         Batalha.modalLore = {
             titulo = monstro.nome,
             linhas = {
-                string.format("Roll: %d + %d = %d (CD %d) - SUCCESS", d1, d2, total, cd),
-                string.format("HP: %d / %d", monstro.hp, monstro.maxHp),
-                string.format("Podanza: %d", monstro.podanza or 0),
-                "Special Abilities: " .. habs,
+                string.format("Roll: %d+%d + %d = %d (DC %d) — SUCCESS", d1, d2, bonusHaz + bonusLvl, total, cd),
+                string.format("HP: %d / %d   |   MP: %d / %d", monstro.hp, monstro.maxHp, monstro.mana or 0, monstro.maxMana or 0),
+                string.format("Podanza: %d   |   Armanza: %d   |   Hazanza: %d", monstro:getPodanza(), monstro:getArmanza(), monstro:getHazanza()),
+                "Spells: " .. habs,
+                "Loot: " .. lootTxt,
+                "[Click / ESC / ENTER] Close",
             }
         }
+        adicionarLog("Lore revealed " .. monstro.nome .. "'s stats!")
     else
-        adicionarLog(string.format("Lore failed (%d + %d = %d vs CD %d).", d1, d2, total, cd))
+        adicionarLog(string.format("Lore failed (%d+%d+%d = %d vs DC %d).", d1, d2, bonusHaz + bonusLvl, total, cd))
     end
 end
 
@@ -456,6 +571,7 @@ local function heroiLancarMagia(idMagia)
             if diff > 0 then
                 efeitoDanoNoAlvo(mob, diff, infoMag and infoMag.tipo == "dano_fogo", { 1.0, 0.35, 0.25 })
             end
+            if not mob.vivo then onInimigoDerrotado(mob) end
         end
         Batalha.menuAberto = "principal"
         if not alvo or not alvo.vivo then proximoAlvoValido(1) end
@@ -482,8 +598,7 @@ local function tentarFugir()
     end
     local chance = math.min(85, 45 + (Batalha.heroi:getHazanza() * 8))
     if math.random(100) <= chance then
-        Batalha.ativa = false
-        if Batalha.callbacks.onFuga then Batalha.callbacks.onFuga() end
+        encerrarBatalha("onFuga")
     else
         adicionarLog("Failed to escape!")
         Batalha.turnoHeroi = false
@@ -495,7 +610,8 @@ local function listarMagiasHeroi(heroi)
     local lista = {}
     for id, m in pairs(heroi.MAGIAS_POR_NIVEL or {}) do
         if (heroi.nivel or 1) >= m.nivel then
-            table.insert(lista, { id = id, nome = m.nome, custo = m.custo })
+            local custo = (heroi.getCustoMagia and heroi:getCustoMagia(id)) or m.custo
+            table.insert(lista, { id = id, nome = m.nome, custo = custo })
         end
     end
     table.sort(lista, function(a, b)
@@ -503,6 +619,130 @@ local function listarMagiasHeroi(heroi)
         return a.id < b.id
     end)
     return lista
+end
+
+local function listarHabilidadesAtivas(heroi)
+    local lista = {}
+    if Pericias.tem(heroi, "cura") then
+        local bonusVida = (heroi.vantagens and heroi.vantagens.mais_vida) and 2 or 0
+        local bonusNivel = (heroi.bonusPericia and heroi.bonusPericia.cura) or 0
+        local bTotal = bonusVida + bonusNivel
+        table.insert(lista, {
+            id = "pericia_cura",
+            nome = "Healing",
+            custoFeat = 0,
+            custoMana = 0,
+            ehPericiaCura = true,
+            cooldown = heroi.turnosCooldownCura or 0,
+            bonusCura = bTotal,
+            desc = "Heals 3d6" .. (bTotal > 0 and ("+" .. bTotal) or "") .. " HP (" .. Pericias.COOLDOWN_CURA_COMBATE_TURNOS .. "t CD in combat).",
+        })
+    end
+    for id, hab in pairs(heroi.habilidades or {}) do
+        if type(hab) == "table" and hab.tipo == "ativa" then
+            local cMana = (heroi.getCustoHabilidadeMana and heroi:getCustoHabilidadeMana(hab)) or (hab.custoMana or 0)
+            table.insert(lista, {
+                id = id,
+                nome = hab.nome or id,
+                custoFeat = hab.custoFeat or 0,
+                custoMana = cMana,
+                desc = hab.desc or "",
+            })
+        end
+    end
+    table.sort(lista, function(a, b)
+        if a.ehPericiaCura ~= b.ehPericiaCura then return a.ehPericiaCura == true end
+        if a.custoFeat ~= b.custoFeat then return a.custoFeat < b.custoFeat end
+        return a.id < b.id
+    end)
+    return lista
+end
+
+local function heroiUsarHabilidade(idHab)
+    atualizarPosicoesTela()
+    if idHab == "pericia_cura" then
+        local ok, msg, ganho = Pericias.usarCuraCombate(Batalha.heroi)
+        adicionarLog(msg)
+        if not ok then
+            Som.tocar("erro")
+            return
+        end
+        Som.tocar("pocao")
+        if Efeitos and Efeitos.texto and ganho and ganho > 0 then
+            Efeitos.texto(Batalha.heroi.screenX or 900, (Batalha.heroi.screenY or 300) - 24,
+                "+" .. ganho .. " HP", { 0.35, 1.0, 0.55 }, false)
+        end
+        Batalha.menuAberto = "principal"
+        Batalha.turnoHeroi = false
+        finalizarTurnoHeroi()
+        return
+    end
+    local alvo = obterAlvo()
+    local hpAntes = {}
+    for idx, mob in ipairs(Batalha.inimigos or {}) do hpAntes[idx] = mob.hp or 0 end
+
+    local ok, msg, res = Batalha.heroi:usarHabilidadeAtiva(idHab, Batalha.inimigos, alvo, {
+        andarAtual = Batalha.callbacks.andarAtual or 1,
+    })
+    adicionarLog(msg)
+    if not ok then
+        Som.tocar("erro")
+        return
+    end
+    res = res or {}
+
+    if res.ataqueAnim and Batalha.heroi and Batalha.heroi.animSprite then
+        Batalha.heroi.animSprite:setDirection("W")
+        Batalha.heroi.animSprite:play("Attack", true, {
+            loop = false,
+            speed = 1.25,
+            onComplete = function(s) s:play("Idle", true, { loop = true, speed = 1.0 }) end
+        })
+    end
+
+    if res.roubou then
+        local itemObj = res.itemId and Itens.obter(res.itemId) or Itens.sortearItem(Batalha.callbacks.andarAtual or 1)
+        if itemObj then
+            local pegou = Inventario.adicionar(Batalha.heroi, itemObj, itemObj.qtd or 1)
+            if pegou then
+                adicionarLog("Stole: " .. (itemObj.nome or "Item") .. "!")
+            elseif Batalha.callbacks.onDarItem then
+                Batalha.callbacks.onDarItem(itemObj)
+                adicionarLog("Backpack full — stolen " .. (itemObj.nome or "Item") .. " dropped!")
+            end
+        end
+        Som.tocar("bau")
+    elseif res.dano or res.emArea then
+        Som.tocar("critico")
+        if Efeitos and Efeitos.shake then Efeitos.shake(res.emArea and 9 or 6, 0.22) end
+    else
+        Som.tocar("magia", 1.05)
+    end
+
+    for idx, mob in ipairs(Batalha.inimigos or {}) do
+        local diff = (hpAntes[idx] or 0) - (mob.hp or 0)
+        if diff > 0 then
+            efeitoDanoNoAlvo(mob, diff, res.critico or res.emArea, { 1.0, 0.85, 0.28 })
+        end
+        if not mob.vivo then onInimigoDerrotado(mob) end
+    end
+    logExtrasAtaque(res.extra)
+    logExtrasAtaque(res.extra2)
+
+    if res.fugiu then
+        encerrarBatalha("onFuga")
+        return
+    end
+    if not Batalha.heroi.vivo then
+        encerrarBatalha("onDerrota")
+        return
+    end
+    if not obterAlvo() or not obterAlvo().vivo then proximoAlvoValido(1) end
+    Batalha.menuAberto = "principal"
+    if res.encerraTurno ~= false then
+        Batalha.turnoHeroi = false
+        finalizarTurnoHeroi()
+    end
 end
 
 local POR_PAGINA = 6
@@ -515,6 +755,7 @@ end
 local function listaDoMenu(heroi)
     if Batalha.menuAberto == "magias" then return listarMagiasHeroi(heroi) end
     if Batalha.menuAberto == "itens" then return listarConsumiveisBatalha() end
+    if Batalha.menuAberto == "habilidades" then return listarHabilidadesAtivas(heroi) end
     return {}
 end
 
@@ -536,7 +777,7 @@ end
 local function posicaoNaPagina(n)
     local col = (n <= 3) and 1 or 2
     local row = (n <= 3) and n or (n - 3)
-    return 38 + (col - 1) * 256, row
+    return 38 + (col - 1) * 268, row
 end
 
 function Batalha.update(dt)
@@ -560,6 +801,10 @@ end
 
 function Batalha.keypressed(key, heroi)
     if not Batalha.ativa or not Batalha.turnoHeroi then return end
+    if Batalha.modalLore then
+        Batalha.modalLore = nil
+        return
+    end
 
     if key == "up" or key == "w" then proximoAlvoValido(-1); Som.tocar("ui", 1.1); return
     elseif key == "down" or key == "s" then proximoAlvoValido(1); Som.tocar("ui", 0.95); return end
@@ -583,21 +828,39 @@ function Batalha.keypressed(key, heroi)
             end
         elseif key == "5" then
             tentarFugir()
+        elseif key == "6" then
+            if #listarHabilidadesAtivas(heroi) == 0 then
+                adicionarLog("No active abilities or Healing skill available!")
+            else
+                abrirSubmenu("habilidades")
+            end
+        elseif key == "l" then
+            Batalha.usarLore(heroi, obterAlvo())
         end
-    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" or Batalha.menuAberto == "habilidades" then
         if key == "escape" or key == "backspace" then Batalha.menuAberto = "principal"; return end
         if key == "left" or key == "a" then mudarPagina(heroi, -1); return end
         if key == "right" or key == "d" then mudarPagina(heroi, 1); return end
         local num = tonumber(key)
         local escolha = num and entradaDaPagina(listaDoMenu(heroi), num)
         if escolha then
-            if Batalha.menuAberto == "magias" then heroiLancarMagia(escolha.id) else heroiUsarItem(escolha.slot) end
+            if Batalha.menuAberto == "magias" then
+                heroiLancarMagia(escolha.id)
+            elseif Batalha.menuAberto == "habilidades" then
+                heroiUsarHabilidade(escolha.id)
+            else
+                heroiUsarItem(escolha.slot)
+            end
         end
     end
 end
 
 function Batalha.mousepressed(mx, my, button, heroi)
     if not Batalha.ativa or not Batalha.turnoHeroi or button ~= 1 then return end
+    if Batalha.modalLore then
+        Batalha.modalLore = nil
+        return
+    end
     local _, h = love.graphics.getDimensions()
 
     -- Seleção de alvo no bando
@@ -615,36 +878,49 @@ function Batalha.mousepressed(mx, my, button, heroi)
     local barY = h - 165
     if Batalha.menuAberto == "principal" then
         local btns = {
-            { x = 36,  y = barY + 18, w = 135, h = 46, fn = function() heroiAtacar(false) end },
-            { x = 180, y = barY + 18, w = 145, h = 46, fn = function() heroiAtacar(true) end },
-            { x = 334, y = barY + 18, w = 125, h = 46, fn = function()
+            { x = 36,  y = barY + 18, w = 172, h = 46, fn = function() heroiAtacar(false) end },
+            { x = 216, y = barY + 18, w = 172, h = 46, fn = function() heroiAtacar(true) end },
+            { x = 396, y = barY + 18, w = 172, h = 46, fn = function()
                 if heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago) then abrirSubmenu("magias")
                 else adicionarLog("No Magic — trust your steel!") end
             end },
-            { x = 36,  y = barY + 74, w = 210, h = 46, fn = function()
+            { x = 36,  y = barY + 74, w = 132, h = 46, fn = function()
                 if #listarConsumiveisBatalha() == 0 then adicionarLog("No potions/buffs in your backpack!")
                 else abrirSubmenu("itens") end
             end },
-            { x = 254, y = barY + 74, w = 205, h = 46, fn = tentarFugir },
+            { x = 176, y = barY + 74, w = 132, h = 46, fn = tentarFugir },
+            { x = 316, y = barY + 74, w = 138, h = 46, fn = function()
+                if #listarHabilidadesAtivas(heroi) == 0 then adicionarLog("No active abilities or Healing skill available!")
+                else abrirSubmenu("habilidades") end
+            end },
+            { x = 462, y = barY + 74, w = 106, h = 46, fn = function()
+                Batalha.usarLore(heroi, obterAlvo())
+            end },
         }
         for _, b in ipairs(btns) do
             if mx >= b.x and mx <= b.x + b.w and my >= b.y and my <= b.y + b.h then
                 b.fn(); return
             end
         end
-    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" or Batalha.menuAberto == "habilidades" then
         local lista = listaDoMenu(heroi)
         if totalPaginas(lista) > 1 and my >= barY + 112 and my <= barY + 134 then
-            if mx >= 38 and mx <= 130 then mudarPagina(heroi, -1); return end
-            if mx >= 400 and mx <= 540 then mudarPagina(heroi, 1); return end
+            if mx >= 38 and mx <= 135 then mudarPagina(heroi, -1); return end
+            if mx >= 430 and mx <= 570 then mudarPagina(heroi, 1); return end
         end
         for n = 1, POR_PAGINA do
             local escolha = entradaDaPagina(lista, n)
             if escolha then
                 local bx, row = posicaoNaPagina(n)
-                local by = barY + 38 + (row - 1) * 28
-                if mx >= bx and mx <= bx + 245 and my >= by and my <= by + 24 then
-                    if Batalha.menuAberto == "magias" then heroiLancarMagia(escolha.id) else heroiUsarItem(escolha.slot) end
+                local by = barY + 38 + (row - 1) * 26
+                if mx >= bx and mx <= bx + 260 and my >= by and my <= by + 24 then
+                    if Batalha.menuAberto == "magias" then
+                        heroiLancarMagia(escolha.id)
+                    elseif Batalha.menuAberto == "habilidades" then
+                        heroiUsarHabilidade(escolha.id)
+                    else
+                        heroiUsarItem(escolha.slot)
+                    end
                     return
                 end
             end
@@ -674,13 +950,21 @@ function Batalha.draw(w, h, heroi, sprites)
             end
 
             local spr = sprites and (sprites[ini.sprite] or sprites.slime)
-            local sc = ini.ehBoss and 4 or 3
-            local sz = 24 * sc
             if spr then
+                local sw, sh = spr:getDimensions()
+                local sc, dw, dh
+                if sw > 32 or sh > 32 then
+                    local alvoSz = ini.ehBoss and 106 or 84
+                    sc = alvoSz / math.max(sw, sh)
+                    dw, dh = sw * sc, sh * sc
+                else
+                    sc = ini.ehBoss and 4 or 3
+                    dw, dh = 24 * sc, 24 * sc
+                end
                 local sxShake, syShake = Efeitos.getShakeOffset()
                 local recuo = -(ini.hitRecuo or 0)
-                local dx = ex - sz / 2 + 12 + recuo + sxShake
-                local dy = ey + 32 - sz / 2 + syShake
+                local dx = ex + 6 - dw * 0.5 + recuo + sxShake
+                local dy = ey + 32 - dh * 0.5 + syShake
                 love.graphics.setColor(1, 1, 1, 1)
                 love.graphics.draw(spr, dx, dy, 0, sc, sc)
                 if (ini.hitFlash or 0) > 0 then
@@ -694,7 +978,14 @@ function Batalha.draw(w, h, heroi, sprites)
             UI.printSombra(ini.nome, ex + 96, ey + 10, nil, nil, isAlvo and P.ouro or P.pergaminho)
 
             UI.barra(ex + 96, ey + 32, 150, 10, ini.hp, ini.maxHp, ini.ehBoss and { 0.90, 0.55, 0.16 } or { 0.78, 0.22, 0.22 })
-            UI.printSombra(string.format("%d/%d HP", ini.hp or 0, ini.maxHp or 1), ex + 96, ey + 46, nil, nil, P.cinza)
+            local tagsIni = {}
+            if (ini.turnosCongelado or 0) > 0 then table.insert(tagsIni, "FROZEN(" .. ini.turnosCongelado .. ")") end
+            if ini.paralisado then table.insert(tagsIni, "STUN") end
+            if (ini.turnosCego or 0) > 0 then table.insert(tagsIni, "BLIND(" .. ini.turnosCego .. ")") end
+            if (ini.turnosQuebraEscudo or 0) > 0 then table.insert(tagsIni, "-ARM(" .. ini.turnosQuebraEscudo .. ")") end
+            if (ini.turnosVeneno or 0) > 0 then table.insert(tagsIni, "PSN(" .. ini.turnosVeneno .. ")") end
+            local statusIni = (#tagsIni > 0) and ("  " .. table.concat(tagsIni, " ")) or ""
+            UI.printSombra(string.format("%d/%d HP%s", ini.hp or 0, ini.maxHp or 1, statusIni), ex + 96, ey + 46, nil, nil, #tagsIni > 0 and P.ciano or P.cinza)
         end
     end
 
@@ -750,6 +1041,18 @@ function Batalha.draw(w, h, heroi, sprites)
     if (heroi.turnosFuria or 0) > 0 then table.insert(buffs, "Fury(" .. heroi.turnosFuria .. "t)") end
     if (heroi.turnosRegen or 0) > 0 then table.insert(buffs, "Regen(" .. heroi.turnosRegen .. "t)") end
     if (heroi.turnosImuneStatus or 0) > 0 then table.insert(buffs, "Antidote(" .. heroi.turnosImuneStatus .. "t)") end
+    if heroi.manaShieldAtivo then table.insert(buffs, "ManaShield") end
+    if heroi.powerBlowAtivo then table.insert(buffs, "PowerBlow") end
+    if heroi.sobrecargaAtiva then table.insert(buffs, "Overload") end
+    if (heroi.turnosFuriaInc or 0) > 0 then table.insert(buffs, "Berserk(" .. heroi.turnosFuriaInc .. "t)") end
+    if (heroi.turnosLaminaVeneno or 0) > 0 then table.insert(buffs, "PsnBlade(" .. heroi.turnosLaminaVeneno .. "t)") end
+    if (heroi.turnosVenenoArma or 0) > 0 then table.insert(buffs, "VenomOil(" .. heroi.turnosVenenoArma .. "t)") end
+    if (heroi.turnosDefesaDado or 0) > 0 then table.insert(buffs, "Reflex(" .. heroi.turnosDefesaDado .. "t)") end
+    if (heroi.turnosManaRegen or 0) > 0 then table.insert(buffs, "Focus(" .. heroi.turnosManaRegen .. "t)") end
+    if (heroi.turnosLuck or 0) > 0 then table.insert(buffs, "Lucky(" .. heroi.turnosLuck .. "t)") end
+    if (heroi.turnosEspinhos or 0) > 0 then table.insert(buffs, "Thorns(" .. heroi.turnosEspinhos .. "t)") end
+    if (heroi.turnosRouboVida or 0) > 0 then table.insert(buffs, "Vamp(" .. heroi.turnosRouboVida .. "t)") end
+    if (heroi.turnosCooldownCura or 0) > 0 then table.insert(buffs, "HealCD(" .. heroi.turnosCooldownCura .. "t)") end
     if #buffs > 0 then
         UI.printSombra(table.concat(buffs, " | "), hx - 170, hy + 114, 340, "center", P.verdeOk)
     end
@@ -765,40 +1068,71 @@ function Batalha.draw(w, h, heroi, sprites)
     UI.painel(24, barY, w - 48, 140, P.painel, true)
 
     if Batalha.menuAberto == "principal" then
-        UI.botao(36,  barY + 18, 135, 46, "[1] Attack", P.btnCriar)
-        UI.botao(180, barY + 18, 145, 46, string.format("[2] Feat (%d)", heroi.feats or 0),
+        UI.botao(36,  barY + 18, 172, 46, "[1] Attack", P.btnCriar)
+        UI.botao(216, barY + 18, 172, 46, string.format("[2] Feat (%d)", heroi.feats or 0),
             (heroi.feats or 0) > 0 and P.btnOuro or P.btnNeutro, nil, (heroi.feats or 0) <= 0)
         local podeM = heroi.podeMagia or (heroi.vantagens and heroi.vantagens.mago)
-        UI.botao(334, barY + 18, 125, 46, "[3] Spells", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
-        UI.botao(36,  barY + 74, 210, 46, "[4] Potions & Buffs", P.btnJogar)
-        UI.botao(254, barY + 74, 205, 46, temBossNaTropa() and "[5] Boss (No Flee)" or "[5] Flee",
+        UI.botao(396, barY + 18, 172, 46, "[3] Spells", podeM and P.btnEscolher or P.btnNeutro, nil, not podeM)
+
+        UI.botao(36,  barY + 74, 132, 46, "[4] Potions", P.btnJogar)
+        UI.botao(176, barY + 74, 132, 46, temBossNaTropa() and "[5] Boss" or "[5] Flee",
             temBossNaTropa() and P.btnVoltar or P.btnNeutro, nil, temBossNaTropa())
-    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" then
-        local ehMagia = Batalha.menuAberto == "magias"
+        local qtdHabs = #listarHabilidadesAtivas(heroi)
+        UI.botao(316, barY + 74, 138, 46, string.format("[6] Skills (%d)", qtdHabs),
+            qtdHabs > 0 and P.btnOuro or P.btnNeutro, nil, qtdHabs <= 0)
+        local temLore = Pericias.tem(heroi, "lore")
+        UI.botao(462, barY + 74, 106, 46, "[L] Lore",
+            temLore and P.btnCriar or P.btnNeutro, nil, not temLore)
+    elseif Batalha.menuAberto == "magias" or Batalha.menuAberto == "itens" or Batalha.menuAberto == "habilidades" then
+        local modo = Batalha.menuAberto
         local lista = listaDoMenu(heroi)
         local total = totalPaginas(lista)
         if Batalha.pagina > total then Batalha.pagina = total end
-        UI.printSombra(ehMagia and "SPELLS [1-6 or Click]  (ESC back):" or "POTIONS & BUFFS [1-6 or Click]  (ESC back):",
-            38, barY + 12, nil, nil, ehMagia and P.ouro or P.verdeOk)
+        local titulo = (modo == "magias") and "SPELLS [1-6 or Click]  (ESC back):"
+            or ((modo == "habilidades") and "ABILITIES [1-6 or Click]  (ESC back):" or "POTIONS & BUFFS [1-6 or Click]  (ESC back):")
+        local corTit = (modo == "magias") and P.ouro or ((modo == "habilidades") and P.ciano or P.verdeOk)
+        UI.printSombra(titulo, 38, barY + 12, nil, nil, corTit)
         for n = 1, POR_PAGINA do
             local e = entradaDaPagina(lista, n)
             if e then
                 local bx, row = posicaoNaPagina(n)
                 local texto, cor
-                if ehMagia then
+                if modo == "magias" then
                     texto = string.format("[%d] %s (%d MP)", n, e.nome, e.custo)
                     cor = ((heroi.mana or 0) >= e.custo) and P.ciano or P.cinzaDesat
+                elseif modo == "habilidades" then
+                    if e.ehPericiaCura then
+                        local bTxt = (e.bonusCura and e.bonusCura > 0) and ("+" .. e.bonusCura) or ""
+                        local fullHp = (heroi.hp or 0) >= (heroi.maxHp or 1)
+                        if (e.cooldown or 0) > 0 then
+                            texto = string.format("[%d] Healing (CD %dt)", n, e.cooldown)
+                            cor = P.cinzaDesat
+                        elseif fullHp then
+                            texto = string.format("[%d] Healing (Full HP)", n)
+                            cor = P.cinzaDesat
+                        else
+                            texto = string.format("[%d] Healing (3d6%s)", n, bTxt)
+                            cor = P.verdeOk
+                        end
+                    else
+                        local custoTxt = e.custoMana > 0 and string.format("%dF %dM", e.custoFeat, e.custoMana) or string.format("%dF", e.custoFeat)
+                        local nomeCurto = e.nome
+                        if #nomeCurto > 19 then nomeCurto = nomeCurto:sub(1, 18) .. "." end
+                        texto = string.format("[%d] %s (%s)", n, nomeCurto, custoTxt)
+                        local pode = (heroi.feats or 0) >= e.custoFeat and (heroi.mana or 0) >= e.custoMana
+                        cor = pode and P.ouro or P.cinzaDesat
+                    end
                 else
                     texto = string.format("[%d] %s x%d", n, e.item.nome, e.item.qtd or 1)
                     cor = P.pergaminho
                 end
-                UI.printSombra(texto, bx, barY + 38 + (row - 1) * 28, nil, nil, cor)
+                UI.printSombra(texto, bx, barY + 38 + (row - 1) * 26, 260, "left", cor)
             end
         end
         if total > 1 then
             UI.printSombra("< [A/Left]", 38, barY + 116, nil, nil, P.cinza)
-            UI.printSombra(string.format("Page %d/%d", Batalha.pagina, total), 38, barY + 116, 502, "center", P.ouro)
-            UI.printSombra("[D/Right] >", 400, barY + 116, 140, "right", P.cinza)
+            UI.printSombra(string.format("Page %d/%d", Batalha.pagina, total), 38, barY + 116, 530, "center", P.ouro)
+            UI.printSombra("[D/Right] >", 430, barY + 116, 140, "right", P.cinza)
         end
     end
 
@@ -811,9 +1145,22 @@ function Batalha.draw(w, h, heroi, sprites)
     end
 
     -- Log de batalha
-    local logX = 560
+    local logX = 596
     for i, msg in ipairs(Batalha.log) do
-        UI.printSombra(msg, logX, barY + 16 + (i - 1) * 22, w - logX - 40, "left", P.pergaminho)
+        UI.printSombra(msg, logX, barY + 16 + (i - 1) * 22, w - logX - 38, "left", P.pergaminho)
+    end
+
+    -- Modal de Lore (quando bem-sucedido)
+    if Batalha.modalLore then
+        local mw, mh = 560, 224
+        local mx0, my0 = math.floor((w - mw) * 0.5), math.floor((h - mh) * 0.42)
+        love.graphics.setColor(0, 0, 0, 0.65)
+        love.graphics.rectangle("fill", 0, 0, w, h)
+        UI.painel(mx0, my0, mw, mh, P.painelEscuro, true)
+        UI.printSombra("LORE — " .. tostring(Batalha.modalLore.titulo or "Monster"), mx0 + 18, my0 + 16, mw - 36, "center", P.ouro)
+        for i, ln in ipairs(Batalha.modalLore.linhas or {}) do
+            UI.printSombra(ln, mx0 + 22, my0 + 48 + (i - 1) * 26, mw - 44, "left", i == 1 and P.verdeOk or P.pergaminho)
+        end
     end
     love.graphics.setColor(1, 1, 1, 1)
 end

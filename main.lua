@@ -121,6 +121,7 @@ local function pegarItensNoChao(andarObj, gx, gy)
 end
 
 local fichaAberta      = false
+local fichaAba         = "stats" -- "stats" | "abilities"
 local mensagemAcao     = nil
 local timerMensagem    = 0
 
@@ -172,6 +173,10 @@ local function iniciarCombate(inimigoPrincipal)
     end
 
     Batalha.iniciar(heroi, tropa, {
+        andarAtual = andarAtual,
+        onDarItem = function(itemObj)
+            droparItemNoChao(andar, heroi.x, heroi.y, itemObj)
+        end,
         onVitoria = function()
             inimigoPrincipal.vivo = false
             local bossFinal = inimigoPrincipal.ehBossFinal or (andarAtual == Andares.TOTAL_ANDARES and inimigoPrincipal.ehBoss)
@@ -198,7 +203,12 @@ local function iniciarCombate(inimigoPrincipal)
             end
 
             heroi.ouro = (heroi.ouro or 0) + totalOuro
-            heroi:ganharXP(totalXp)
+            local subiuNivel, linhasNivel = heroi:ganharXP(totalXp)
+            if subiuNivel and linhasNivel then
+                for _, linha in ipairs(linhasNivel) do
+                    adicionarLog(linha)
+                end
+            end
 
             Som.tocar("vitoria")
             local resumo = string.format("Victory! +%d XP and +%d Gold!", totalXp, totalOuro)
@@ -235,6 +245,31 @@ local function iniciarAventura(ficha)
     local peri = {}
     for k, v in pairs(ficha.pericias or {}) do peri[k] = v end
     for k, v in pairs(cfgClasse.periciasIniciais or {}) do peri[k] = v end
+    local habs = {}
+    for k, v in pairs(ficha.habilidades or {}) do habs[k] = v end
+    local bonusPeri = { cura = 0, combate = 0, magia = 0, lore = 0 }
+    for k, v in pairs(ficha.bonusPericia or {}) do bonusPeri[k] = v end
+    local podIni = ficha.podanza or 3
+    local hazIni = ficha.hazanza or 2
+    local armIni = ficha.armanza or 3
+    local featsBonusIni = ficha.featsBonusNivel or 0
+    if not carregado and not ficha.aplicouNivel1 then
+        local okProg, Progressao = pcall(require, "dados.progressao")
+        local tabProg = okProg and Progressao and Progressao[classeId]
+        local g1 = tabProg and tabProg[1]
+        if g1 then
+            podIni = podIni + (g1.pod or 0)
+            hazIni = hazIni + (g1.han or g1.haz or 0)
+            armIni = armIni + (g1.arm or 0)
+            featsBonusIni = featsBonusIni + (g1.feats or 0)
+            if g1.habilidade and g1.habilidade.id then
+                habs[g1.habilidade.id] = g1.habilidade
+            end
+            for pk, pv in pairs(g1.pericias or {}) do
+                if pv and pv > 0 then bonusPeri[pk] = (bonusPeri[pk] or 0) + pv end
+            end
+        end
+    end
     if ficha.mundo and ficha.mundo[0] then
         -- Restaura o mundo salvo (mapas, baús, inimigos e itens no chão)
         andares = ficha.mundo
@@ -274,61 +309,85 @@ local function iniciarAventura(ficha)
         mago_caucasiano      = "mago_1",      mago_preto      = "mago_2",
     }
     local spriteEscolhido = aliasSprites[ficha.sprite] or ficha.sprite or "guerreiro_1"
-    local classeNome = ficha.classe or "Warrior"
-    local ehConjurador = (ficha.podeMagia == true) or (ficha.vantagens and ficha.vantagens.mago)
-
     heroi = Entidade:new({
-        nome             = ficha.nome or "Hero of the Forge",
-        sprite           = spriteEscolhido,
-        classe           = classeNome,
-        podeMagia        = ehConjurador,
-        x                = spawnX,
-        y                = spawnY,
-        vivo             = true,
-        nivel            = ficha.nivel or 1,
-        hp               = ficha.hp,
-        maxHp            = ficha.maxHp,
-        mana             = ficha.mana,
-        maxMana          = ficha.maxMana,
-        feats            = ficha.feats,
-        maxFeats         = ficha.maxFeats,
-        podanza          = ficha.podanza or 3,
-        hazanza          = ficha.hazanza or 2,
-        armanza          = ficha.armanza or 3,
-        pontosAtributo   = ficha.pontosAtributo or 0,
-        xp               = ficha.xp or 0,
-        xpProximo        = ficha.xpProximo or 250,
-        ouro             = ficha.ouro or 80,
-        arma             = ficha.arma or Itens.criar("porrete_osso"),
-        armadura         = ficha.armadura or Itens.criar("armadura_couro_cru"),
-        anel             = ficha.anel or nil,
-        inventario       = ficha.inventario or {},
-        vantagens        = ficha.vantagens or {},
-        desvantagens     = ficha.desvantagens or {},
-        buffPodanza      = ficha.buffPodanza or 0,
-        buffHazanza      = ficha.buffHazanza or 0,
-        turnosHazanza    = ficha.turnosHazanza or 0,
-        buffFuria        = ficha.buffFuria or 0,
-        turnosFuria      = ficha.turnosFuria or 0,
-        turnosPedra      = ficha.turnosPedra or 0,
-        turnosPodanza    = ficha.turnosPodanza or 0,
-        turnosArmadura   = ficha.turnosArmadura or 0,
-        absorcaoArmadura = ficha.absorcaoArmadura or 0,
-        buffRegen        = ficha.buffRegen or 0,
-        turnosRegen      = ficha.turnosRegen or 0,
-        pericias         = ficha.pericias or {},
-        ultimoUsoCura    = ficha.ultimoUsoCura or 0,
-        flags            = ficha.flags or {},
-        classeId = classeId,
-        classe
-        = cfgClasse.nome,
-        podeMagia = cfgClasse.podeMagia or (vant.mago == true),
-        arma
-        = ficha.arma or Itens.criar(cfgClasse.armaInicial),
-        armadura = ficha.armadura or Itens.criar(cfgClasse.armaduraInicial),
-        vantagens = vant,
-        pericias = peri,
+        nome               = ficha.nome or "Hero of the Forge",
+        sprite             = spriteEscolhido,
+        classeId           = classeId,
+        classe             = cfgClasse.nome,
+        podeMagia          = cfgClasse.podeMagia or (vant.mago == true),
+        x                  = spawnX,
+        y                  = spawnY,
+        vivo               = true,
+        nivel              = ficha.nivel or 1,
+        hp                 = ficha.hp,
+        maxHp              = ficha.maxHp,
+        mana               = ficha.mana,
+        maxMana            = ficha.maxMana,
+        feats              = ficha.feats,
+        maxFeats           = ficha.maxFeats,
+        podanza            = podIni,
+        hazanza            = hazIni,
+        armanza            = armIni,
+        pontosAtributo     = ficha.pontosAtributo or 0,
+        hpRoladoNivel      = ficha.hpRoladoNivel or 0,
+        featsBonusNivel    = featsBonusIni,
+        xp                 = ficha.xp or 0,
+        xpProximo          = ficha.xpProximo or 250,
+        ouro               = ficha.ouro or 80,
+        arma               = ficha.arma or Itens.criar(cfgClasse.armaInicial),
+        armadura           = ficha.armadura or Itens.criar(cfgClasse.armaduraInicial),
+        anel               = ficha.anel or nil,
+        inventario         = ficha.inventario or {},
+        vantagens          = vant,
+        dadosExtras        = ficha.dadosExtras or 0,
+        desvantagens       = ficha.desvantagens or {},
+        habilidades        = habs,
+        buffPodanza        = ficha.buffPodanza or 0,
+        buffHazanza        = ficha.buffHazanza or 0,
+        turnosHazanza      = ficha.turnosHazanza or 0,
+        buffFuria          = ficha.buffFuria or 0,
+        turnosFuria        = ficha.turnosFuria or 0,
+        turnosPedra        = ficha.turnosPedra or 0,
+        turnosPodanza      = ficha.turnosPodanza or 0,
+        turnosArmadura     = ficha.turnosArmadura or 0,
+        absorcaoArmadura   = ficha.absorcaoArmadura or 0,
+        buffRegen          = ficha.buffRegen or 0,
+        turnosRegen        = ficha.turnosRegen or 0,
+        buffArmanza        = ficha.buffArmanza or 0,
+        turnosArmanza      = ficha.turnosArmanza or 0,
+        turnosVeneno       = ficha.turnosVeneno or 0,
+        danoVeneno         = ficha.danoVeneno or 0,
+        turnosSangramento  = ficha.turnosSangramento or 0,
+        danoSangramento    = ficha.danoSangramento or 0,
+        turnosImuneStatus  = ficha.turnosImuneStatus or 0,
+        manaShieldAtivo    = ficha.manaShieldAtivo or false,
+        turnosFuriaInc     = ficha.turnosFuriaInc or 0,
+        turnosLaminaVeneno = ficha.turnosLaminaVeneno or 0,
+        buffVenenoArma     = ficha.buffVenenoArma or 0,
+        turnosVenenoArma   = ficha.turnosVenenoArma or 0,
+        buffDefesaDado     = ficha.buffDefesaDado or 0,
+        turnosDefesaDado   = ficha.turnosDefesaDado or 0,
+        buffManaRegen      = ficha.buffManaRegen or 0,
+        turnosManaRegen    = ficha.turnosManaRegen or 0,
+        turnosLuck         = ficha.turnosLuck or 0,
+        buffEspinhos       = ficha.buffEspinhos or 0,
+        turnosEspinhos     = ficha.turnosEspinhos or 0,
+        buffRouboVida      = ficha.buffRouboVida or 0,
+        turnosRouboVida    = ficha.turnosRouboVida or 0,
+        pericias           = peri,
+        bonusPericia       = bonusPeri,
+        ultimoUsoCura      = ficha.ultimoUsoCura or 0,
+        flags              = ficha.flags or {},
     })
+
+    if carregado then
+        if ficha.hpBase      ~= nil then heroi.hpBase      = ficha.hpBase      end
+        if ficha.manaBase    ~= nil then heroi.manaBase    = ficha.manaBase    end
+        if ficha.featsBase   ~= nil then heroi.featsBase   = ficha.featsBase   end
+        if ficha.podanzaBase ~= nil then heroi.podanzaBase = ficha.podanzaBase end
+        if ficha.hazanzaBase ~= nil then heroi.hazanzaBase = ficha.hazanzaBase end
+        if ficha.armanzaBase ~= nil then heroi.armanzaBase = ficha.armanzaBase end
+    end
 
     if not carregado and #heroi.inventario == 0 then
         Inventario.adicionar(heroi, Itens.criar("pocao_cura_leve"), 3)
@@ -432,7 +491,9 @@ local function abrirBau(c)
             adicionarLog("This chest is locked (requires Lockpicking skill).")
             return
         end
-        if heroi:getHazanza() + math.random(1, 6) + math.random(1, 6) >= 9 then
+        local cdBau = (c.teste and c.teste.cd) or 9
+        local bonusArromb = (heroi.bonusPericia and heroi.bonusPericia.arrombamento) or 0
+        if heroi:getHazanza() + bonusArromb + math.random(1, 6) + math.random(1, 6) >= cdBau then
             c.trancado = false
             adicionarLog("You unlocked the chest using Lockpicking!")
             Efeitos.texto(c.x, c.y, "UNLOCKED!", { 0.45, 0.92, 1.0 })
@@ -712,6 +773,7 @@ function love.keypressed(key)
         if key == "1" and heroi:alocarAtributo("podanza") then adicionarLog("+1 to Podanza!")
         elseif key == "2" and heroi:alocarAtributo("hazanza") then adicionarLog("+1 to Hazanza!")
         elseif key == "3" and heroi:alocarAtributo("armanza") then adicionarLog("+1 to Armanza!")
+        elseif key == "tab" then fichaAba = (fichaAba == "stats") and "abilities" or "stats"
         elseif key == "c" or key == "escape" then fichaAberta = false end
         return
     end
@@ -801,9 +863,9 @@ function love.mousepressed(mx, my, button)
         local pw, ph = 720, 480
         local px, py = math.floor((w - pw) * 0.5), math.floor((h - ph) * 0.5)
 
-        -- Botão [Usar] da perícia Cura dentro da Ficha
-        if Pericias.tem(heroi, "cura") then
-            local cx, cy = px + pw - 104, py + 394
+        -- Botão [Usar] da perícia Cura dentro da Ficha (3a linha: y = py + 282 + 2*36 + 2 = py + 356)
+        if fichaAba == "stats" and Pericias.tem(heroi, "cura") then
+            local cx, cy = px + pw - 104, py + 356
             if mx >= cx and mx <= cx + 78 and my >= cy and my <= cy + 26 then
                 local ok, msg, ganho = Pericias.usarCura(heroi)
                 adicionarLog(msg)
@@ -840,6 +902,11 @@ function love.mousepressed(mx, my, button)
             if mx >= bx and mx <= bx + 42 and my >= py + 106 and my <= py + 130 then heroi:alocarAtributo("podanza"); return
             elseif mx >= bx and mx <= bx + 42 and my >= py + 144 and my <= py + 168 then heroi:alocarAtributo("hazanza"); return
             elseif mx >= bx and mx <= bx + 42 and my >= py + 182 and my <= py + 206 then heroi:alocarAtributo("armanza"); return end
+        end
+        -- Botão alternar Stats / Abilities na Ficha
+        if mx >= px + 266 and mx <= px + 440 and my >= py + ph - 42 and my <= py + ph - 12 then
+            fichaAba = (fichaAba == "stats") and "abilities" or "stats"
+            return
         end
         if mx >= px + pw - 122 and mx <= px + pw - 20 and my >= py + ph - 42 and my <= py + ph - 12 then
             fichaAberta = false
@@ -1166,18 +1233,32 @@ local function desenharTela()
                     end
                 end
 
-                -- 5. NPCs da Vila e Mercadores
+                -- 5. NPCs da Vila, Mercadores e Dungeon (suporta sprites 24x24 e 128x128 3D)
                 for _, n in ipairs(andar.npcs or {}) do
                     if n.x == gx and n.y == gy then
                         local img = sprites[n.sprite] or sprites.npc
+                        local lblY = py - 56
                         if img then
-                            love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(img, px - halfW, py - Camera.TILE_H - 6, 0, sc, sc)
+                            local sw, sh = img:getDimensions()
+                            if sw > 32 or sh > 32 then
+                                local alvoMap = (n.sprite == "npc_ferreiro_anao") and 88 or 100
+                                local ns = alvoMap / math.max(sw, sh)
+                                local dw, dh = sw * ns, sh * ns
+                                local feetY = py + Camera.TILE_H * 0.55
+                                love.graphics.setColor(0, 0, 0, 0.36)
+                                love.graphics.ellipse("fill", px, feetY, dw * 0.25, dw * 0.11)
+                                love.graphics.setColor(1, 1, 1, 1)
+                                love.graphics.draw(img, px - dw * 0.5, feetY - dh * (110 / 128), 0, ns, ns)
+                                lblY = feetY - dh * (110 / 128) - 18
+                            else
+                                love.graphics.setColor(1, 1, 1, 1)
+                                love.graphics.draw(img, px - halfW, py - Camera.TILE_H - 6, 0, sc, sc)
+                            end
                         end
                         if andar.ehVila and n.titulo then
                             local texto = n.ehLoja and n.titulo or "Old Man [!]"
                             local larguraTexto = love.graphics.getFont():getWidth(texto) + 12
-                            rotulo(texto, px - larguraTexto / 2, py - 56, larguraTexto,
+                            rotulo(texto, px - larguraTexto / 2, lblY, larguraTexto,
                                 n.ehLoja and { 1, 0.88, 0.35 } or { 0.80, 0.75, 1.0 }, true)
                         elseif not andar.ehVila then
                             local temPresente = n.flagPresente and not (heroi and heroi.flags and heroi.flags[n.flagPresente])
@@ -1186,19 +1267,31 @@ local function desenharTela()
                             local larguraTexto = love.graphics.getFont():getWidth(texto) + 12
                             local corRot = n.ehLoja and { 1, 0.88, 0.35 }
                                 or (temPresente and { 0.45, 0.96, 0.62 } or { 0.80, 0.82, 0.94 })
-                            rotulo(texto, px - larguraTexto / 2, py - 56, larguraTexto, corRot, true)
+                            rotulo(texto, px - larguraTexto / 2, lblY, larguraTexto, corRot, true)
                         end
                     end
                 end
 
-                -- 6. Inimigos no mapa
+                -- 6. Inimigos no mapa (suporta tanto sprites 24x24 quanto 128x128 renderizados em 3D)
                 for _, e in ipairs(andar.inimigos or {}) do
                     if e.vivo and e.x == gx and e.y == gy then
                         local img = sprites[e.sprite] or sprites.slime
                         if img then
-                            local es = e.ehBoss and (sc * 1.15) or sc
-                            love.graphics.setColor(1, 1, 1, 1)
-                            love.graphics.draw(img, px - (12 * es), py - (24 * es) + 26, 0, es, es)
+                            local sw, sh = img:getDimensions()
+                            if sw > 32 or sh > 32 then
+                                local alvoMap = (e.ehBoss and 1.05 or 0.82) * 108
+                                local es = alvoMap / math.max(sw, sh)
+                                local dw, dh = sw * es, sh * es
+                                local feetY = py + Camera.TILE_H * 0.55
+                                love.graphics.setColor(0, 0, 0, 0.36)
+                                love.graphics.ellipse("fill", px, feetY, dw * 0.28, dw * 0.12)
+                                love.graphics.setColor(1, 1, 1, 1)
+                                love.graphics.draw(img, px - dw * 0.5, feetY - dh * (110 / 128), 0, es, es)
+                            else
+                                local es = e.ehBoss and (sc * 1.15) or sc
+                                love.graphics.setColor(1, 1, 1, 1)
+                                love.graphics.draw(img, px - (12 * es), py - (24 * es) + 26, 0, es, es)
+                            end
                         end
                     end
                 end
@@ -1330,23 +1423,59 @@ local function desenharTela()
             heroi.hp, heroi.maxHp, heroi.mana, heroi.maxMana, heroi.feats, heroi.maxFeats),
             rx, py + 224, rw, "center", UI.PALETA.pergaminho)
 
-        -- SEÇÃO DE PERÍCIAS NA FICHA
-        UI.printSombra("SKILLS", rx, py + 258, nil, nil, UI.PALETA.ciano)
-        for i, p in ipairs(Pericias.LISTA) do
-            local pyRow = py + 282 + (i - 1) * 36
-            local tem = Pericias.tem(heroi, p.id)
-            love.graphics.setColor(tem and { 0.12, 0.16, 0.20 } or { 0.09, 0.09, 0.11 })
-            love.graphics.rectangle("fill", rx, pyRow, rw, 30)
-            love.graphics.setColor(tem and UI.PALETA.ciano or { 0.28, 0.26, 0.24 })
-            love.graphics.rectangle("line", rx, pyRow, rw, 30)
-            local tag = tem and "[OK] " or "[--] "
-            UI.printSombra(tag .. p.nome .. " — " .. p.desc, rx + 8, pyRow + 6, rw - 92, "left",
-                tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
-            if p.id == "cura" and tem then
-                UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Use [K]", UI.PALETA.btnJogar)
+        if fichaAba == "stats" then
+            -- SEÇÃO DE PERÍCIAS NA FICHA
+            UI.printSombra("SKILLS", rx, py + 258, nil, nil, UI.PALETA.ciano)
+            for i, p in ipairs(Pericias.LISTA) do
+                local pyRow = py + 282 + (i - 1) * 36
+                local tem = Pericias.tem(heroi, p.id)
+                love.graphics.setColor(tem and { 0.12, 0.16, 0.20 } or { 0.09, 0.09, 0.11 })
+                love.graphics.rectangle("fill", rx, pyRow, rw, 30)
+                love.graphics.setColor(tem and UI.PALETA.ciano or { 0.28, 0.26, 0.24 })
+                love.graphics.rectangle("line", rx, pyRow, rw, 30)
+                local bKey = (p.id == "luta") and "combate" or p.id
+                local bLvl = (heroi.bonusPericia and heroi.bonusPericia[bKey]) or 0
+                local bTxt = (tem and bLvl > 0) and (" [+" .. bLvl .. "]") or ""
+                local tag = tem and "[OK] " or "[--] "
+                UI.printSombra(tag .. p.nome .. bTxt .. " — " .. p.desc, rx + 8, pyRow + 6, rw - 92, "left",
+                    tem and UI.PALETA.pergaminho or UI.PALETA.cinzaDesat)
+                if p.id == "cura" and tem then
+                    UI.botao(px + pw - 104, pyRow + 2, 78, 26, "Use [K]", UI.PALETA.btnJogar)
+                end
+            end
+        else
+            UI.printSombra("CLASS ABILITIES & CRIT", rx, py + 258, nil, nil, UI.PALETA.ouro)
+            local limC = heroi.getLimiteCritico and heroi:getLimiteCritico() or 6
+            UI.printSombra(string.format("Physical Crit Margin: %d,%d+ on 2+ dice", limC, limC),
+                rx, py + 278, rw, "left", UI.PALETA.verdeOk)
+            local habLista = {}
+            for id, hab in pairs(heroi.habilidades or {}) do
+                if type(hab) == "table" then
+                    table.insert(habLista, hab)
+                elseif hab then
+                    table.insert(habLista, { nome = tostring(id), tipo = "passiva", desc = "" })
+                end
+            end
+            table.sort(habLista, function(a, b) return (a.nome or "") < (b.nome or "") end)
+            if #habLista == 0 then
+                UI.printSombra("No level-up abilities unlocked yet.", rx, py + 306, rw, "left", UI.PALETA.cinza)
+            else
+                for idx = 1, math.min(5, #habLista) do
+                    local hb = habLista[idx]
+                    local hy = py + 302 + (idx - 1) * 26
+                    local tp = (hb.tipo == "ativa") and "[ACT]" or "[PAS]"
+                    local cTxt = ((hb.custoFeat or 0) > 0) and (" (" .. hb.custoFeat .. "F)") or ""
+                    UI.printSombra(tp .. " " .. (hb.nome or "?") .. cTxt, rx, hy, rw, "left",
+                        hb.tipo == "ativa" and UI.PALETA.ouro or UI.PALETA.ciano)
+                end
+                if #habLista > 5 then
+                    UI.printSombra("+" .. (#habLista - 5) .. " more (all active in battle [6])", rx, py + 432, rw, "left", UI.PALETA.cinza)
+                end
             end
         end
 
+        UI.botao(px + 266, py + ph - 42, 174, 30,
+            fichaAba == "stats" and "Abilities [TAB]" or "Skills [TAB]", UI.PALETA.btnCriar)
         UI.botao(px + pw - 122, py + ph - 42, 102, 30, "Close [C]", UI.PALETA.btnVoltar)
     end
 

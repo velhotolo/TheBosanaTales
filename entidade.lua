@@ -16,6 +16,10 @@ local Armas = okArmas and modArmas or nil
 local Entidade = {}
 Entidade.__index = Entidade
 
+Entidade.MAESTRIA_DANO = {
+    adaga = 4, lanca = 4, espada = 6, machado = 8, martelo = 8,
+}
+
 Entidade.MAGIAS_POR_NIVEL = {
     fadudayn        = { nivel = 1,  custo = 2,   tipo = "dano_unico",        nome = "Magic Blast" },
     curatorayn      = { nivel = 1,  custo = 1,   tipo = "cura",              nome = "Heal" },
@@ -113,10 +117,31 @@ function Entidade:new(dados)
         turnosSangramento = dados.turnosSangramento or 0,
         danoSangramento   = dados.danoSangramento or 0,
         turnosImuneStatus = dados.turnosImuneStatus or 0,
-        manaShieldAtivo   = dados.manaShieldAtivo or false,
-        passosRegen       = 0,
-        paralisado        = false,
-        confuso           = false,
+        manaShieldAtivo    = dados.manaShieldAtivo or false,
+        powerBlowAtivo     = false,
+        sobrecargaAtiva    = false,
+        shadowplayAtivo    = false,
+        ultimoFolegoUsado  = false,
+        turnosFuriaInc     = dados.turnosFuriaInc or 0,
+        turnosLaminaVeneno = dados.turnosLaminaVeneno or 0,
+        turnosQuebraEscudo = dados.turnosQuebraEscudo or 0,
+        turnosCongelado    = dados.turnosCongelado or 0,
+        turnosCego         = dados.turnosCego or 0,
+        turnosCooldownCura = 0,
+        buffVenenoArma     = dados.buffVenenoArma or 0,
+        turnosVenenoArma   = dados.turnosVenenoArma or 0,
+        buffDefesaDado     = dados.buffDefesaDado or 0,
+        turnosDefesaDado   = dados.turnosDefesaDado or 0,
+        buffManaRegen      = dados.buffManaRegen or 0,
+        turnosManaRegen    = dados.turnosManaRegen or 0,
+        turnosLuck         = dados.turnosLuck or 0,
+        buffEspinhos       = dados.buffEspinhos or 0,
+        turnosEspinhos     = dados.turnosEspinhos or 0,
+        buffRouboVida      = dados.buffRouboVida or 0,
+        turnosRouboVida    = dados.turnosRouboVida or 0,
+        passosRegen        = 0,
+        paralisado         = false,
+        confuso            = false,
 
         -- Traços, Habilidades, Chefe, Magias e Flags de Missão
         vantagens      = dados.vantagens or {},
@@ -148,9 +173,32 @@ end
 -- Helper para limpar estados temporários ao encerrar combate (chamar em batalha.lua)
 function Entidade:limparEstadosCombate()
     self.manaShieldAtivo = false
+    self.powerBlowAtivo = false
+    self.sobrecargaAtiva = false
+    self.shadowplayAtivo = false
+    self.ultimoFolegoUsado = false
+    self.turnosFuriaInc = 0
+    self.turnosLaminaVeneno = 0
+    self.turnosQuebraEscudo = 0
+    self.turnosCongelado = 0
+    self.turnosCego = 0
+    self.turnosCooldownCura = 0
     self.featsArmados = 0
     self.paralisado = false
     self.confuso = false
+end
+
+function Entidade:temHabilidade(idHab)
+    return self.habilidades and self.habilidades[idHab] ~= nil and self.habilidades[idHab] ~= false
+end
+
+function Entidade:getBonusMaestria(armaObj)
+    local arma = armaObj or self.arma
+    if not arma or not arma.subtipo or not self.vantagens then return 0 end
+    if self.vantagens["master" .. arma.subtipo] or self.vantagens[arma.subtipo] then
+        return Entidade.MAESTRIA_DANO[arma.subtipo] or 0
+    end
+    return 0
 end
 
 -- Atributos efetivos (base + anel + buffs ativos)
@@ -172,6 +220,7 @@ function Entidade:getArmanza()
     local v = self.armanza or 1
     if self.anel and self.anel.bonusArm then v = v + self.anel.bonusArm end
     if (self.turnosArmanza or 0) > 0 then v = v + (self.buffArmanza or 0) end
+    if (self.turnosQuebraEscudo or 0) > 0 then v = math.floor(v / 2) end
     return v
 end
 
@@ -179,9 +228,9 @@ end
 -- na troca de equipamento o valor atual apenas é limitado ao novo máximo)
 function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca, armasCatalogo)
     if self.ehMonstro then return end
-    local pod = self:getPodanza() - ((self.turnosPodanza or 0) > 0 and (self.buffPodanza or 0) or 0)
-    local haz = self:getHazanza() - ((self.turnosHazanza or 0) > 0 and (self.buffHazanza or 0) or 0)
-    local arm = self:getArmanza() - ((self.turnosArmanza or 0) > 0 and (self.buffArmanza or 0) or 0)
+    local pod = (self.podanza or 1) + ((self.anel and self.anel.bonusPod) or 0)
+    local haz = (self.hazanza or 1) + ((self.anel and self.anel.bonusHaz) or 0)
+    local arm = (self.armanza or 1) + ((self.anel and self.anel.bonusArm) or 0)
 
     local conjurador = self.podeMagia
         or (self.classeId == "mago")
@@ -194,8 +243,8 @@ function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca, armasCatal
     local novoMaxFeats = 2 + math.floor((pod + haz) / 2)
 
     -- Bônus de Traits (+Vida / +Mana / +Feats)
-    if self.vantagens and self.vantagens.mais_vida then novoMaxHp = novoMaxHp + 6 end
-    if self.vantagens and self.vantagens.mais_mana then novoMaxMana = novoMaxMana + 4 end
+    if self.vantagens and self.vantagens.mais_vida then novoMaxHp = novoMaxHp + 12 end
+    if self.vantagens and self.vantagens.mais_mana then novoMaxMana = novoMaxMana + 8 end
     if self.vantagens and self.vantagens.mais_feat then novoMaxFeats = novoMaxFeats + 2 end
 
     -- Bônus acumulados de subida de nível (dados rolados de HP + Feats por nível)
@@ -216,8 +265,8 @@ function Entidade:recalcularDerivados(recuperarTudo, ganharDiferenca, armasCatal
         if self.habilidades and self.habilidades.mana_from_staves then
             manaCajado = manaCajado + (arma.manaBonus or 0)
         end
-        if self.vantagens and self.vantagens.cajado then
-            manaCajado = manaCajado + 8
+        if self.vantagens and (self.vantagens.cajado or self.vantagens.mastercajado) then
+            manaCajado = manaCajado + 24
         end
     end
     novoMaxMana = novoMaxMana + manaCajado
@@ -307,6 +356,59 @@ function Entidade:tickCombate()
     if (self.turnosImuneStatus or 0) > 0 then
         self.turnosImuneStatus = self.turnosImuneStatus - 1
     end
+    if (self.turnosFuriaInc or 0) > 0 then
+        self.turnosFuriaInc = self.turnosFuriaInc - 1
+    end
+    if (self.turnosLaminaVeneno or 0) > 0 then
+        self.turnosLaminaVeneno = self.turnosLaminaVeneno - 1
+    end
+    if (self.turnosQuebraEscudo or 0) > 0 then
+        self.turnosQuebraEscudo = self.turnosQuebraEscudo - 1
+    end
+    if (self.turnosCongelado or 0) > 0 then
+        self.turnosCongelado = self.turnosCongelado - 1
+    end
+    if (self.turnosCego or 0) > 0 then
+        self.turnosCego = self.turnosCego - 1
+    end
+    if (self.turnosCooldownCura or 0) > 0 then
+        self.turnosCooldownCura = self.turnosCooldownCura - 1
+    end
+    if (self.turnosVenenoArma or 0) > 0 then
+        self.turnosVenenoArma = self.turnosVenenoArma - 1
+        if self.turnosVenenoArma <= 0 then self.buffVenenoArma = 0 end
+    end
+    if (self.turnosDefesaDado or 0) > 0 then
+        self.turnosDefesaDado = self.turnosDefesaDado - 1
+        if self.turnosDefesaDado <= 0 then self.buffDefesaDado = 0 end
+    end
+    if (self.turnosLuck or 0) > 0 then
+        self.turnosLuck = self.turnosLuck - 1
+    end
+    if (self.turnosEspinhos or 0) > 0 then
+        self.turnosEspinhos = self.turnosEspinhos - 1
+        if self.turnosEspinhos <= 0 then self.buffEspinhos = 0 end
+    end
+    if (self.turnosRouboVida or 0) > 0 then
+        self.turnosRouboVida = self.turnosRouboVida - 1
+        if self.turnosRouboVida <= 0 then self.buffRouboVida = 0 end
+    end
+
+    -- Regeneracao de Mana (Fluxo Arcano + Focus Incense)
+    local manaRegenTotal = 0
+    if self:temHabilidade("fluxo_arcano") and self.vivo and (self.maxMana or 0) > 0 then
+        manaRegenTotal = manaRegenTotal + 2 + math.floor(self:getHazanza() / 5)
+    end
+    if (self.turnosManaRegen or 0) > 0 then
+        manaRegenTotal = manaRegenTotal + (self.buffManaRegen or 0)
+        self.turnosManaRegen = self.turnosManaRegen - 1
+        if self.turnosManaRegen <= 0 then self.buffManaRegen = 0 end
+    end
+    if manaRegenTotal > 0 and self.vivo and (self.maxMana or 0) > 0 and (self.mana or 0) < self.maxMana then
+        local mAntes = self.mana or 0
+        self.mana = math.min(self.maxMana, mAntes + manaRegenTotal)
+        table.insert(msgs, string.format("%s restored +%d Mana!", self.nome, self.mana - mAntes))
+    end
 
     -- Status negativos: Veneno e Sangramento (curáveis com Pure Antidote / Hemostatic Bandage)
     if (self.turnosVeneno or 0) > 0 and self.vivo then
@@ -315,7 +417,17 @@ function Entidade:tickCombate()
         if self.turnosVeneno <= 0 then self.danoVeneno = 0 end
         self.hp = math.max(0, (self.hp or 0) - dv)
         if self.desvantagens and self.desvantagens.easy and self.hp <= 5 then self.hp = 0 end
-        if self.hp <= 0 then self.vivo = false end
+        if self.hp <= 0 then
+            if self:temHabilidade("ultimo_folego") and not self.ultimoFolegoUsado then
+                self.ultimoFolegoUsado = true
+                self.hp = 1
+                self.vivo = true
+                self.feats = math.min(self.maxFeats or 1, (self.feats or 0) + 3)
+                table.insert(msgs, string.format("%s survived poison with LAST STAND (1 HP, +3 Feats)!", self.nome))
+            else
+                self.vivo = false
+            end
+        end
         table.insert(msgs, string.format("%s took -%d poison damage!", self.nome, dv))
     end
     if (self.turnosSangramento or 0) > 0 and self.vivo then
@@ -324,7 +436,17 @@ function Entidade:tickCombate()
         if self.turnosSangramento <= 0 then self.danoSangramento = 0 end
         self.hp = math.max(0, (self.hp or 0) - ds)
         if self.desvantagens and self.desvantagens.easy and self.hp <= 5 then self.hp = 0 end
-        if self.hp <= 0 then self.vivo = false end
+        if self.hp <= 0 then
+            if self:temHabilidade("ultimo_folego") and not self.ultimoFolegoUsado then
+                self.ultimoFolegoUsado = true
+                self.hp = 1
+                self.vivo = true
+                self.feats = math.min(self.maxFeats or 1, (self.feats or 0) + 3)
+                table.insert(msgs, string.format("%s survived bleeding with LAST STAND (1 HP, +3 Feats)!", self.nome))
+            else
+                self.vivo = false
+            end
+        end
         table.insert(msgs, string.format("%s is bleeding (-%d HP)!", self.nome, ds))
     end
     return msgs
@@ -393,10 +515,19 @@ function Entidade:alocarAtributo(atributo)
     return false
 end
 
--- Retorna: danoNoHp, evento ("mana_shield" | "mana_shield_quebrou" | nil), manaAbsorvida
+-- Retorna: danoNoHp, evento ("mana_shield" | "mana_shield_quebrou" | "ultimo_folego" | nil), manaAbsorvida
 function Entidade:receberDano(dano)
     dano = math.max(0, math.floor(dano or 0))
     if dano == 0 then return 0, nil, 0 end
+
+    -- Prisao Temporal: alvo congelado sofre 50% menos dano
+    if (self.turnosCongelado or 0) > 0 then
+        dano = math.max(1, math.floor(dano * 0.5))
+    end
+    -- Furia Incontrolavel: recebe +25% de dano
+    if (self.turnosFuriaInc or 0) > 0 then
+        dano = math.ceil(dano * 1.25)
+    end
 
     local evento = nil
     local absorvido = 0
@@ -426,7 +557,15 @@ function Entidade:receberDano(dano)
         self.hp = 0
     end
     if self.hp <= 0 then
-        self.vivo = false
+        if self:temHabilidade("ultimo_folego") and not self.ultimoFolegoUsado then
+            self.ultimoFolegoUsado = true
+            self.hp = 1
+            self.vivo = true
+            self.feats = math.min(self.maxFeats or 1, (self.feats or 0) + 3)
+            evento = "ultimo_folego"
+        else
+            self.vivo = false
+        end
     elseif dano > 0 and self.desvantagens and self.desvantagens.hemofilia and (self.turnosImuneStatus or 0) <= 0 then
         self.turnosSangramento = 10
         self.danoSangramento = 1
@@ -440,8 +579,10 @@ function Entidade:adicionarDadoExtra(qtd)
     return self.dadosExtras
 end
 
--- Limite de critico fisico por classe/nivel (6 para todos; Especialista: 4 no Nv 10, 3 no Nv 20)
+-- Limite de critico fisico por classe/nivel/habilidade (6 padrao; Especialista: 4 Nv 10, 3 Nv 20)
 function Entidade:getLimiteCritico()
+    if self:temHabilidade("improved_critic_20") then return 3 end
+    if self:temHabilidade("improved_critic_10") then return 4 end
     if not self.ehMonstro and self.classeId == "especialista" then
         local nv = self.nivel or 1
         if nv >= 20 then return 3 end
@@ -450,7 +591,7 @@ function Entidade:getLimiteCritico()
     return 6
 end
 
-function Entidade:rolarDados(qtd, limiteCrit)
+function Entidade:rolarDados(qtd, limiteCrit, maximizar)
     local dadosQtd = qtd or 1
     if self.desvantagens and self.desvantagens.medroso then dadosQtd = dadosQtd - 1 end
     if self.vantagens and self.vantagens.lutador then
@@ -479,18 +620,45 @@ function Entidade:rolarDados(qtd, limiteCrit)
     local limCrit = limiteCrit or 6
     if dadosQtd <= 0 then return 0, "(0)", 0 end
 
-    local soma, resultados, qtdCrit = 0, {}, 0
+    local vals = {}
     for i = 1, dadosQtd do
-        local v = math.random(1, 6)
-        if i == 1 and self.desvantagens and self.desvantagens.amaldicoado then v = 1 end
+        local v = maximizar and 6 or math.random(1, 6)
+        if not maximizar and i == 1 and self.desvantagens and self.desvantagens.amaldicoado then
+            v = 1
+        end
+        vals[i] = v
+    end
+    -- Lucky trait ou Lucky Dust: garante ultimo dado = 6
+    if not maximizar and ((self.vantagens and self.vantagens.luck) or (self.turnosLuck or 0) > 0) then
+        vals[#vals] = 6
+    end
+
+    local soma, resultados, qtdCrit = 0, {}, 0
+    for i = 1, #vals do
+        local v = vals[i]
         if v >= limCrit then qtdCrit = qtdCrit + 1 end
         soma = soma + v
-        table.insert(resultados, tostring(v))
+        resultados[i] = tostring(v)
     end
     return soma, "(" .. table.concat(resultados, "+") .. ")", qtdCrit
 end
 
-function Entidade:atacar(alvo)
+function Entidade:atacar(alvo, opts)
+    opts = opts or {}
+    local extrasInfo = {}
+
+    -- Esquiva Fantasma (Especialista Nv 32): 20% de chance de esquivar completamente ataques fisicos
+    if alvo and alvo:temHabilidade("esquiva_fantasma") and not opts.ignorarEsquiva and math.random(100) <= 20 then
+        extrasInfo.esquiva = true
+        self.featsArmados = 0
+        self.powerBlowAtivo = false
+        if (self.turnosFuria or 0) <= 0 then self.buffFuria = 0 end
+        return 0, "(dodge)", 0, "(0)", "esquiva", 0, false, 6, extrasInfo
+    end
+
+    local powerBlow = (self.powerBlowAtivo == true) or (opts.maximizar == true)
+    if powerBlow then extrasInfo.powerBlow = true end
+
     local dadosAtk = 1 + (self.featsArmados or 0) + (self.buffFuria or 0)
     if self.ehBoss then dadosAtk = dadosAtk + 1 end
     if self.desvantagens and self.desvantagens.fragil and self.hp <= math.floor(self.maxHp / 2) then
@@ -498,30 +666,55 @@ function Entidade:atacar(alvo)
     end
 
     local bonusArma = (self.arma and (self.arma.bonus or self.arma.dano)) or 0
-    local poderBase = self:getPodanza() + bonusArma
+    local bonusMaestria = self:getBonusMaestria(self.arma)
+    local poderBase = self:getPodanza() + bonusArma + bonusMaestria
     local poderTotal = poderBase
     if self.desvantagens and self.desvantagens.lento then poderTotal = math.max(0, poderTotal - 2) end
 
     local limCrit = self:getLimiteCritico()
-    local rolAtk, strAtk, qtdCritAtk = self:rolarDados(dadosAtk, limCrit)
-    local rolDef, strDef = alvo:rolarDados(1)
+    local rolAtk, strAtk, qtdCritAtk = self:rolarDados(dadosAtk, limCrit, powerBlow)
+
+    -- Defesa: 1d6 (+1d6 Super Reflexes + buff Reflex Elixir)
+    local dadosDef = 1
+    if alvo.vantagens and alvo.vantagens.reflexes then dadosDef = dadosDef + 1 end
+    if (alvo.turnosDefesaDado or 0) > 0 then dadosDef = dadosDef + (alvo.buffDefesaDado or 1) end
+    local rolDef, strDef
+    if powerBlow then
+        rolDef, strDef = dadosDef, "(" .. string.rep("1+", math.max(0, dadosDef - 1)) .. "1)"
+    else
+        rolDef, strDef = alvo:rolarDados(dadosDef)
+    end
 
     -- Critico fisico universal: dois (ou mais) dados >= limCrit (6,6 padrao; Especialista: 4,4 Nv 10 / 3,3 Nv 20)
-    -- Soma Poder + bonus da arma mais uma vez. Nao se aplica a magia.
+    -- Olho de Aguia (Esp Nv 19): +10% margem de critico e multiplicador sobe de 2x para 2.5x (+1.5x extra)
     local critico = ((qtdCritAtk or 0) >= 2)
-    local bonusCrit = critico and poderBase or 0
+    local temOlho = self:temHabilidade("olho_aguia")
+    if not critico and temOlho and math.random(100) <= 10 then
+        critico = true
+        extrasInfo.olhoAguiaCrit = true
+    end
+    local bonusCrit = critico and math.floor(poderBase * (temOlho and 1.5 or 1.0)) or 0
 
-    local defTotal = alvo:getArmanza()
-    if alvo.armadura then
-        defTotal = defTotal + (alvo.armadura.defesa or alvo.armadura.bonus or 0)
+    local defTotal, rdArm = 0, 0
+    if not opts.ignorarArmadura then
+        defTotal = alvo:getArmanza()
+        if alvo.armadura then
+            defTotal = defTotal + (alvo.armadura.defesa or alvo.armadura.bonus or 0)
+            rdArm = alvo.armadura.rd or 0
+        end
     end
 
     local danoFinal = math.max(1, (rolAtk + poderTotal + bonusCrit) - (rolDef + defTotal))
-    danoFinal = Traits.aplicar(self, "onAttack", danoFinal)
+    if not powerBlow then
+        danoFinal = Traits.aplicar(self, "onAttack", danoFinal)
+    elseif self.vantagens and self.vantagens.pulo_duplo then
+        danoFinal = danoFinal + 4
+    end
+
     if danoFinal > 0 then
         danoFinal = Traits.aplicar(alvo, "onDefense", danoFinal)
-        if alvo.armadura and (alvo.armadura.rd or 0) > 0 then
-            danoFinal = math.max(0, danoFinal - alvo.armadura.rd)
+        if rdArm > 0 then
+            danoFinal = math.max(0, danoFinal - rdArm)
         end
         if (alvo.turnosArmadura or 0) > 0 then
             local abs = (alvo.absorcaoArmadura and alvo.absorcaoArmadura > 0) and alvo.absorcaoArmadura or 3
@@ -530,28 +723,115 @@ function Entidade:atacar(alvo)
         if (alvo.turnosPedra or 0) > 0 then
             danoFinal = math.max(0, danoFinal - 8)
         end
+        -- Pele de Ferro (Guerreiro Nv 26)
+        if alvo:temHabilidade("pele_ferro") and not opts.ignorarArmadura then
+            local redFerro = math.max(1, 2 + math.floor(alvo:getArmanza() / 4))
+            danoFinal = math.max(0, danoFinal - redFerro)
+        end
         if alvo.desvantagens and alvo.desvantagens.pele_mole then
             danoFinal = danoFinal + 2
         end
         if alvo.desvantagens and alvo.desvantagens.ponto_fraco and math.random(1, 6) == 1 then
             danoFinal = danoFinal + 4
         end
+        -- Skilled (Guerreiro Nv 4): +2 em ataques fisicos
+        if self:temHabilidade("skilled") then
+            danoFinal = danoFinal + 2
+        end
         if self.vantagens and self.vantagens.ambi then
             danoFinal = danoFinal + math.max(1, math.floor(danoFinal * 0.5))
         end
-        if Pericias.tem(self, "luta") then
-            danoFinal = danoFinal + math.random(1, 6)
+        if Pericias.tem(self, "luta") or Pericias.tem(self, "combate") then
+            local dadoLuta = powerBlow and 6 or math.random(1, 6)
+            local bonusComb = (self.bonusPericia and self.bonusPericia.combate) or 0
+            danoFinal = danoFinal + dadoLuta + bonusComb
+        end
+        -- Golpe do Colosso (Guerreiro Nv 48): soma Podanza inteira ao dano final
+        if opts.somaPodanzaFinal then
+            danoFinal = danoFinal + self:getPodanza()
+        end
+        -- Furia Incontrolavel (Guerreiro Nv 33): +50% de dano causado
+        if (self.turnosFuriaInc or 0) > 0 then
+            danoFinal = math.floor(danoFinal * 1.5)
+        end
+        -- Execucao Silenciosa (Esp Nv 47): alvo < 30% HP sofre 3x (1.75x contra Chefe)
+        if opts.execucao and (alvo.hp or 0) < ((alvo.maxHp or 1) * 0.30) then
+            local mult = alvo.ehBoss and 1.75 or 3.0
+            danoFinal = math.floor(danoFinal * mult)
+            extrasInfo.execucaoAtivada = true
+        end
+        -- Venom Oil: +dano veneno por golpe
+        if (self.turnosVenenoArma or 0) > 0 and (self.buffVenenoArma or 0) > 0 then
+            danoFinal = danoFinal + self.buffVenenoArma
         end
     end
 
     local danoAplicado, eventoAlvo, manaAbsorvida = alvo:receberDano(danoFinal)
+    if eventoAlvo == "ultimo_folego" then extrasInfo.ultimoFolego = true end
+
+    if danoAplicado > 0 then
+        -- Vampiric Draught: cura HP em cada acerto
+        if (self.turnosRouboVida or 0) > 0 and self.vivo and self.hp < self.maxHp then
+            local rv = self.buffRouboVida or 3
+            local antes = self.hp
+            self.hp = math.min(self.maxHp, self.hp + rv)
+            extrasInfo.rouboVida = self.hp - antes
+        end
+        -- Lamina Envenenada (Esp Nv 25): envenena o alvo
+        if (self.turnosLaminaVeneno or 0) > 0 and alvo.vivo then
+            local pDmg = 4 + math.floor(self:getHazanza() / 3)
+            alvo.turnosVeneno = 3
+            alvo.danoVeneno = math.max(alvo.danoVeneno or 0, pDmg)
+            extrasInfo.envenenou = pDmg
+        end
+        -- Thorn Oil: reflete dano no atacante
+        if (alvo.turnosEspinhos or 0) > 0 and self.vivo then
+            local esp = alvo.buffEspinhos or 4
+            local espApl = self:receberDano(esp)
+            extrasInfo.espinhos = espApl
+        end
+        -- Quebra-Escudo (Guerreiro Nv 20)
+        if opts.quebraEscudo and alvo.vivo then
+            alvo.turnosQuebraEscudo = 3
+            extrasInfo.quebrouEscudo = true
+        end
+        -- Golpe Baixo (Esp Nv 14)
+        if opts.golpeBaixo and alvo.vivo then
+            local chAtord = math.min(90, 50 + self:getHazanza())
+            if math.random(100) <= chAtord then
+                alvo.paralisado = true
+                extrasInfo.atordoou = true
+            end
+        end
+    end
+
     if Efeitos and Efeitos.dano and danoAplicado > 0 and alvo.x and alvo.y and not (alvo.emBatalhaTela) then
-        Efeitos.dano(alvo.x, alvo.y, danoAplicado, (self.featsArmados or 0) > 0, nil, true)
+        Efeitos.dano(alvo.x, alvo.y, danoAplicado, (self.featsArmados or 0) > 0 or powerBlow, nil, true)
     end
     self.featsArmados = 0
+    self.powerBlowAtivo = false
     if (self.turnosFuria or 0) <= 0 then self.buffFuria = 0 end
 
-    return danoAplicado, strAtk, poderTotal, strDef, eventoAlvo, manaAbsorvida, critico, limCrit
+    return danoAplicado, strAtk, poderTotal, strDef, eventoAlvo, manaAbsorvida, critico, limCrit, extrasInfo
+end
+
+local TIPOS_MAGIA_NAO_OFENSIVA = {
+    cura = true, mta_cura = true, full_heal = true,
+    buff_arm = true, barrier = true, barreira_diamante = true,
+    defesa = true, buff_furia = true, buff_pedra = true,
+}
+
+function Entidade:getCustoMagia(idMagia)
+    local info = Entidade.MAGIAS_POR_NIVEL[idMagia]
+    if not info then return 0 end
+    local custo = info.custo or 0
+    if self:temHabilidade("maestria_elemental") then
+        custo = math.max(1, math.floor(custo * 0.8))
+    end
+    if self.sobrecargaAtiva and not TIPOS_MAGIA_NAO_OFENSIVA[info.tipo] then
+        custo = custo * 2
+    end
+    return custo
 end
 
 function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
@@ -569,11 +849,16 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     if info.tipo == "defesa" and self.manaShieldAtivo then
         return false, "Mana Shield is already active."
     end
-    if (self.mana or 0) < info.custo then
-        return false, string.format("Insufficient Mana (cost: %d MP).", info.custo)
+
+    local ehOfensiva = not TIPOS_MAGIA_NAO_OFENSIVA[info.tipo]
+    local custoFinal = self:getCustoMagia(idMagia)
+    if (self.mana or 0) < custoFinal then
+        return false, string.format("Insufficient Mana (cost: %d MP).", custoFinal)
     end
 
-    self.mana = self.mana - info.custo
+    local sobrecarga = ehOfensiva and (self.sobrecargaAtiva == true)
+    if sobrecarga then self.sobrecargaAtiva = false end
+    self.mana = self.mana - custoFinal
 
     local lista = {}
     if type(alvos) == "table" then
@@ -584,21 +869,29 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         table.insert(lista, alvos)
     end
 
+    local function d6() return sobrecarga and 6 or math.random(1, 6) end
+    local function multMag(dmg)
+        if sobrecarga then dmg = math.floor(dmg * 1.3) end
+        if (self.turnosFuriaInc or 0) > 0 then dmg = math.floor(dmg * 1.5) end
+        return dmg
+    end
+
     local target = alvoUnico or lista[1]
-    local dado = math.random(1, 6)
+    local dado = d6()
     local haz = self:getHazanza()
     local temMagia = Pericias.tem(self, "magia")
-    local bonusMagia = temMagia and (math.random(1, 6) + math.random(1, 6)) or 0
+    local bonusPerMag = (self.bonusPericia and self.bonusPericia.magia) or 0
+    local bonusMagia = (temMagia and (d6() + d6()) or 0) + bonusPerMag
 
     if info.tipo == "dano_unico" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
-        local dmg = math.max(2, (dado + bonusMagia + haz + 4) - defAlvo)
+        local dmg = multMag(math.max(2, (dado + bonusMagia + haz + 4) - defAlvo))
         if target then target:receberDano(dmg) end
         return true, string.format("%s hit %s (-%d HP).", info.nome, target and target.nome or "target", dmg)
 
     elseif info.tipo == "dano_variado" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 6) or 0
-        local dmg = math.max(20, (dado + bonusMagia + haz * 4) - defAlvo)
+        local dmg = multMag(math.max(20, (dado + bonusMagia + haz * 4) - defAlvo))
         if target then target:receberDano(dmg) end
         return true, string.format("%s hit %s (-%d HP).", info.nome, target and target.nome or "target", dmg)
 
@@ -621,13 +914,13 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "dano_area" then
         local baseDado = (idMagia == "blizzardayn")
-            and (math.random(1, 6) + math.random(1, 6))
+            and (d6() + d6())
             or dado
         local acertados = 0
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
                 local defMob = math.floor((mob:getArmanza() or 0) / 2)
-                local dmg = math.max(3, baseDado + bonusMagia + (haz * 3) - defMob)
+                local dmg = multMag(math.max(3, baseDado + bonusMagia + (haz * 3) - defMob))
                 mob:receberDano(dmg)
                 acertados = acertados + 1
             end
@@ -636,13 +929,13 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "total_destruction" then
         local baseDado = (idMagia == "oreon")
-            and (math.random(1, 6) + math.random(1, 6) + math.random(1, 6))
+            and (d6() + d6() + d6())
             or dado
         local acertados = 0
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
                 local defMob = math.floor((mob:getArmanza() or 0) / 12)
-                local dmg = math.max(150, baseDado + bonusMagia + (haz * 9) - defMob)
+                local dmg = multMag(math.max(150, baseDado + bonusMagia + (haz * 9) - defMob))
                 mob:receberDano(dmg)
                 acertados = acertados + 1
             end
@@ -673,7 +966,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "dano_fogo" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
-        local dmg = math.max(4, math.random(1, 6) + math.random(1, 6) + bonusMagia + 4 + (haz * 2) - defAlvo)
+        local dmg = multMag(math.max(4, d6() + d6() + bonusMagia + 4 + (haz * 2) - defAlvo))
         if target then
             target:receberDano(dmg)
             if Efeitos and Efeitos.fogoPixelado and target.x and target.y and not target.emBatalhaTela then
@@ -687,7 +980,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "dano_fogao" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 6) or 0
-        local dmg = math.max(8, math.random(1, 6) + math.random(1, 6) + bonusMagia + 8 + (haz * 3) - defAlvo)
+        local dmg = multMag(math.max(8, d6() + d6() + bonusMagia + 8 + (haz * 3) - defAlvo))
         if target then
             target:receberDano(dmg)
             if Efeitos and Efeitos.fogoPixelado and target.x and target.y and not target.emBatalhaTela then
@@ -704,7 +997,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
                 local defMob = math.floor((mob:getArmanza() or 0) / 8)
-                local dmg = math.max(12, math.random(1, 6) + math.random(1, 6) + bonusMagia + 12 + (haz * 3) - defMob)
+                local dmg = multMag(math.max(12, d6() + d6() + bonusMagia + 12 + (haz * 3) - defMob))
                 mob:receberDano(dmg)
                 if Efeitos and Efeitos.fogoPixelado and mob.x and mob.y and not mob.emBatalhaTela then
                     Efeitos.fogoPixelado(mob.x, mob.y, true)
@@ -718,7 +1011,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         return true, string.format("%s incinerated %d enemies in area.", info.nome, acertados)
 
     elseif info.tipo == "controle" then
-        local dmg = math.max(2, dado + bonusMagia + (haz * 2))
+        local dmg = multMag(math.max(2, dado + bonusMagia + (haz * 2)))
         if target then
             target:receberDano(dmg)
             target.paralisado = true
@@ -733,7 +1026,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "cadeia" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 4) or 0
-        local dmgPrincipal = math.max(4, (dado + bonusMagia + 4 + (haz * 2)) - defAlvo)
+        local dmgPrincipal = multMag(math.max(4, (dado + bonusMagia + 4 + (haz * 2)) - defAlvo))
         if target then target:receberDano(dmgPrincipal) end
         for _, mob in ipairs(lista) do
             if mob and mob ~= target and mob.vivo then
@@ -744,7 +1037,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
 
     elseif info.tipo == "dreno" then
         local defAlvo = target and math.floor((target:getArmanza() or 0) / 2) or 0
-        local dmg = math.max(3, dado + bonusMagia + (haz * 2) + 2 - defAlvo)
+        local dmg = multMag(math.max(3, dado + bonusMagia + (haz * 2) + 2 - defAlvo))
         if target then target:receberDano(dmg) end
         local cura = math.max(2, math.floor(dmg * 0.5))
         self.hp = math.min(self.maxHp, (self.hp or 0) + cura)
@@ -753,7 +1046,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     elseif info.tipo == "debuff_area" then
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
-                mob:receberDano(math.max(2, dado + bonusMagia + haz))
+                mob:receberDano(multMag(math.max(2, dado + bonusMagia + haz)))
                 mob.armanza = math.max(0, (mob.armanza or 1) - 3)
             end
         end
@@ -762,7 +1055,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     elseif info.tipo == "esfera_deca" then
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
-                mob:receberDano(math.max(8, dado + bonusMagia + haz))
+                mob:receberDano(multMag(math.max(8, dado + bonusMagia + haz)))
                 mob.armanza = math.max(0, (mob.armanza or 1) - 12)
                 mob.podanza = math.max(0, (mob.podanza or 1) - 12)
                 mob.hazanza = math.max(0, (mob.hazanza or 1) - 12)
@@ -784,11 +1077,11 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         return true, string.format("%s confused %s.", info.nome, target and target.nome or "target")
 
     elseif info.tipo == "dano_pesado" then
-        local base = math.random(1, 6) + math.random(1, 6) + math.random(1, 6) + bonusMagia + (haz * 4)
+        local base = d6() + d6() + d6() + bonusMagia + (haz * 4)
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
                 local defMob = math.floor((mob:getArmanza() or 0) / 4)
-                mob:receberDano(math.max(6, base - defMob))
+                mob:receberDano(multMag(math.max(6, base - defMob)))
             end
         end
         return true, "Meteor Fall struck the area."
@@ -797,7 +1090,7 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         local totalDreno = 0
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
-                local dmg = math.max(4, dado + bonusMagia + (haz * 4))
+                local dmg = multMag(math.max(4, dado + bonusMagia + (haz * 4)))
                 mob:receberDano(dmg)
                 totalDreno = totalDreno + math.max(1, math.floor(dmg * 0.25))
             end
@@ -809,8 +1102,9 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
         local qtdDados = temMagia and 6 or 4
         local danoPuro = bonusMagia + (haz * 5)
         for _ = 1, qtdDados do
-            danoPuro = danoPuro + math.random(1, 6)
+            danoPuro = danoPuro + d6()
         end
+        danoPuro = multMag(danoPuro)
         for _, mob in ipairs(lista) do
             if mob and mob.vivo then
                 mob:receberDano(danoPuro)
@@ -820,6 +1114,203 @@ function Entidade:lancarMagia(idMagia, alvos, alvoUnico)
     end
 
     return true, "Spell cast."
+end
+
+
+function Entidade:getCustoHabilidadeMana(hab)
+    local custo = (hab and hab.custoMana) or 0
+    if custo > 0 and self:temHabilidade("maestria_elemental") then
+        custo = math.max(1, math.floor(custo * 0.8))
+    end
+    if hab and hab.id == "cataclismo_arcano" and self.sobrecargaAtiva then
+        custo = custo * 2
+    end
+    return custo
+end
+
+-- Retorna: ok (bool), msg (string), info (table: { encerraTurno, fugiu, roubou, itemId, alvo, dano, dano2, emArea, critico, extra, extra2 })
+function Entidade:usarHabilidadeAtiva(idHab, inimigos, alvo, ctx)
+    ctx = ctx or {}
+    local hab = self.habilidades and self.habilidades[idHab]
+    if not hab or type(hab) ~= "table" then
+        return false, "Ability not unlocked."
+    end
+    if hab.tipo ~= "ativa" then
+        return false, "This ability is passive (always active)."
+    end
+
+    local custoFeat = hab.custoFeat or 0
+    local custoMana = self:getCustoHabilidadeMana(hab)
+    if (self.feats or 0) < custoFeat then
+        return false, string.format("Not enough Feats (requires %d).", custoFeat)
+    end
+    if (self.mana or 0) < custoMana then
+        return false, string.format("Not enough Mana (requires %d MP).", custoMana)
+    end
+
+    local lista = inimigos or {}
+    local target = alvo or lista[1]
+    local res = { encerraTurno = true }
+
+    -- Validacoes antes de gastar recurso
+    if idHab == "double_strike" then
+        if not (self.arma and self.arma.subtipo == "adaga") then
+            return false, "Double Strike requires an equipped dagger!"
+        end
+        if not target or not target.vivo then return false, "No living target." end
+    elseif idHab == "shadowplay" then
+        for _, m in ipairs(lista) do
+            if m and m.vivo and m.ehBoss then
+                return false, "Cannot flee from a Boss with Shadowplay!"
+            end
+        end
+    elseif idHab == "mana_shield" then
+        if self.manaShieldAtivo then
+            return false, "Mana Shield is already active."
+        end
+    elseif idHab == "power_blow" then
+        if self.powerBlowAtivo then
+            return false, "Power Blow is already armed!"
+        end
+    elseif idHab == "sobrecarga_magica" then
+        if self.sobrecargaAtiva then
+            return false, "Overload is already armed!"
+        end
+    elseif idHab == "steal" then
+        if not target or not target.vivo then return false, "No living target." end
+        if target.roubado then return false, target.nome .. " has already been picked clean!" end
+    elseif idHab == "quebra_escudo" or idHab == "golpe_colosso" or idHab == "golpe_baixo" or idHab == "execucao_silenciosa" or idHab == "drenar_essencia" or idHab == "prisao_temporal" then
+        if not target or not target.vivo then return false, "No living target." end
+    end
+
+    -- Debita custos
+    self.feats = (self.feats or 0) - custoFeat
+    self.mana  = (self.mana or 0) - custoMana
+
+    -- ========================= GUERREIRO =========================
+    if idHab == "power_blow" then
+        self.powerBlowAtivo = true
+        return true, "POWER BLOW armed! Next attack deals MAX damage! [free]", { encerraTurno = false }
+
+    elseif idHab == "mighty_bastion" then
+        self.buffArmanza = math.max(self.buffArmanza or 0, 4)
+        self.turnosArmanza = math.max(self.turnosArmanza or 0, 3)
+        return true, "MIGHTY BASTION! +4 Armanza for 3 turns!", res
+
+    elseif idHab == "quebra_escudo" then
+        local dmg, _, _, _, _, _, crit, _, extra = self:atacar(target, { quebraEscudo = true })
+        res.dano = dmg; res.alvo = target; res.critico = crit; res.extra = extra; res.ataqueAnim = true
+        return true, string.format("SHIELD BREAKER hit %s (-%d HP)%s!", target.nome, dmg,
+            (extra and extra.quebrouEscudo) and " — Armanza halved (3t)" or ""), res
+
+    elseif idHab == "furia_incontrolavel" then
+        self.turnosFuriaInc = 3
+        return true, "UNCONTROLLABLE FURY! +50% dmg dealt, +25% taken (3t)! [free]", { encerraTurno = false }
+
+    elseif idHab == "golpe_colosso" then
+        local dmg, _, _, _, _, _, crit, _, extra = self:atacar(target, { ignorarArmadura = true, somaPodanzaFinal = true })
+        res.dano = dmg; res.alvo = target; res.critico = crit; res.extra = extra; res.ataqueAnim = true
+        return true, string.format("COLOSSUS STRIKE ignored armor on %s (-%d HP)!", target.nome, dmg), res
+
+    -- ========================= ESPECIALISTA =========================
+    elseif idHab == "shadowplay" then
+        local baseChance = math.min(85, 45 + (self:getHazanza() * 8))
+        local chanceFinal = math.min(100, baseChance + 80)
+        if math.random(100) <= chanceFinal then
+            res.fugiu = true
+            return true, string.format("SHADOWPLAY! Escaped into the shadows (%d%% chance)!", chanceFinal), res
+        end
+        return true, "SHADOWPLAY failed! Still trapped in combat!", res
+
+    elseif idHab == "double_strike" then
+        local d1, _, _, _, _, _, c1, _, e1 = self:atacar(target)
+        res.alvo = target; res.dano = d1; res.critico = c1; res.extra = e1; res.ataqueAnim = true
+        if target.vivo then
+            local d2, _, _, _, _, _, c2, _, e2 = self:atacar(target)
+            res.dano2 = d2; res.critico2 = c2; res.extra2 = e2
+            return true, string.format("DOUBLE STRIKE on %s (-%d / -%d HP)!", target.nome, d1, d2), res
+        end
+        return true, string.format("DOUBLE STRIKE killed %s on 1st hit (-%d HP)!", target.nome, d1), res
+
+    elseif idHab == "steal" then
+        local chance = math.min(90, 5 + math.floor((self.nivel or 1) * 1.5))
+        if math.random(100) <= chance then
+            target.roubado = true
+            local itemId = target.loot and target.loot.item
+            res.roubou = true
+            res.itemId = itemId
+            return true, string.format("STEAL SUCCESS (%d%%) from %s!", chance, target.nome), res
+        end
+        return true, string.format("Steal failed (%d%% chance)!", chance), res
+
+    elseif idHab == "golpe_baixo" then
+        local dmg, _, _, _, _, _, crit, _, extra = self:atacar(target, { golpeBaixo = true })
+        res.dano = dmg; res.alvo = target; res.critico = crit; res.extra = extra; res.ataqueAnim = true
+        local stunTxt = (extra and extra.atordoou) and " — STUNNED (1t)!" or ""
+        return true, string.format("LOW BLOW hit %s (-%d HP)%s", target.nome, dmg, stunTxt), res
+
+    elseif idHab == "lamina_envenenada" then
+        self.turnosLaminaVeneno = 4
+        return true, string.format("POISONED BLADE! Hits poison %d/t (4t)! [free]", 4 + math.floor(self:getHazanza() / 3)), { encerraTurno = false }
+
+    elseif idHab == "bomba_fumaca" then
+        local cegos = 0
+        for _, m in ipairs(lista) do
+            if m and m.vivo then m.turnosCego = 2; cegos = cegos + 1 end
+        end
+        return true, string.format("SMOKE BOMB blinded %d enemy(ies) for 2 turns!", cegos), res
+
+    elseif idHab == "execucao_silenciosa" then
+        local dmg, _, _, _, _, _, crit, _, extra = self:atacar(target, { execucao = true })
+        res.dano = dmg; res.alvo = target; res.critico = crit; res.extra = extra; res.ataqueAnim = true
+        local exTxt = (extra and extra.execucaoAtivada) and " [EXECUTE!]" or ""
+        return true, string.format("SILENT EXECUTION%s hit %s (-%d HP)!", exTxt, target.nome, dmg), res
+
+    -- ========================= MAGO =========================
+    elseif idHab == "mana_shield" then
+        self.manaShieldAtivo = true
+        return true, "MANA SHIELD active until battle ends!", res
+
+    elseif idHab == "sobrecarga_magica" then
+        self.sobrecargaAtiva = true
+        return true, "ARCANE OVERLOAD! Next spell: 2x MP, MAX dice +30%! [free]", { encerraTurno = false }
+
+    elseif idHab == "drenar_essencia" then
+        local bonusPerMag = (self.bonusPericia and self.bonusPericia.magia) or 0
+        local dmg = math.random(1, 6) + math.random(1, 6) + bonusPerMag
+        if (self.turnosFuriaInc or 0) > 0 then dmg = math.floor(dmg * 1.5) end
+        local apl = target:receberDano(dmg)
+        local ganhoMp = math.max(1, math.floor(apl * 0.5))
+        local mpAntes = self.mana or 0
+        self.mana = math.min(self.maxMana or 0, mpAntes + ganhoMp)
+        res.dano = apl; res.alvo = target; res.ataqueAnim = true
+        return true, string.format("DRAIN ESSENCE hit %s (-%d HP, +%d MP)!", target.nome, apl, self.mana - mpAntes), res
+
+    elseif idHab == "prisao_temporal" then
+        target.turnosCongelado = 2
+        return true, string.format("TIME PRISON froze %s for 2 turns (-50%% dmg taken)!", target.nome), res
+
+    elseif idHab == "cataclismo_arcano" then
+        local sobrec = (self.sobrecargaAtiva == true)
+        if sobrec then self.sobrecargaAtiva = false end
+        local base = 0
+        for _ = 1, 6 do base = base + (sobrec and 10 or math.random(1, 10)) end
+        local bonusPerMag = (self.bonusPericia and self.bonusPericia.magia) or 0
+        local dmgTotal = base + self:getHazanza() + bonusPerMag
+        if sobrec then dmgTotal = math.floor(dmgTotal * 1.3) end
+        if (self.turnosFuriaInc or 0) > 0 then dmgTotal = math.floor(dmgTotal * 1.5) end
+        local acertados = 0
+        for _, m in ipairs(lista) do
+            if m and m.vivo then
+                m:receberDano(dmgTotal)
+                acertados = acertados + 1
+            end
+        end
+        res.emArea = true; res.danoArea = dmgTotal; res.ataqueAnim = true
+        return true, string.format("ARCANE CATACLYSM struck %d enemy(ies) for %d dmg!", acertados, dmgTotal), res
+    end
+
+    return false, "Ability not implemented: " .. tostring(idHab)
 end
 
 return Entidade

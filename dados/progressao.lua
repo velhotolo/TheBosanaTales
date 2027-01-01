@@ -5,6 +5,7 @@
 local Progressao = {
 
     guerreiro = {
+        [ 1] = { pod = 2 },
         [ 2] = { hpDado = 8 },
         [ 3] = { hpDado = 8, feats = 1 },
         [ 4] = { hpDado = 8, pod = 1, arm = 1, pericias = { combate = 1 }, habilidade = { id = "skilled", nome = "Skilled", tipo = "passiva", custoFeat = 0, custoMana = 0, desc = "+2 de dano em todos os ataques fisicos." } },
@@ -57,6 +58,7 @@ local Progressao = {
     },
 
     especialista = {
+        [1] = { han = 2 },
         [ 2] = { hpDado = 6 },
         [ 3] = { hpDado = 6, han = 1, pericias = { combate = 1, lore = 1 } },
         [ 4] = { hpDado = 6, feats = 1, han = 1, pericias = { cura = 1, combate = 1 }, habilidade = { id = "shadowplay", nome = "Shadowplay", tipo = "ativa", custoFeat = 2, custoMana = 0, desc = "Aumenta a chance de fugir do combate em +80%." } },

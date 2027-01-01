@@ -468,7 +468,7 @@ return {
             }
         },
         oferta = {
-            fala = "Here, take the floor's emergency locker stash: a Greater Healing vial (+80 HP) and a Master Prowess tonic (+4 Feats). Pull the plug on Benzac for us!",
+            fala = "Here, take the floor's emergency locker stash: a Greater Healing vial (+150 HP) and a Master Prowess tonic (+4 Feats). Pull the plug on Benzac for us!",
             opcoes = {
                 {
                     texto = "Take Greater Healing + Master Prowess",

@@ -271,19 +271,10 @@ local BAUS_MANUAIS = {
             andar = 5,
             trancado = false,
             cd = 0,
-            icone = "tonico_proeza",
-            nomeItem = "Prowess Tonic",
-            quantidade = math.max(1, 4),
+            icone = "peitoral_reforcado",
+            nomeItem = "Reinforced Breastplate",
+            quantidade = 1,
             pericia = "",
-        }),
-        criarBauManual({
-            andar = 5,
-            trancado = true,
-            cd = 8,
-            icone = "pocao_cura_leve",
-            nomeItem = "Light Healing",
-            quantidade = 2,
-            pericia = "arrombamento",
         }),
     },
     [6] = criarBauManual({
@@ -313,24 +304,26 @@ local BAUS_MANUAIS = {
         quantidade = 1,
         pericia = "",
     }),
-    [9] = criarBauManual({
-        andar = 9,
-        trancado = true,
-        cd = 18,
-        icone = "sangue_berserker",
-        nomeItem = "Berserker Blood",
-        quantidade = math.max(1, 6),
-        pericia = "arrombamento",
-    }),
-    [9] = criarBauManual({
-        andar = 9,
-        trancado = true,
-        cd = 15,
-        icone = "pele_pedra",
-        nomeItem = "Stoneskin Tonic",
-        quantidade = math.max(1, 6),
-        pericia = "arrombamento",
-    }),
+    [9] = {
+        criarBauManual({
+            andar = 9,
+            trancado = true,
+            cd = 18,
+            icone = "sangue_berserker",
+            nomeItem = "Berserker Blood",
+            quantidade = math.max(1, 6),
+            pericia = "arrombamento",
+        }),
+        criarBauManual({
+            andar = 9,
+            trancado = true,
+            cd = 15,
+            icone = "pele_pedra",
+            nomeItem = "Stoneskin Tonic",
+            quantidade = math.max(1, 6),
+            pericia = "arrombamento",
+        }),
+    },
 
     [11] = criarBauManual({
         andar = 11,
@@ -351,24 +344,26 @@ local BAUS_MANUAIS = {
         quantidade = 1,
         pericia = "",
     }),
-    [14] = criarBauManual({
-        andar = 14,
-        trancado = true,
-        cd = 12,
-        icone = "pedra_amolar",
-        nomeItem = "Whetstone",
-        quantidade = 2,
-        pericia = "arrombamento",
-    }),
-    [14] = criarBauManual({
-        andar = 14,
-        trancado = false,
-        cd = 0,
-        icone = "cajado_vazio",
-        nomeItem = "Voidweaver Staff",
-        quantidade = 1,
-        pericia = "",
-    }),
+    [14] = {
+        criarBauManual({
+            andar = 14,
+            trancado = true,
+            cd = 12,
+            icone = "pedra_amolar",
+            nomeItem = "Whetstone",
+            quantidade = 2,
+            pericia = "arrombamento",
+        }),
+        criarBauManual({
+            andar = 14,
+            trancado = false,
+            cd = 0,
+            icone = "cajado_vazio",
+            nomeItem = "Voidweaver Staff",
+            quantidade = 1,
+            pericia = "",
+        }),
+    },
 
     [16] = criarBauManual({
         andar = 6,
@@ -391,24 +386,26 @@ local BAUS_MANUAIS = {
         pericia = "arrombamento",
     }),
 
-    [20] = criarBauManual({
-        andar = 20,
-        trancado = true,
-        cd = 21,
-        icone = "armadura_prata",
-        nomeItem = "Silver Breastplate",
-        quantidade = 6,
-        pericia = "arrombamento",
-    }),
-    [20] = criarBauManual({
-        andar = 20,
-        trancado = true,
-        cd = 21,
-        icone = "armadura_prata",
-        nomeItem = "Silver Breastplate",
-        quantidade = 6,
-        pericia = "arrombamento",
-    }),
+    [20] = {
+        criarBauManual({
+            andar = 20,
+            trancado = true,
+            cd = 21,
+            icone = "armadura_prata",
+            nomeItem = "Silver Breastplate",
+            quantidade = 6,
+            pericia = "arrombamento",
+        }),
+        criarBauManual({
+            andar = 20,
+            trancado = true,
+            cd = 21,
+            icone = "armadura_prata",
+            nomeItem = "Silver Breastplate",
+            quantidade = 6,
+            pericia = "arrombamento",
+        }),
+    },
 
     [22] = criarBauManual({
         andar = 22,
@@ -420,45 +417,47 @@ local BAUS_MANUAIS = {
         pericia = "",
     }),
 
-    [24] = criarBauManual({
-        andar = 24,
-        trancado = true,
-        cd = 22,
-        icone = "trofeu_mestre_da_forja",
-        nomeItem = "Master's Seal",
-        quantidade = 1,
-        pericia = "arrombamento",
-    }),
+    [24] = {
+        criarBauManual({
+            andar = 24,
+            trancado = true,
+            cd = 22,
+            icone = "trofeu_mestre_da_forja",
+            nomeItem = "Master's Seal",
+            quantidade = 1,
+            pericia = "arrombamento",
+        }),
+        criarBauManual({
+            andar = 24,
+            trancado = false,
+            cd = 0,
+            icone = "lamina_solar",
+            nomeItem = "Solaris Greatsword",
+            quantidade = 1,
+            pericia = "",
+        }),
+    },
 
-    [24] = criarBauManual({
-        andar = 24,
-        trancado = false,
-        cd = 0,
-        icone = "lamina_solar",
-        nomeItem = "Solaris Greatsword",
-        quantidade = 1,
-        pericia = "",
-    }),
-
-    [26] = criarBauManual({
-        andar = 26,
-        trancado = true,
-        cd = 27,
-        icone = "adaga_omandine",
-        nomeItem = "Omandine Shadowblade",
-        quantidade = 1,
-        pericia = "arrombamento",
-    }),
-
-    [26] = criarBauManual({
-        andar = 26,
-        trancado = false,
-        cd = 0,
-        icone = "espada_bosana",
-        nomeItem = "Bosano Blade",
-        quantidade = 1,
-        pericia = "",
-    }),
+    [26] = {
+        criarBauManual({
+            andar = 26,
+            trancado = true,
+            cd = 27,
+            icone = "adaga_omandine",
+            nomeItem = "Omandine Shadowblade",
+            quantidade = 1,
+            pericia = "arrombamento",
+        }),
+        criarBauManual({
+            andar = 26,
+            trancado = false,
+            cd = 0,
+            icone = "espada_bosana",
+            nomeItem = "Bosano Blade",
+            quantidade = 1,
+            pericia = "",
+        }),
+    },
 
     [28] = criarBauManual({
         andar = 6,
@@ -648,14 +647,18 @@ local function gerarAndarIndividual(num)
         }
     })
 
-    -- Baú manual configurado para este andar
-    if BAUS_MANUAIS[num] then
-        local mx, my = acharPosicaoLivre(mapa, ocupados, 4, 3)
-        local bauManual = clonarTabelaSimples(BAUS_MANUAIS[num])
-        bauManual.x = mx
-        bauManual.y = my
-        bauManual.aberto = false
-        table.insert(baus, bauManual)
+    -- Baú(s) manual(is) configurado(s) para este andar (suporta 1 baú ou lista de baús)
+    local entradaBaus = BAUS_MANUAIS[num]
+    if entradaBaus then
+        local listaBaus = (entradaBaus.tipo == "bau") and { entradaBaus } or entradaBaus
+        for _, moldeBau in ipairs(listaBaus) do
+            local mx, my = acharPosicaoLivre(mapa, ocupados, 4, 3)
+            local bauManual = clonarTabelaSimples(moldeBau)
+            bauManual.x = mx
+            bauManual.y = my
+            bauManual.aberto = false
+            table.insert(baus, bauManual)
+        end
     end
 
     -- Baú trancado extra (45% de chance) — requer perícia Arrombamento

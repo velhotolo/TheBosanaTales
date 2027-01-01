@@ -9,7 +9,7 @@ local Bestiario = {}
 Bestiario.mob = Monstros
 
 -- Preset ativo: "facil" | "normal" | "dificil" | "vovogaroto"
-Bestiario.DIFICULDADE = "facil"
+Bestiario.DIFICULDADE = "normal"
 
 local PRESETS = {
     facil      = { hp = 0.75, pod = 0.85, arm = 0.75, mag = 0.75, bossHp = 0.95, bossPod = 0.95, bossArm = 1.00, finalHp = 1.00, finalPod = 1.00, finalArm = 1.00, usaTier = false },
@@ -31,10 +31,10 @@ local function calcularMultiplicadorTier(molde, b, preset)
     -- Patamar 1 (Comeco — Ato I)
     if xpBase <= 45 and hpBase <= 35 and b <= 2 then
         return { hp = 1.00, pod = 1.00, arm = 1.00, mag = 1.00 }
-    -- Patamar 2 (Meio — Atos II-IV)
+        -- Patamar 2 (Meio — Atos II-IV)
     elseif xpBase <= 160 and hpBase <= 120 and b <= 8 then
         return { hp = 1.15, pod = 1.10, arm = 1.10, mag = 1.15 }
-    -- Patamar 3 (Final — Atos V-VI)
+        -- Patamar 3 (Final — Atos V-VI)
     else
         return { hp = 1.35, pod = 1.20, arm = 1.20, mag = 1.25 }
     end
